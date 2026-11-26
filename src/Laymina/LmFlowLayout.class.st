@@ -69,27 +69,24 @@ LmFlowLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmFlowLayout class >> parameters [
+LmFlowLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #gap)
-			   label: 'Gap';
-			   default: 10;
-			   minimum: 0;
-			   help: 'Space between two nodes of a row and between two rows.';
-			   yourself).
-		  ((LmParameter number: #maximumWidth)
-			   label: 'Maximum width';
-			   default: 400;
-			   minimum: 0;
-			   help: 'A row is wrapped before it gets wider than this; a node wider than this gets a row of its own.';
-			   yourself).
-		  ((LmParameter choice: #alignment)
-			   label: 'Alignment';
-			   choices: #( #start #center #end );
-			   default: #start;
-			   help: 'Where a node lower than its row goes: top, center or bottom.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #gap)
+		label: 'Gap';
+		default: 10;
+		minimum: 0;
+		help: 'Space between two nodes of a row and between two rows.'.
+	(aBuilder number: #maximumWidth)
+		label: 'Maximum width';
+		default: 400;
+		minimum: 0;
+		help: 'A row is wrapped before it gets wider than this; a node wider than this gets a row of its own.'.
+	(aBuilder choice: #alignment)
+		label: 'Alignment';
+		choices: #( #start #center #end );
+		default: #start;
+		help: 'Where a node lower than its row goes: top, center or bottom.'
 ]
 
 { #category : 'accessing' }

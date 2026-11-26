@@ -163,34 +163,30 @@ LmSugiyamaLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmSugiyamaLayout class >> parameters [
+LmSugiyamaLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #layerGap)
-			   label: 'Layer gap';
-			   default: 40;
-			   minimum: 0;
-			   help: 'Space between two layers.';
-			   yourself).
-		  ((LmParameter number: #nodeGap)
-			   label: 'Node gap';
-			   default: 20;
-			   minimum: 0;
-			   help: 'Smallest space between two neighbors of a layer, edge bends included.';
-			   yourself).
-		  ((LmParameter number: #sweeps)
-			   label: 'Sweeps';
-			   default: 8;
-			   minimum: 0;
-			   help:
-				   'Number of down and up passes reordering the layers to reduce edge crossings; 0 keeps the order of the nodes in the graph.';
-			   yourself).
-		  ((LmParameter choice: #orientation)
-			   label: 'Orientation';
-			   choices: #( #topDown #bottomUp #leftRight #rightLeft );
-			   default: #topDown;
-			   help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #layerGap)
+		label: 'Layer gap';
+		default: 40;
+		minimum: 0;
+		help: 'Space between two layers.'.
+	(aBuilder number: #nodeGap)
+		label: 'Node gap';
+		default: 20;
+		minimum: 0;
+		help: 'Smallest space between two neighbors of a layer, edge bends included.'.
+	(aBuilder number: #sweeps)
+		label: 'Sweeps';
+		default: 8;
+		minimum: 0;
+		help:
+			'Number of down and up passes reordering the layers to reduce edge crossings; 0 keeps the order of the nodes in the graph.'.
+	(aBuilder choice: #orientation)
+		label: 'Orientation';
+		choices: #( #topDown #bottomUp #leftRight #rightLeft );
+		default: #topDown;
+		help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.'
 ]
 
 { #category : 'private' }

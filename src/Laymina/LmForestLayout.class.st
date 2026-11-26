@@ -89,15 +89,15 @@ LmForestLayout class >> isAbstract [
 ]
 
 { #category : 'describing' }
-LmForestLayout class >> parameters [
+LmForestLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , { ((LmParameter choice: #parents)
-		   label: 'Parent';
-		   choices: #( #first #deepest );
-		   default: #first;
-		   help:
-			   'Which predecessor a node hangs under: the first one reaching it in a depth-first walk, or the one on the deepest layer (a dominance tree of a dependency graph).';
-		   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder choice: #parents)
+		label: 'Parent';
+		choices: #( #first #deepest );
+		default: #first;
+		help:
+			'Which predecessor a node hangs under: the first one reaching it in a depth-first walk, or the one on the deepest layer (a dominance tree of a dependency graph).'
 ]
 
 { #category : 'private - demo' }

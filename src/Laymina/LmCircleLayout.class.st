@@ -74,26 +74,23 @@ LmCircleLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmCircleLayout class >> parameters [
+LmCircleLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #gap)
-			   label: 'Gap';
-			   default: 10;
-			   minimum: 0;
-			   help: 'Space left between two neighbor nodes along the circle.';
-			   yourself).
-		  ((LmParameter number: #minimumRadius)
-			   label: 'Minimum radius';
-			   default: 0;
-			   minimum: 0;
-			   help: 'The circle is never smaller than this, even with few nodes.';
-			   yourself).
-		  ((LmParameter number: #startAngle)
-			   label: 'Start angle';
-			   default: -90;
-			   help: 'Angle in degrees of the first node; -90 puts it at the top, the next ones follow clockwise.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #gap)
+		label: 'Gap';
+		default: 10;
+		minimum: 0;
+		help: 'Space left between two neighbor nodes along the circle.'.
+	(aBuilder number: #minimumRadius)
+		label: 'Minimum radius';
+		default: 0;
+		minimum: 0;
+		help: 'The circle is never smaller than this, even with few nodes.'.
+	(aBuilder number: #startAngle)
+		label: 'Start angle';
+		default: -90;
+		help: 'Angle in degrees of the first node; -90 puts it at the top, the next ones follow clockwise.'
 ]
 
 { #category : 'private' }

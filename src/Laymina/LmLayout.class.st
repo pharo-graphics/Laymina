@@ -1,5 +1,5 @@
 "
-I am the root of Laymina layouts: an algorithm placing the sibling nodes of one level. A subclass implements `place:`, which takes an `LmLevel` and answers an `LmPlacement`, and describes itself on the class side with `layoutName`, `description` and `parameters`.
+I am the root of Laymina layouts: an algorithm placing the sibling nodes of one level. A subclass implements `place:`, which takes an `LmLevel` and answers an `LmPlacement`, and describes itself on the class side with `layoutName`, `description` and `parametersOn:`.
 
 ## Examples
 
@@ -12,14 +12,14 @@ LmTreeLayout exampleCollectionHierarchy
 
 - A layout only holds parameters; the state of a computation lives in method temporaries or in a run object (`LmTreeLayoutRun`, `LmForceLayoutStepper`). One instance can therefore be shared by many containers, which is what layout inheritance does.
 - Layouts see a single level: nesting, padding and edge routing are done by `LmLayoutEngine` and `LmRouter`, so each algorithm stays small.
-- Parameters are described by `LmParameter` objects on the class side, and `initialize` applies their defaults: the description and the defaults cannot drift apart, and a future layout studio can edit any layout.
+- **Parameters are described to a builder.** A layout class sends one message per parameter to the `LmParameterBuilder` it receives in `parametersOn:` (`number:`, `choice:`, ...) and configures the `LmParameter` answered. `parameters` collects them with a plain builder, and `initialize` applies their defaults, so the description and the defaults cannot drift apart. A tool passes its own builder subclass to get something else from the same description (the layout studio of `Laymina-Spec2` gets editors), and the core does not know that tool.
 - Layouts are tolerant: they make a reasonable choice for graphs that do not fit them (a tree layout on a cyclic graph takes a spanning forest) and document it in their comment.
 
 ## Usage
 
 1. A user creates a layout (`LmTreeLayout new`), sets parameters, and gives it to a container with `LmNodeContainer>>layout:`.
 2. `LmLayoutEngine>>layOut:` sends `place:` once per container using it.
-3. Tools read `parameters`, `layoutName` and `description`.
+3. Tools read `parameters`, `layoutName` and `description`, or send `parametersOn:` with their own builder.
 
 Layouts are mutable through their parameter setters and are otherwise stateless.
 
@@ -101,9 +101,19 @@ LmLayout class >> notATreeGraph [
 
 { #category : 'describing' }
 LmLayout class >> parameters [
-	"Answer the LmParameter objects describing what a user can tune on my instances. Subclasses extend super parameters."
+	"Answer the LmParameter objects describing what a user can tune on my instances, as parametersOn: describes them."
 
-	^ #(  )
+	| builder |
+	builder := LmParameterBuilder new.
+	self parametersOn: builder.
+	^ builder parameters
+]
+
+{ #category : 'describing' }
+LmLayout class >> parametersOn: aBuilder [
+	"Describe to aBuilder what a user can tune on my instances (see LmParameterBuilder): one message per parameter, whose answer is configured with a label, a default, a range or choices and a help. Subclasses send super first, so that inherited parameters come first."
+
+	
 ]
 
 { #category : 'resolving' }

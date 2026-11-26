@@ -108,31 +108,27 @@ LmRadialTreeLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmRadialTreeLayout class >> parameters [
+LmRadialTreeLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #levelGap)
-			   label: 'Level gap';
-			   default: 40;
-			   minimum: 0;
-			   help: 'Space between two rings, measured between the nodes of both rings.';
-			   yourself).
-		  ((LmParameter number: #nodeGap)
-			   label: 'Node gap';
-			   default: 10;
-			   minimum: 0;
-			   help: 'Smallest space between two neighbors of a ring; a ring grows when its nodes need more room.';
-			   yourself).
-		  ((LmParameter number: #startAngle)
-			   label: 'Start angle';
-			   default: -90;
-			   help: 'Angle in degrees of the first leaf; -90 puts it at the top, the next ones follow clockwise.';
-			   yourself).
-		  ((LmParameter boolean: #alignLeaves)
-			   label: 'Align leaves';
-			   default: false;
-			   help: 'Put every leaf on the outer ring (a radial dendrogram) instead of one ring below its parent.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #levelGap)
+		label: 'Level gap';
+		default: 40;
+		minimum: 0;
+		help: 'Space between two rings, measured between the nodes of both rings.'.
+	(aBuilder number: #nodeGap)
+		label: 'Node gap';
+		default: 10;
+		minimum: 0;
+		help: 'Smallest space between two neighbors of a ring; a ring grows when its nodes need more room.'.
+	(aBuilder number: #startAngle)
+		label: 'Start angle';
+		default: -90;
+		help: 'Angle in degrees of the first leaf; -90 puts it at the top, the next ones follow clockwise.'.
+	(aBuilder boolean: #alignLeaves)
+		label: 'Align leaves';
+		default: false;
+		help: 'Put every leaf on the outer ring (a radial dendrogram) instead of one ring below its parent.'
 ]
 
 { #category : 'accessing' }

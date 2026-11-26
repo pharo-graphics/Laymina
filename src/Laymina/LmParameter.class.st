@@ -1,5 +1,5 @@
 "
-I describe one tunable parameter of a layout: its kind (`#number`, `#boolean`, `#point`, `#choice`, `#layout`), the selector of its accessors, a label, a default value, a range or choices, and a help text. I am pure data: a tool such as a layout studio maps my kind to an editor.
+I describe one tunable parameter of a layout: its kind (`#number`, `#boolean`, `#point`, `#choice`, `#layout`), the selector of its accessors, a label, a default value, a range or choices, and a help text. I am pure data. A layout class never creates me directly: it describes its parameters to an `LmParameterBuilder`, which creates me and answers me to configure.
 
 ## Examples
 
@@ -16,10 +16,10 @@ LmParameter exampleTreeLayoutParameters
 
 ## Usage
 
-1. A layout class answers its parameters from `parameters`, built with `number:`, `boolean:`, `point:`, `choice:` or `layout:`, extending `super parameters`.
+1. `LmParameterBuilder` creates me with `number:`, `boolean:`, `point:`, `choice:` or `layout:` when a layout class describes its parameters in `parametersOn:`; the layout class then sets my label, default, range or choices and help.
 2. `LmLayout>>initialize` sends `value:in:` with each default; tools use `valueIn:` and `value:in:`.
 
-I am configured once in `parameters` and then only read.
+I am configured once in `parametersOn:` and then only read.
 "
 Class {
 	#name : 'LmParameter',

@@ -97,61 +97,53 @@ LmForceLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmForceLayout class >> parameters [
+LmForceLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #iterations)
-			   label: 'Iterations';
-			   default: 300;
-			   minimum: 0;
-			   help: 'Number of simulation steps; the motion cools down to almost nothing at the last one.';
-			   yourself).
-		  ((LmParameter number: #springLength)
-			   label: 'Spring length';
-			   default: 40;
-			   minimum: 0;
-			   help: 'Space wanted between the borders of two connected nodes.';
-			   yourself).
-		  ((LmParameter number: #springStrength)
-			   label: 'Spring strength';
-			   default: 0.5;
-			   minimum: 0;
-			   maximum: 1;
-			   help: 'How fast a spring brings its nodes back to the spring length.';
-			   yourself).
-		  ((LmParameter number: #charge)
-			   label: 'Charge';
-			   default: 100;
-			   minimum: 0;
-			   help: 'How strongly nodes push each other away.';
-			   yourself).
-		  ((LmParameter number: #gravity)
-			   label: 'Gravity';
-			   default: 0.05;
-			   minimum: 0;
-			   maximum: 1;
-			   help: 'How strongly nodes are pulled toward the center of their component.';
-			   yourself).
-		  ((LmParameter number: #friction)
-			   label: 'Friction';
-			   default: 0.6;
-			   minimum: 0;
-			   maximum: 1;
-			   help: 'Part of its speed a node keeps from one step to the next.';
-			   yourself).
-		  ((LmParameter number: #theta)
-			   label: 'Theta';
-			   default: 0.8;
-			   minimum: 0;
-			   help:
-				   'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.';
-			   yourself).
-		  ((LmParameter number: #seed)
-			   label: 'Seed';
-			   default: 42;
-			   minimum: 0;
-			   help: 'Seed of the random start positions: the same seed gives the same layout.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #iterations)
+		label: 'Iterations';
+		default: 300;
+		minimum: 0;
+		help: 'Number of simulation steps; the motion cools down to almost nothing at the last one.'.
+	(aBuilder number: #springLength)
+		label: 'Spring length';
+		default: 40;
+		minimum: 0;
+		help: 'Space wanted between the borders of two connected nodes.'.
+	(aBuilder number: #springStrength)
+		label: 'Spring strength';
+		default: 0.5;
+		minimum: 0;
+		maximum: 1;
+		help: 'How fast a spring brings its nodes back to the spring length.'.
+	(aBuilder number: #charge)
+		label: 'Charge';
+		default: 100;
+		minimum: 0;
+		help: 'How strongly nodes push each other away.'.
+	(aBuilder number: #gravity)
+		label: 'Gravity';
+		default: 0.05;
+		minimum: 0;
+		maximum: 1;
+		help: 'How strongly nodes are pulled toward the center of their component.'.
+	(aBuilder number: #friction)
+		label: 'Friction';
+		default: 0.6;
+		minimum: 0;
+		maximum: 1;
+		help: 'Part of its speed a node keeps from one step to the next.'.
+	(aBuilder number: #theta)
+		label: 'Theta';
+		default: 0.8;
+		minimum: 0;
+		help:
+			'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.'.
+	(aBuilder number: #seed)
+		label: 'Seed';
+		default: 42;
+		minimum: 0;
+		help: 'Seed of the random start positions: the same seed gives the same layout.'
 ]
 
 { #category : 'accessing' }

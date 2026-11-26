@@ -28,13 +28,7 @@ LmNumberParameterPresenter class >> instanceGridGap [
 	"An editor of the gap of a grid layout."
 
 	<sampleInstance>
-	^ self for: (LmGridLayout parameters detect: [ :each | each selector = #gap ]) on: LmGridLayout new
-]
-
-{ #category : 'accessing' }
-LmNumberParameterPresenter class >> kind [
-
-	^ #number
+	^ (LmParameterFormBuilder editorsOf: LmGridLayout new) detect: [ :each | each parameter selector = #gap ]
 ]
 
 { #category : 'initialization' }

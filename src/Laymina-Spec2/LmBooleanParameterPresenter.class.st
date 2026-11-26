@@ -28,13 +28,7 @@ LmBooleanParameterPresenter class >> instanceGridSquare [
 	"An editor of the square option of a grid layout."
 
 	<sampleInstance>
-	^ self for: (LmGridLayout parameters detect: [ :each | each selector = #isSquare ]) on: LmGridLayout new
-]
-
-{ #category : 'accessing' }
-LmBooleanParameterPresenter class >> kind [
-
-	^ #boolean
+	^ (LmParameterFormBuilder editorsOf: LmGridLayout new) detect: [ :each | each parameter selector = #isSquare ]
 ]
 
 { #category : 'initialization' }

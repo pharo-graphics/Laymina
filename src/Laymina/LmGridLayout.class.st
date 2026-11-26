@@ -76,39 +76,34 @@ LmGridLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmGridLayout class >> parameters [
+LmGridLayout class >> parametersOn: aBuilder [
 	"The order matters: setting the columns turns isSquare off, so isSquare comes after."
 
-	^ super parameters , {
-		  ((LmParameter number: #gap)
-			   label: 'Gap';
-			   default: 10;
-			   minimum: 0;
-			   help: 'Space between two rows and between two columns.';
-			   yourself).
-		  ((LmParameter number: #columns)
-			   label: 'Columns';
-			   default: 4;
-			   minimum: 1;
-			   help: 'Number of columns, used when Square is off.';
-			   yourself).
-		  ((LmParameter boolean: #isSquare)
-			   label: 'Square';
-			   default: true;
-			   help: 'Choose as many columns as rows (the ceiling of the square root of the node count).';
-			   yourself).
-		  ((LmParameter choice: #horizontalAlignment)
-			   label: 'Horizontal alignment';
-			   choices: #( #start #center #end );
-			   default: #center;
-			   help: 'Where a node narrower than its column goes: left, center or right.';
-			   yourself).
-		  ((LmParameter choice: #verticalAlignment)
-			   label: 'Vertical alignment';
-			   choices: #( #start #center #end );
-			   default: #center;
-			   help: 'Where a node lower than its row goes: top, center or bottom.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #gap)
+		label: 'Gap';
+		default: 10;
+		minimum: 0;
+		help: 'Space between two rows and between two columns.'.
+	(aBuilder number: #columns)
+		label: 'Columns';
+		default: 4;
+		minimum: 1;
+		help: 'Number of columns, used when Square is off.'.
+	(aBuilder boolean: #isSquare)
+		label: 'Square';
+		default: true;
+		help: 'Choose as many columns as rows (the ceiling of the square root of the node count).'.
+	(aBuilder choice: #horizontalAlignment)
+		label: 'Horizontal alignment';
+		choices: #( #start #center #end );
+		default: #center;
+		help: 'Where a node narrower than its column goes: left, center or right.'.
+	(aBuilder choice: #verticalAlignment)
+		label: 'Vertical alignment';
+		choices: #( #start #center #end );
+		default: #center;
+		help: 'Where a node lower than its row goes: top, center or bottom.'
 ]
 
 { #category : 'placing' }

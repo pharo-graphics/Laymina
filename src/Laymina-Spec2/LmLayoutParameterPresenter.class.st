@@ -28,17 +28,10 @@ LmLayoutParameterPresenter class >> instanceGraphLayout [
 	"An editor of the layout of a graph, which places its top-level nodes."
 
 	<sampleInstance>
-	^ self
-		  for: ((LmParameter layout: #layout)
-			   label: 'Layout';
-			   yourself)
-		  on: LmGraph new
-]
-
-{ #category : 'accessing' }
-LmLayoutParameterPresenter class >> kind [
-
-	^ #layout
+	| builder |
+	builder := LmParameterFormBuilder new.
+	(builder layout: #layout) label: 'Layout'.
+	^ (builder editorsOn: LmGraph new) first
 ]
 
 { #category : 'initialization' }

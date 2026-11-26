@@ -10,7 +10,7 @@ LmLayoutStudioPresenter exampleGrid
 
 ## Design Rationale
 
-- **Generic.** I know no layout: a layout class appears in my list when it answers a `layoutName` (`LmLayout class>>namedLayoutClasses`), and its form comes from its `parameters` through `LmParameterPresenter>>classFor:`. A new layout or a new parameter shows up without changing me.
+- **Generic.** I know no layout: a layout class appears in my list when it answers a `layoutName` (`LmLayout class>>namedLayoutClasses`), and its form comes from its `parametersOn:`, described to an `LmParameterFormBuilder`. A new layout or a new parameter shows up without changing me.
 - **Samples come from the Bloc adapter.** A sample is a label associated with an `LmBlocGraphBuilder` class-side `instance…` method answering a builder of a graph; I replace its layout with the edited one. A new builder is asked at each drawing, since a builder is built once.
 - **The preview is a picture.** I draw the built Bloc element into a `Form` shown by an image presenter, scaled down to 1000 @ 800 when larger, so I work with any Spec backend and need no Bloc presenter.
 - **A new layout per choice.** Choosing a layout class edits a new instance with the default parameters; the previous one is dropped.
@@ -201,14 +201,13 @@ LmLayoutStudioPresenter >> selectSample: anAssociation [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> showEditors [
-	"Show one editor per parameter of the edited layout; each change draws the preview again."
+	"Show one editor per parameter of the edited layout, as its class describes them to an LmParameterFormBuilder; each change draws the preview again."
 
-	| box |
-	editors := editedLayout class parameters collect: [ :each |
-		           (self instantiate: (LmParameterPresenter classFor: each))
-			           setParameter: each layout: editedLayout;
-			           whenValueChangedDo: [ :value | self drawPreview ];
-			           yourself ].
+	| builder box |
+	builder := LmParameterFormBuilder new.
+	editedLayout class parametersOn: builder.
+	editors := builder editorsOn: editedLayout instantiatedBy: [ :each | self instantiate: each ].
+	editors do: [ :each | each whenValueChangedDo: [ :value | self drawPreview ] ].
 	box := SpBoxLayout newTopToBottom spacing: 4.
 	editors do: [ :each | box add: each expand: false ].
 	editorsPresenter layout: box

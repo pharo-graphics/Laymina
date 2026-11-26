@@ -61,21 +61,19 @@ LmLineLayout class >> isAbstract [
 ]
 
 { #category : 'describing' }
-LmLineLayout class >> parameters [
+LmLineLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #gap)
-			   label: 'Gap';
-			   default: 10;
-			   minimum: 0;
-			   help: 'Space between two consecutive nodes.';
-			   yourself).
-		  ((LmParameter choice: #alignment)
-			   label: 'Alignment';
-			   choices: #( #start #center #end );
-			   default: #center;
-			   help: 'How nodes of different sizes line up across the line.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #gap)
+		label: 'Gap';
+		default: 10;
+		minimum: 0;
+		help: 'Space between two consecutive nodes.'.
+	(aBuilder choice: #alignment)
+		label: 'Alignment';
+		choices: #( #start #center #end );
+		default: #center;
+		help: 'How nodes of different sizes line up across the line.'
 ]
 
 { #category : 'accessing' }

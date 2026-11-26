@@ -32,17 +32,10 @@ LmPointParameterPresenter class >> instanceNodeExtent [
 	"An editor of the extent of a node: any object with a point getter and setter can be edited."
 
 	<sampleInstance>
-	^ self
-		  for: ((LmParameter point: #extent)
-			   label: 'Extent';
-			   yourself)
-		  on: (LmGraph new addNode: #a extent: 40 @ 20)
-]
-
-{ #category : 'accessing' }
-LmPointParameterPresenter class >> kind [
-
-	^ #point
+	| builder |
+	builder := LmParameterFormBuilder new.
+	(builder point: #extent) label: 'Extent'.
+	^ (builder editorsOn: (LmGraph new addNode: #a extent: 40 @ 20)) first
 ]
 
 { #category : 'initialization' }

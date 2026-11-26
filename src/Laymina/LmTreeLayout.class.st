@@ -111,27 +111,24 @@ LmTreeLayout class >> layoutName [
 ]
 
 { #category : 'describing' }
-LmTreeLayout class >> parameters [
+LmTreeLayout class >> parametersOn: aBuilder [
 
-	^ super parameters , {
-		  ((LmParameter number: #horizontalGap)
-			   label: 'Sibling gap';
-			   default: 20;
-			   minimum: 0;
-			   help: 'Space between two neighbor subtrees.';
-			   yourself).
-		  ((LmParameter number: #verticalGap)
-			   label: 'Level gap';
-			   default: 40;
-			   minimum: 0;
-			   help: 'Space between a parent and its children.';
-			   yourself).
-		  ((LmParameter choice: #orientation)
-			   label: 'Orientation';
-			   choices: #( #topDown #bottomUp #leftRight #rightLeft );
-			   default: #topDown;
-			   help: 'Where the roots are, and toward which side the tree grows.';
-			   yourself) }
+	super parametersOn: aBuilder.
+	(aBuilder number: #horizontalGap)
+		label: 'Sibling gap';
+		default: 20;
+		minimum: 0;
+		help: 'Space between two neighbor subtrees.'.
+	(aBuilder number: #verticalGap)
+		label: 'Level gap';
+		default: 40;
+		minimum: 0;
+		help: 'Space between a parent and its children.'.
+	(aBuilder choice: #orientation)
+		label: 'Orientation';
+		choices: #( #topDown #bottomUp #leftRight #rightLeft );
+		default: #topDown;
+		help: 'Where the roots are, and toward which side the tree grows.'
 ]
 
 { #category : 'orientation' }

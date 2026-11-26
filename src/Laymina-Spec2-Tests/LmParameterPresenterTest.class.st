@@ -1,5 +1,5 @@
 "
-I check that each kind of `LmParameter` gets its editor, that an editor shows the current value, and that entering a value sets it in the edited object only when the parameter accepts it.
+I check that each message of `LmParameterFormBuilder` gives its parameter the editor of its kind, that an editor shows the current value, and that entering a value sets it in the edited object only when the parameter accepts it.
 "
 Class {
 	#name : 'LmParameterPresenterTest',
@@ -11,13 +11,25 @@ Class {
 { #category : 'helpers' }
 LmParameterPresenterTest >> editorOf: aSelector in: aLayout [
 
-	^ LmParameterPresenter for: (aLayout class parameters detect: [ :each | each selector = aSelector ]) on: aLayout
+	^ (LmParameterFormBuilder editorsOf: aLayout) detect: [ :each | each parameter selector = aSelector ]
+]
+
+{ #category : 'helpers' }
+LmParameterPresenterTest >> editorOfOneParameter: aBlock on: anObject [
+	"Answer the editor of the single parameter that aBlock describes to a form builder, editing anObject."
+
+	| builder |
+	builder := LmParameterFormBuilder new.
+	aBlock value: builder.
+	^ (builder editorsOn: anObject) first
 ]
 
 { #category : 'tests' }
-LmParameterPresenterTest >> testAnyEditorClassAnswersTheEditorOfTheKind [
+LmParameterPresenterTest >> testALayoutGetsOneEditorPerParameter [
 
-	self assert: (LmBooleanParameterPresenter classFor: LmParameter instanceNumber) equals: LmNumberParameterPresenter
+	self
+		assert: ((LmParameterFormBuilder editorsOf: LmTreeLayout new) collect: [ :each | each parameter selector ] as: Array)
+		equals: (LmTreeLayout parameters collect: [ :each | each selector ] as: Array)
 ]
 
 { #category : 'tests' }
@@ -37,7 +49,7 @@ LmParameterPresenterTest >> testChoosingALayoutClassSetsANewLayoutOfThatClass [
 
 	| graph |
 	graph := LmGraph new.
-	(LmParameterPresenter for: (LmParameter layout: #layout) on: graph) enter: LmTreeLayout new.
+	(self editorOfOneParameter: [ :builder | builder layout: #layout ] on: graph) enter: LmTreeLayout new.
 	self assert: graph layout class equals: LmTreeLayout
 ]
 
@@ -48,21 +60,27 @@ LmParameterPresenterTest >> testChoosingTheSameLayoutClassKeepsTheLayout [
 	layout := LmTreeLayout new.
 	graph := LmGraph new.
 	graph layout: layout.
-	(LmParameterPresenter for: (LmParameter layout: #layout) on: graph) enter: LmTreeLayout new.
+	(self editorOfOneParameter: [ :builder | builder layout: #layout ] on: graph) enter: LmTreeLayout new.
 	self assert: graph layout identicalTo: layout
 ]
 
 { #category : 'tests' }
-LmParameterPresenterTest >> testEachKindHasItsEditor [
+LmParameterPresenterTest >> testEachBuilderMessageGivesItsEditor [
 
-	| parameters |
-	parameters := {
-		              LmParameter instanceNumber.
-		              LmParameter instanceBoolean.
-		              LmParameter instancePoint.
-		              LmParameter instanceChoice.
-		              LmParameter instanceLayout }.
-	self assert: (parameters allSatisfy: [ :each | (LmParameterPresenter classFor: each) kind = each kind ])
+	| builder |
+	builder := LmParameterFormBuilder new.
+	builder
+		number: #gap;
+		boolean: #isSquare;
+		point: #extent;
+		choice: #orientation;
+		layout: #layout.
+	self assert: (builder parameters collect: [ :each | builder editorClassOf: each ] as: Array) equals: {
+		LmNumberParameterPresenter.
+		LmBooleanParameterPresenter.
+		LmPointParameterPresenter.
+		LmChoiceParameterPresenter.
+		LmLayoutParameterPresenter }
 ]
 
 { #category : 'tests' }
@@ -116,6 +134,6 @@ LmParameterPresenterTest >> testEnteringAPointSetsTheEditedObject [
 
 	| node |
 	node := LmGraph new addNode: #a extent: 40 @ 20.
-	(LmParameterPresenter for: (LmParameter point: #extent) on: node) enter: 60 @ 30.
+	(self editorOfOneParameter: [ :builder | builder point: #extent ] on: node) enter: 60 @ 30.
 	self assert: node extent equals: 60 @ 30
 ]

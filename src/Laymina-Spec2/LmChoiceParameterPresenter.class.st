@@ -28,13 +28,7 @@ LmChoiceParameterPresenter class >> instanceTreeOrientation [
 	"An editor of the orientation of a tree layout."
 
 	<sampleInstance>
-	^ self for: (LmTreeLayout parameters detect: [ :each | each selector = #orientation ]) on: LmTreeLayout new
-]
-
-{ #category : 'accessing' }
-LmChoiceParameterPresenter class >> kind [
-
-	^ #choice
+	^ (LmParameterFormBuilder editorsOf: LmTreeLayout new) detect: [ :each | each parameter selector = #orientation ]
 ]
 
 { #category : 'initialization' }

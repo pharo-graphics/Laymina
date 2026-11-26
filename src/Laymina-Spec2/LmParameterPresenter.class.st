@@ -1,5 +1,5 @@
 "
-I edit one parameter of a layout, described by an `LmParameter`: a label with its help, next to an input that shows the current value and sets the new one in the layout. My subclasses each edit one kind of parameter (`kind`); `for:on:` picks the right one, so a tool builds a form for any layout from its class-side `parameters` without knowing them.
+I edit one parameter of a layout, described by an `LmParameter`: a label with its help, next to an input that shows the current value and sets the new one in the layout. My subclasses each edit one kind of parameter. `LmParameterFormBuilder` picks the right one from the message a layout class sends it in `parametersOn:`, so a tool builds a form for any layout without knowing its parameters.
 
 ## Examples
 
@@ -11,14 +11,14 @@ LmParameterPresenter exampleAllKinds
 
 - **The parameter does the work.** I read and write through `LmParameter>>valueIn:` and `value:in:`, so I edit any object with a getter and a setter of that name: a layout, but also the `extent` of an `LmNode` or the `layout` of an `LmGraph`.
 - **Invalid values are ignored, not corrected.** A value the parameter does not accept (`LmParameter>>accepts:`, e.g. a number below its minimum) stays in my input but does not reach the layout.
-- **One subclass per kind** keeps each input simple and lets a new kind come with its own editor; `classFor:` always searches from me, whichever editor class receives it.
+- **One subclass per kind** keeps each input simple; a new kind comes with a new builder message and its own editor.
 - **No nil action.** Until a watcher is given with `whenValueChangedDo:`, my change action is a block doing nothing.
 
 ## Usage
 
 Who creates editors and who uses them:
 
-1. `LmLayoutStudioPresenter>>showEditors` creates one editor per parameter of the edited layout, through `classFor:` and `setParameter:layout:`, and watches it with `whenValueChangedDo:` to draw its preview again; `for:on:` does the same for standalone use.
+1. `LmParameterFormBuilder>>editorsOn:instantiatedBy:` creates one editor per parameter described to it and sends `setParameter:layout:`. `LmLayoutStudioPresenter>>showEditors` asks it for the editors of the edited layout and watches each with `whenValueChangedDo:` to draw its preview again.
 2. A user changes the input; my subclass sends `valueChanged:`, which sets the value in the layout when the parameter accepts it and it differs from the current one, then evaluates the change action. `enter:` does the same from code.
 3. An editor is bound to one parameter of one layout; the studio drops its editors when another layout is chosen.
 
@@ -42,13 +42,6 @@ Class {
 	#tag : 'Parameters'
 }
 
-{ #category : 'accessing' }
-LmParameterPresenter class >> classFor: aParameter [
-	"Answer the editor class of the kind of aParameter, whichever editor class I am."
-
-	^ LmParameterPresenter allSubclasses detect: [ :each | each kind = aParameter kind ]
-]
-
 { #category : 'examples' }
 LmParameterPresenter class >> exampleAllKinds [
 	"Open one editor of each kind of parameter, one below the other."
@@ -68,22 +61,6 @@ LmParameterPresenter class >> exampleAllKinds [
 		  title: 'Laymina parameter editors';
 		  initialExtent: 500 @ 220;
 		  open
-]
-
-{ #category : 'instance creation' }
-LmParameterPresenter class >> for: aParameter on: aLayout [
-	"Answer an editor of aParameter in aLayout, showing its current value."
-
-	^ (self classFor: aParameter) new
-		  setParameter: aParameter layout: aLayout;
-		  yourself
-]
-
-{ #category : 'accessing' }
-LmParameterPresenter class >> kind [
-	"Answer the kind of LmParameter I edit (see LmParameter class>>number:, boolean:, ...)."
-
-	^ self subclassResponsibility
 ]
 
 { #category : 'initialization' }
