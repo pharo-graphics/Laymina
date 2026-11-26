@@ -140,6 +140,24 @@ LmBlocGraphBuilder class >> exampleNestedLayoutsLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleNonLayeredTree [
+	"Non-layered tree layout: each class right below its superclass, boxes as high as their number of methods."
+
+	<example>
+	^ self open: self instanceNonLayeredTree titled: 'Laymina: non-layered tree'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleNonLayeredTreeLeftRightLarge [
+	"Non-layered tree layout growing to the right on every collection class of the image; compare with exampleTreeLeftRightLarge, where every level is as wide as its widest box."
+
+	<example>
+	^ self
+		  open: self instanceNonLayeredTreeLeftRightLarge
+		  titled: 'Laymina: non-layered tree left to right, large (collection classes)'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleRadialTree [
 	"Radial tree layout: a small class hierarchy, its root at the center."
 
@@ -353,6 +371,42 @@ LmBlocGraphBuilder class >> instanceNestedLayoutsLarge [
 		each isString
 			ifTrue: [ #(  ) ]
 			ifFalse: [ self referencedClassesOf: each ] ].
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceNonLayeredTree [
+	"A builder with a non-layered tree layout: the ten collection classes of instanceTree, each box as high as its number of methods."
+
+	<sampleInstance>
+	| builder |
+	builder := self instanceTree.
+	builder layout: (LmNonLayeredTreeLayout new
+		 horizontalGap: 10;
+		 verticalGap: 20;
+		 yourself).
+	builder nodeShape: [ :each |
+		(builder nodeElementLabeled: each name) constraintsDo: [ :c | c vertical exact: (each numberOfMethods max: 24) ] ].
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceNonLayeredTreeLeftRightLarge [
+	"A builder with a non-layered tree layout growing to the right, on every collection class of the image, each box as wide as its name plus its number of methods."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmNonLayeredTreeLayout new
+		 orientation: #leftRight;
+		 horizontalGap: 4;
+		 verticalGap: 30;
+		 yourself).
+	builder nodeShape: [ :each |
+		(builder nodeElementLabeled: each name) constraintsDo: [ :c |
+			c horizontal exact: each name size * 7 + 10 + each numberOfMethods ] ].
+	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
+	builder edgesFrom: #superclass.
 	^ builder
 ]
 

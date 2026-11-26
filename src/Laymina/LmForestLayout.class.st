@@ -1,5 +1,5 @@
 "
-I am the root of the layouts drawing a spanning forest of a level: `LmTreeLayout`, `LmClusterTreeLayout` and `LmRadialTreeLayout`. I hold what decides the shape of the forest, which predecessor a node hangs under (`parents`) and in which order roots and siblings come (`childrenSortBlock:`), and I build the forest with `forestOf:` (see `LmSpanningForest`). My subclasses decide where its nodes go. See `LmLayout` for what all layouts share.
+I am the root of the layouts drawing a spanning forest of a level: `LmTreeLayout`, `LmClusterTreeLayout`, `LmNonLayeredTreeLayout` and `LmRadialTreeLayout`. I hold what decides the shape of the forest, which predecessor a node hangs under (`parents`) and in which order roots and siblings come (`childrenSortBlock:`), and I build the forest with `forestOf:` (see `LmSpanningForest`). My subclasses decide where its nodes go. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -20,7 +20,7 @@ LmForestLayout exampleSortedChildren
 ## Usage
 
 1. Users set `parents:` and `childrenSortBlock:` on an instance of a subclass, with its other parameters.
-2. A subclass asks `forestOf:` once per level: `LmRadialTreeLayout>>place:` and `LmTreeLayoutRun>>buildForest` (also used by `LmClusterTreeLayoutRun`).
+2. A subclass asks `forestOf:` once per level: `LmRadialTreeLayout>>place:` and `LmTreeLayoutRun>>buildForest` (also used by `LmClusterTreeLayoutRun` and `LmNonLayeredTreeLayoutRun`).
 3. I keep no state between two calls of `forestOf:`, so one instance can serve many containers.
 
 ## Invariants and Assumptions

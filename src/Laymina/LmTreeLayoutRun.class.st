@@ -19,6 +19,7 @@ LmTreeLayoutRun exampleCollectionHierarchy
 ## Implementation Notes
 
 - A contour is an ordered collection of points `start @ end`, one per depth below a node, relative to the start of that node; `pack:` merges contours left to right.
+- Subclasses change what a contour is through `leafContourOf:`, `contourOf:over:from:` and `pack:`, and where nodes go along the depth through `placementFrom:` (see `LmNonLayeredTreeLayoutRun`).
 "
 Class {
 	#name : 'LmTreeLayoutRun',
@@ -40,10 +41,10 @@ Class {
 
 { #category : 'examples' }
 LmTreeLayoutRun class >> exampleCollectionHierarchy [
-	"Inspect the placement a run computes for a small class hierarchy."
+	"Inspect the placement a run computes for a small class hierarchy, with a default instance of the layout using it."
 
 	<example>
-	^ (self instanceDefault place: LmLevel instanceCollectionHierarchy with: LmTreeLayout new) inspect
+	^ (self instanceDefault place: LmLevel instanceCollectionHierarchy with: self layoutClass new) inspect
 ]
 
 { #category : 'instances' }
@@ -52,6 +53,13 @@ LmTreeLayoutRun class >> instanceDefault [
 
 	<sampleInstance>
 	^ self new
+]
+
+{ #category : 'private - demo' }
+LmTreeLayoutRun class >> layoutClass [
+	"Answer the layout class creating my instances (see LmTreeLayout>>runClass)."
+
+	^ LmTreeLayout
 ]
 
 { #category : 'private' }
@@ -89,21 +97,35 @@ LmTreeLayoutRun >> computeDepthSizes [
 
 { #category : 'private' }
 LmTreeLayoutRun >> contourOf: aNode [
-	"Lay out the subtree of aNode, recording the offset of each child from the start of aNode, and answer its contour: for each depth below aNode, the extent (start @ end) the subtree covers, relative to the start of aNode."
+	"Lay out the subtree of aNode, recording the offset of each child from the start of aNode, and answer its contour, relative to the start of aNode (see leafContourOf: and contourOf:over:from:)."
 
-	| width children packed childOffsets center start contour |
+	| width children packed childOffsets center start |
 	width := self breadthOf: aNode.
 	children := childrenOf at: aNode.
-	children ifEmpty: [ ^ OrderedCollection with: 0 @ width ].
+	children ifEmpty: [ ^ self leafContourOf: aNode ].
 	packed := self pack: (children collect: [ :each | self contourOf: each ]).
 	childOffsets := packed first.
 	center := childOffsets first + ((self breadthOf: children first) / 2)
 	          + (childOffsets last + ((self breadthOf: children last) / 2)) / 2.
 	start := center - (width / 2).
 	children with: childOffsets do: [ :each :offset | offsets at: each put: offset - start ].
-	contour := OrderedCollection with: 0 @ width.
-	packed second do: [ :each | contour add: each - start ].
-	^ contour
+	^ self contourOf: aNode over: packed second from: start
+]
+
+{ #category : 'private' }
+LmTreeLayoutRun >> contourOf: aNode over: aContour from: aNumber [
+	"Answer the contour of the subtree of aNode: for each depth, the extent (start @ end) it covers along the breadth, relative to the start of aNode. aContour is the merged contour of its children, relative to the first child, which starts at aNumber from aNode."
+
+	^ (OrderedCollection with: 0 @ (self breadthOf: aNode))
+		  addAll: (aContour collect: [ :each | each - aNumber ]);
+		  yourself
+]
+
+{ #category : 'private' }
+LmTreeLayoutRun >> leafContourOf: aNode [
+	"Answer the contour of a leaf: its own extent along its depth."
+
+	^ OrderedCollection with: 0 @ (self breadthOf: aNode)
 ]
 
 { #category : 'private' }

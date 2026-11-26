@@ -12,7 +12,7 @@ LmSpanningForest exampleDeepestParentsSorted
 
 - **Every graph has one.** With the `#first` parent choice (the one of `of:`), roots are the nodes without predecessor, then the first node of each part not reached yet (a cycle without entry), and a node is the child of the first node reaching it in a depth-first walk. With `#deepest`, cycles are first broken as `LmDepthFirstCycleRemover` does, and a node is the child of its predecessor on the deepest layer of `LmLongestPathLayerer`, the first one in edge order on ties; roots are the nodes left without parent. Either way, a second parent, an edge closing a cycle, a loop or a parallel edge is simply not part of me.
 - **The order is given.** The block given to `of:parents:order:` receives the roots without predecessor, or the children of a node, and answers them in the order they take; `of:` passes `[ :nodes | nodes ]`, which keeps the order of the level and of the edges.
-- **One definition for all tree layouts.** `LmTreeLayoutRun`, `LmClusterTreeLayoutRun` and `LmRadialTreeLayout` share me, so they agree on roots, parents and depths.
+- **One definition for all tree layouts.** `LmTreeLayoutRun` (and its subclasses) and `LmRadialTreeLayout` share me, so they agree on roots, parents and depths.
 
 ## Usage
 

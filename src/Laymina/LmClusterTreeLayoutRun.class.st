@@ -24,6 +24,12 @@ Class {
 	#tag : 'Layouts-Tree'
 }
 
+{ #category : 'private - demo' }
+LmClusterTreeLayoutRun class >> layoutClass [
+
+	^ LmClusterTreeLayout
+]
+
 { #category : 'private' }
 LmClusterTreeLayoutRun >> buildForest [
 	"Take the spanning forest, then move every leaf to the last depth before computing the thickness of each depth."
