@@ -10,7 +10,11 @@ LmBlocGraphBuilder exampleCollectionHierarchy.
 LmBlocGraphBuilder exampleNestedPackages.
 LmBlocGraphBuilder exampleSugiyama.
 LmBlocGraphBuilder exampleForce.
-LmBlocGraphBuilder exampleCircle
+LmBlocGraphBuilder exampleCircle.
+LmBlocGraphBuilder exampleAllCollectionClasses.
+LmBlocGraphBuilder exampleBlocPackageDependencies.
+LmBlocGraphBuilder exampleBlocClassReferences.
+LmBlocGraphBuilder exampleLayminaByTag
 ```
 
 ## Design Rationale
@@ -28,7 +32,8 @@ LmBlocGraphBuilder exampleCircle
 
 ## Implementation Notes
 
-- `relayout` ends with `forceLayout` on the container so that element positions are up to date without a space.
+- Positions are applied by the next Bloc layout pass of the container (its space, or `forceLayout` in tests).
+- `measure:` sends `forceLayout` to each detached leaf element: Bloc's `measure:` with an unspecified extent answers 0 @ 0 for an element sized with `extent:`.
 "
 Class {
 	#name : 'LmBlocGraphBuilder',
@@ -46,6 +51,42 @@ Class {
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
 }
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> classesReferencingEachOtherIn: aPackage [
+	"Answer the classes of aPackage that reference, or are referenced by, another class of aPackage, sorted by name."
+
+	| classes referenced |
+	classes := aPackage definedClasses asSortedCollection: [ :a :b | a name <= b name ].
+	referenced := IdentitySet new.
+	classes do: [ :each | referenced addAll: ((self referencedClassesOf: each) select: [ :other | other package == aPackage ]) ].
+	^ classes select: [ :each |
+		  (referenced includes: each) or: [ (self referencedClassesOf: each) anySatisfy: [ :other | other package == aPackage ] ] ]
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleAllCollectionClasses [
+	"Every collection class of the image as a tree."
+
+	<example>
+	^ self open: self instanceAllCollectionClasses titled: 'Laymina: all collection classes'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleBlocClassReferences [
+	"Hundreds of Bloc classes and their references, laid out by forces."
+
+	<example>
+	^ self open: self instanceBlocClassReferences titled: 'Laymina: Bloc class references'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleBlocPackageDependencies [
+	"The dependencies between Bloc packages, in layers."
+
+	<example>
+	^ self open: self instanceBlocPackageDependencies titled: 'Laymina: Bloc package dependencies'
+]
 
 { #category : 'examples' }
 LmBlocGraphBuilder class >> exampleCircle [
@@ -72,6 +113,14 @@ LmBlocGraphBuilder class >> exampleForce [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleLayminaByTag [
+	"Laymina itself: its classes grouped by package tag, with their references."
+
+	<example>
+	^ self open: self instanceLayminaByTag titled: 'Laymina: classes by tag'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleNestedPackages [
 	"Packages drawn as boxes holding their classes, each package with its own layout."
 
@@ -85,6 +134,68 @@ LmBlocGraphBuilder class >> exampleSugiyama [
 
 	<example>
 	^ self open: self instanceSugiyama titled: 'Laymina layered'
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceAllCollectionClasses [
+	"A builder holding every collection class of the image (more than a hundred) and their superclass edges, laid out as a tree growing to the right."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmTreeLayout new
+		 orientation: #leftRight;
+		 horizontalGap: 4;
+		 verticalGap: 40;
+		 yourself).
+	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
+	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceBlocClassReferences [
+	"A builder holding the hundreds of classes of the Bloc package that reference each other, drawn as dots (elements in orange, others in blue), laid out by forces."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmForceLayout new
+		 springLength: 15;
+		 charge: 60;
+		 yourself).
+	builder nodeShape: [ :each |
+		BlElement new
+			extent: 8 @ 8;
+			geometry: BlCircleGeometry new;
+			background: ((each includesBehavior: BlElement)
+				 ifTrue: [ Color orange ]
+				 ifFalse: [ Color blue ]);
+			yourself ].
+	builder nodes: (self classesReferencingEachOtherIn: 'Bloc' asPackage).
+	builder edgesToAll: [ :each | self referencedClassesOf: each ].
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceBlocPackageDependencies [
+	"A builder holding the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, and an edge from each package to each package it uses, laid out in layers with bent long edges."
+
+	<sampleInstance>
+	| builder packages |
+	builder := self new.
+	builder layout: (LmSugiyamaLayout new
+		 layerGap: 60;
+		 nodeGap: 15;
+		 yourself).
+	builder router: LmPolylineRouter new.
+	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
+	packages := PackageOrganizer default packages select: [ :each |
+		            (each name beginsWith: 'Bloc') and: [
+			            #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ].
+	builder nodes: (packages collect: [ :each | each name ]) asSortedCollection.
+	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
+	^ builder
 ]
 
 { #category : 'instances' }
@@ -138,6 +249,38 @@ LmBlocGraphBuilder class >> instanceForce [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceLayminaByTag [
+	"A builder holding the classes of Laymina nested in a box per package tag, labeled by the plain tag name, each box laid out in layers, with an edge from each class to each Laymina class it references."
+
+	<sampleInstance>
+	| builder package |
+	builder := self new.
+	package := 'Laymina' asPackage.
+	builder layout: (LmFlowLayout new
+		 gap: 30;
+		 maximumWidth: 1400;
+		 yourself).
+	builder router: LmPolylineRouter new.
+	builder compoundShape: [ :each | builder compoundElementLabeled: each asString ].
+	builder nodes: package tagNames asSortedCollection children: [ :each |
+		each isString
+			ifTrue: [ (package tagNamed: each) classes asSortedCollection: [ :a :b | a name <= b name ] ]
+			ifFalse: [ #(  ) ] ].
+	package tagNames do: [ :each |
+		(builder graph nodeFor: each)
+			padding: 20;
+			layout: (LmSugiyamaLayout new
+				 layerGap: 30;
+				 nodeGap: 10;
+				 yourself) ].
+	builder edgesToAll: [ :each |
+		each isString
+			ifTrue: [ #(  ) ]
+			ifFalse: [ self referencedClassesOf: each ] ].
+	^ builder
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceNestedPackages [
 	"A builder holding two packages and their classes; the first package is laid out in layers, the second as a column, with an edge across packages."
 
@@ -161,6 +304,7 @@ LmBlocGraphBuilder class >> instanceNestedPackages [
 		 nodeGap: 10;
 		 yourself).
 	(builder graph nodeFor: 'Bloc') layout: LmVerticalLineLayout new.
+	#( 'Graph' 'Bloc' ) do: [ :each | (builder graph nodeFor: each) padding: 20 ].
 	#( #( #LmGraph #LmNode ) #( #LmGraph #LmEdge ) #( #LmNode #LmLevel ) #( #LmEdge #LmLevel ) #( #LmGraph #LmLevel )
 	   #( #LmBlocGraphBuilder #LmGraph ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
 	^ builder
@@ -183,23 +327,49 @@ LmBlocGraphBuilder class >> instanceSugiyama [
 
 { #category : 'private - demo' }
 LmBlocGraphBuilder class >> open: aBuilder titled: aString [
-	"Build aBuilder on a white background with a margin and open it in a space titled aString."
+	"Build aBuilder on a white background with a margin and open it in a space titled aString. The space is at least 800 @ 600; a graph larger than 1400 @ 900 is scaled down to fit."
 
-	| root space |
+	| graphElement extent scale frame root space |
+	graphElement := aBuilder build.
+	extent := aBuilder result extent max: 1 @ 1.
+	scale := (1400 / extent x min: 900 / extent y) min: 1.
+	graphElement transformDo: [ :t |
+		t origin: BlAffineTransformationTopLeftOrigin new.
+		t scaleBy: scale ].
+	frame := BlElement new
+		         extent: extent * scale;
+		         addChild: graphElement;
+		         yourself.
 	root := BlElement new
 		        layout: BlFrameLayout new;
 		        constraintsDo: [ :c |
 			        c horizontal matchParent.
 			        c vertical matchParent ];
-		        padding: (BlInsets all: 20);
+		        padding: (BlInsets all: 40);
 		        background: Color white;
-		        addChild: aBuilder build;
+		        addChild: frame;
 		        yourself.
 	space := BlSpace new.
 	space title: aString.
-	space extent: aBuilder container extent + 40.
+	space extent: (frame extent + 80 max: 800 @ 600).
 	space root addChild: root.
 	^ space show
+]
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> packageNamesUsedBy: aPackage [
+	"Answer the names of the packages defining a class referenced by a method of aPackage, other than aPackage, sorted."
+
+	^ (((aPackage methods flatCollect: [ :each | each referencedClasses ]) collect: [ :each | each package name ] as: Set)
+		   copyWithout: aPackage name) asSortedCollection
+]
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> referencedClassesOf: aClass [
+	"Answer the classes referenced by the methods of aClass and of its metaclass, other than aClass, sorted by name."
+
+	^ ((aClass methods , aClass class methods flatCollect: [ :each | each referencedClasses ]) asSet reject: [ :each |
+		   each == aClass ]) asSortedCollection: [ :a :b | a name <= b name ]
 ]
 
 { #category : 'building' }
@@ -214,6 +384,23 @@ LmBlocGraphBuilder >> build [
 	graph edges do: [ :each | edgeElements at: each put: (edgeShape value: each) ].
 	self relayout.
 	^ container
+]
+
+{ #category : 'shapes' }
+LmBlocGraphBuilder >> compoundElementLabeled: aString [
+	"Answer the default compound element, a pale box sized by the layout, with aString in small gray letters in its top-left corner. The label lies in the padding of the node: give the node a padding of about 20 so that it does not overlap the children."
+
+	^ BlElement new
+		  background: (Color gray alpha: 0.08);
+		  border: (BlBorder paint: (Color gray alpha: 0.6) width: 1);
+		  addChild: (BlTextElement new
+			   text: (aString asRopedText
+				    fontSize: 9;
+				    foreground: Color darkGray;
+				    yourself);
+			   position: 4 @ 3;
+			   yourself);
+		  yourself
 ]
 
 { #category : 'accessing' }
@@ -249,12 +436,9 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 
 { #category : 'defaults' }
 LmBlocGraphBuilder >> defaultCompoundElementFor: aModel [
-	"Answer a pale box, sized by the layout."
+	"Answer a pale box showing the print string of aModel."
 
-	^ BlElement new
-		  background: (Color gray alpha: 0.08);
-		  border: (BlBorder paint: (Color gray alpha: 0.6) width: 1);
-		  yourself
+	^ self compoundElementLabeled: aModel printString
 ]
 
 { #category : 'defaults' }
@@ -272,16 +456,7 @@ LmBlocGraphBuilder >> defaultEdgeElement [
 LmBlocGraphBuilder >> defaultNodeElementFor: aModel [
 	"Answer a light box showing the print string of aModel."
 
-	^ BlElement new
-		  layout: BlFrameLayout new;
-		  constraintsDo: [ :c |
-			  c horizontal fitContent.
-			  c vertical fitContent ];
-		  padding: (BlInsets all: 4);
-		  background: (Color r: 0.9 g: 0.93 b: 1.0);
-		  border: (BlBorder paint: (Color r: 0.3 g: 0.4 b: 0.7) width: 1);
-		  addChild: (BlTextElement new text: aModel printString asRopedText);
-		  yourself
+	^ self nodeElementLabeled: aModel printString
 ]
 
 { #category : 'accessing' }
@@ -349,6 +524,22 @@ LmBlocGraphBuilder >> measure: anElement [
 
 	anElement forceLayout.
 	^ anElement extent
+]
+
+{ #category : 'shapes' }
+LmBlocGraphBuilder >> nodeElementLabeled: aString [
+	"Answer the default leaf element, a light box, showing aString. Node shapes use me to show another label than the print string of their model."
+
+	^ BlElement new
+		  layout: BlFrameLayout new;
+		  constraintsDo: [ :c |
+			  c horizontal fitContent.
+			  c vertical fitContent ];
+		  padding: (BlInsets all: 4);
+		  background: (Color r: 0.9 g: 0.93 b: 1.0);
+		  border: (BlBorder paint: (Color r: 0.3 g: 0.4 b: 0.7) width: 1);
+		  addChild: (BlTextElement new text: aString asRopedText);
+		  yourself
 ]
 
 { #category : 'accessing' }

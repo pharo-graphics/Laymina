@@ -28,7 +28,8 @@ Class {
 		'velocities',
 		'alpha',
 		'decay',
-		'stepCount'
+		'stepCount',
+		'degrees'
 	],
 	#category : 'Laymina-Layouts-Force',
 	#package : 'Laymina',
@@ -89,18 +90,19 @@ LmForceLayoutStepper >> addRepulsionTo: aDictionary [
 
 { #category : 'private' }
 LmForceLayoutStepper >> addSpringsTo: aDictionary [
-	"Each connection pulls or pushes its nodes toward a distance of the spring length between their borders."
+	"Each connection pulls or pushes its nodes toward a distance of the spring length between their borders. As in d3-force, a spring is weakened by the degree of its least connected end, and the force is shared so that the more connected end moves less: a hub with a hundred springs does not get a hundred full pulls, which would make the simulation diverge."
 
 	level connections do: [ :each |
-		| source target delta distance length force |
+		| source target delta distance length force bias |
 		source := each key.
 		target := each value.
 		delta := (positions at: target) - (positions at: source).
 		distance := delta r max: 0.01.
 		length := layout springLength + ((level extentOf: source) r / 2) + ((level extentOf: target) r / 2).
-		force := delta * (distance - length / distance * layout springStrength).
-		aDictionary at: source put: (aDictionary at: source) + force.
-		aDictionary at: target put: (aDictionary at: target) - force ]
+		force := delta * (distance - length / distance * layout springStrength / ((degrees at: source) min: (degrees at: target))).
+		bias := (degrees at: source) / ((degrees at: source) + (degrees at: target)).
+		aDictionary at: source put: (aDictionary at: source) + (force * (1 - bias) * 2).
+		aDictionary at: target put: (aDictionary at: target) - (force * bias * 2) ]
 ]
 
 { #category : 'initialization' }
@@ -143,9 +145,14 @@ LmForceLayoutStepper >> setLayout: aForceLayout level: aLevel [
 	side := aLevel size sqrt * (layout springLength + (self averageDiameter * 2)) max: 1.
 	positions := IdentityDictionary new.
 	velocities := IdentityDictionary new.
+	degrees := IdentityDictionary new.
 	aLevel nodes do: [ :each |
 		positions at: each put: random next * side @ (random next * side).
-		velocities at: each put: 0 @ 0 ].
+		velocities at: each put: 0 @ 0.
+		degrees at: each put: 0 ].
+	aLevel connections do: [ :each |
+		degrees at: each key put: (degrees at: each key) + 1.
+		degrees at: each value put: (degrees at: each value) + 1 ].
 	alpha := 1.
 	decay := layout iterations isZero
 		         ifTrue: [ 1 ]

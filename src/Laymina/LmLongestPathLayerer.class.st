@@ -56,21 +56,34 @@ LmLongestPathLayerer >> adjacencyOf: aLevel from: aCollection using: aBlock [
 
 { #category : 'layering' }
 LmLongestPathLayerer >> layersOf: aLevel connections: aCollection [
-	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for nodes without predecessor): one more than the deepest of its predecessors along the acyclic connections of aCollection. Nodes are visited in topological order (Kahn), starting in level order."
+	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for nodes without predecessor): one more than the deepest of its predecessors along the acyclic connections of aCollection."
 
-	| layers predecessors successors pending queue |
+	| layers predecessors |
 	predecessors := self adjacencyOf: aLevel from: aCollection using: [ :each | each value -> each key ].
-	successors := self adjacencyOf: aLevel from: aCollection using: [ :each | each ].
-	pending := IdentityDictionary new.
-	aLevel nodes do: [ :each | pending at: each put: (predecessors at: each) size ].
-	queue := OrderedCollection withAll: (aLevel nodes select: [ :each | (pending at: each) isZero ]).
 	layers := IdentityDictionary new.
+	(self
+		 topologicalOrderOf: aLevel
+		 predecessors: predecessors
+		 successors: (self adjacencyOf: aLevel from: aCollection using: [ :each | each ])) do: [ :node |
+		layers at: node put: ((predecessors at: node) inject: 1 into: [ :max :each | max max: (layers at: each) + 1 ]) ].
+	^ layers
+]
+
+{ #category : 'private' }
+LmLongestPathLayerer >> topologicalOrderOf: aLevel predecessors: aPredecessorDictionary successors: aSuccessorDictionary [
+	"Answer the nodes of aLevel so that each comes after its predecessors (Kahn), starting in level order."
+
+	| pending queue order |
+	pending := IdentityDictionary new.
+	aLevel nodes do: [ :each | pending at: each put: (aPredecessorDictionary at: each) size ].
+	queue := OrderedCollection withAll: (aLevel nodes select: [ :each | (pending at: each) isZero ]).
+	order := OrderedCollection new.
 	[ queue isEmpty ] whileFalse: [
 		| node |
 		node := queue removeFirst.
-		layers at: node put: ((predecessors at: node) inject: 1 into: [ :max :each | max max: (layers at: each) + 1 ]).
-		(successors at: node) do: [ :each |
+		order add: node.
+		(aSuccessorDictionary at: node) do: [ :each |
 			pending at: each put: (pending at: each) - 1.
 			(pending at: each) isZero ifTrue: [ queue add: each ] ] ].
-	^ layers
+	^ order
 ]

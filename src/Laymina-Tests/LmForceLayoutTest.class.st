@@ -45,6 +45,21 @@ LmForceLayoutTest >> testConnectedNodesEndNearTheSpringLength [
 ]
 
 { #category : 'tests' }
+LmForceLayoutTest >> testHubWithManyLeavesStaysBounded [
+
+	| graph result hub |
+	graph := LmGraph new.
+	graph nodes: (1 to: 150) extent: [ :each | 20 @ 10 ].
+	2 to: 150 do: [ :each | graph addEdgeFromModel: 1 toModel: each ].
+	graph layout: LmForceLayout new.
+	result := graph computeLayout.
+	hub := (result boundsOfModel: 1) floatCenter.
+	self assert: result extent x < 2000.
+	self assert: result extent y < 2000.
+	self assert: ((2 to: 150) allSatisfy: [ :each | ((result boundsOfModel: each) floatCenter distanceTo: hub) < 400 ])
+]
+
+{ #category : 'tests' }
 LmForceLayoutTest >> testNodesDoNotOverlap [
 
 	| result |
