@@ -1,5 +1,5 @@
 "
-I put the nodes of a level from left to right, in level order, starting a new row when the next node would make the current row wider than `maximumWidth`. Nodes of a row are aligned on their top. See `LmLayout` for what all layouts share.
+I put the nodes of a level from left to right, in level order, starting a new row when the next node would make the current row wider than `maximumWidth`. Nodes of a row are aligned on their top, center or bottom (`alignment`). See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -19,13 +19,15 @@ LmFlowLayout exampleCollectionHierarchy
 2. My parameters, described by `parameters`:
 	- `gap` (10): space between two nodes of a row and between two rows.
 	- `maximumWidth` (400): width a row may not exceed, unless it holds a single node.
+	- `alignment` (`#start`): where a node lower than its row goes, `#start` (top), `#center` or `#end` (bottom).
 3. I keep no state between two calls of `place:`.
 
 ## Implementation Notes
 
-A single pass (`place:`) keeps the position x of the next node, the top y of the current row and the height of the row. A node that is not first in its row and whose right side would pass `maximumWidth` starts a new row: x goes back to 0 and y moves down by the row height plus `gap`. The node is then put at x @ y, and x advances by its width plus `gap`. The pass is greedy: rows are filled as much as possible and never balanced afterwards.
+1. **Rows** (`rowsOf:`): a pass keeps the position x of the next node. A node that is not first in its row and whose right side would pass `maximumWidth` starts a new row, and x goes back to 0; x then advances by the node width plus `gap`. The pass is greedy: rows are filled as much as possible and never balanced afterwards.
+2. **Placement** (`place:`): each row is as tall as its tallest node and starts `gap` below the previous one; a node is at its x, moved down in its row as `alignment` says (`LmLayout>>offsetOf:in:aligned:`).
 
-Costs: one pass over the nodes, linear.
+Costs: two passes over the nodes, linear.
 
 ## Invariants and Assumptions
 
@@ -36,7 +38,8 @@ Class {
 	#superclass : 'LmLayout',
 	#instVars : [
 		'gap',
-		'maximumWidth'
+		'maximumWidth',
+		'alignment'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -80,7 +83,25 @@ LmFlowLayout class >> parameters [
 			   default: 400;
 			   minimum: 0;
 			   help: 'A row is wrapped before it gets wider than this; a node wider than this gets a row of its own.';
+			   yourself).
+		  ((LmParameter choice: #alignment)
+			   label: 'Alignment';
+			   choices: #( #start #center #end );
+			   default: #start;
+			   help: 'Where a node lower than its row goes: top, center or bottom.';
 			   yourself) }
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> alignment [
+
+	^ alignment
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> alignment: aSymbol [
+
+	alignment := aSymbol
 ]
 
 { #category : 'accessing' }
@@ -109,22 +130,41 @@ LmFlowLayout >> maximumWidth: aNumber [
 
 { #category : 'placing' }
 LmFlowLayout >> place: aLevel [
-	"Nodes of a row are top aligned."
+	"Fill rows from left to right, wrapping before maximumWidth; nodes are aligned in their row as alignment says."
 
-	| placement x y rowHeight |
+	| placement y |
 	placement := LmPlacement on: aLevel.
-	x := 0.
 	y := 0.
-	rowHeight := 0.
-	aLevel nodes do: [ :each |
-		| extent |
-		extent := aLevel extentOf: each.
-		(x > 0 and: [ x + extent x > maximumWidth ]) ifTrue: [
-			x := 0.
-			y := y + rowHeight + gap.
-			rowHeight := 0 ].
-		placement at: each put: x @ y.
-		x := x + extent x + gap.
-		rowHeight := rowHeight max: extent y ].
+	(self rowsOf: aLevel) do: [ :row |
+		| x height |
+		x := 0.
+		height := row inject: 0 into: [ :max :each | max max: (aLevel extentOf: each) y ].
+		row do: [ :each |
+			| extent |
+			extent := aLevel extentOf: each.
+			placement at: each put: x @ (y + (self offsetOf: extent y in: height aligned: alignment)).
+			x := x + extent x + gap ].
+		y := y + height + gap ].
 	^ placement
+]
+
+{ #category : 'private' }
+LmFlowLayout >> rowsOf: aLevel [
+	"Answer the nodes of aLevel cut into rows: a row ends before a node that would make it wider than maximumWidth, and holds at least one node."
+
+	| rows row x |
+	rows := OrderedCollection new.
+	row := OrderedCollection new.
+	x := 0.
+	aLevel nodes do: [ :each |
+		| width |
+		width := (aLevel extentOf: each) x.
+		(row isNotEmpty and: [ x + width > maximumWidth ]) ifTrue: [
+			rows add: row.
+			row := OrderedCollection new.
+			x := 0 ].
+		row add: each.
+		x := x + width + gap ].
+	row ifNotEmpty: [ rows add: row ].
+	^ rows
 ]

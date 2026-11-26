@@ -1,5 +1,5 @@
 "
-I put the nodes of a level in rows and columns, in level order, row after row, each node centered in its cell. A column is as wide as its widest node and a row as tall as its tallest node. I am the default layout of a graph. See `LmLayout` for what all layouts share.
+I put the nodes of a level in rows and columns, in level order, row after row, each node aligned in its cell (centered by default). A column is as wide as its widest node and a row as tall as its tallest node. I am the default layout of a graph. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -20,6 +20,8 @@ LmGridLayout exampleCollectionHierarchy
 	- `gap` (10): space between two columns and between two rows.
 	- `columns` (4): number of columns when `isSquare` is false.
 	- `isSquare` (true): compute the number of columns from the number of nodes.
+	- `horizontalAlignment` (`#center`): where a node narrower than its column goes, `#start` (left), `#center` or `#end` (right).
+	- `verticalAlignment` (`#center`): where a node lower than its row goes, `#start` (top), `#center` or `#end` (bottom).
 3. I keep no state between two calls of `place:`.
 
 ## Implementation Notes
@@ -27,7 +29,7 @@ LmGridLayout exampleCollectionHierarchy
 1. **Columns** (`columnCountFor:`): √n rounded up when square, else `columns`, kept between 1 and n.
 2. **Cell sizes** (`place:`): node i (from 1) goes to column (i - 1) \\ c + 1 and row (i - 1) // c + 1; one pass records the widest node of each column and the tallest of each row.
 3. **Cell starts** (`startsOf:`): each column starts after the previous ones plus `gap`; the same for rows.
-4. **Placement**: each node is centered in its cell.
+4. **Placement**: each node is aligned in its cell, along each axis, with `LmLayout>>offsetOf:in:aligned:`.
 
 Costs: two passes over the nodes, linear.
 
@@ -43,7 +45,9 @@ Class {
 	#instVars : [
 		'gap',
 		'columns',
-		'isSquare'
+		'isSquare',
+		'horizontalAlignment',
+		'verticalAlignment'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -92,6 +96,18 @@ LmGridLayout class >> parameters [
 			   label: 'Square';
 			   default: true;
 			   help: 'Choose as many columns as rows (the ceiling of the square root of the node count).';
+			   yourself).
+		  ((LmParameter choice: #horizontalAlignment)
+			   label: 'Horizontal alignment';
+			   choices: #( #start #center #end );
+			   default: #center;
+			   help: 'Where a node narrower than its column goes: left, center or right.';
+			   yourself).
+		  ((LmParameter choice: #verticalAlignment)
+			   label: 'Vertical alignment';
+			   choices: #( #start #center #end );
+			   default: #center;
+			   help: 'Where a node lower than its row goes: top, center or bottom.';
 			   yourself) }
 ]
 
@@ -133,6 +149,18 @@ LmGridLayout >> gap: aNumber [
 ]
 
 { #category : 'accessing' }
+LmGridLayout >> horizontalAlignment [
+
+	^ horizontalAlignment
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> horizontalAlignment: aSymbol [
+
+	horizontalAlignment := aSymbol
+]
+
+{ #category : 'accessing' }
 LmGridLayout >> isSquare [
 
 	^ isSquare
@@ -146,7 +174,7 @@ LmGridLayout >> isSquare: aBoolean [
 
 { #category : 'placing' }
 LmGridLayout >> place: aLevel [
-	"Center each node in its cell."
+	"Put each node in its cell, aligned as horizontalAlignment and verticalAlignment say."
 
 	| placement nodes columnCount widths heights lefts tops |
 	placement := LmPlacement on: aLevel.
@@ -164,10 +192,12 @@ LmGridLayout >> place: aLevel [
 	lefts := self startsOf: widths.
 	tops := self startsOf: heights.
 	nodes doWithIndex: [ :each :index |
-		| column row |
+		| extent column row |
+		extent := aLevel extentOf: each.
 		column := index - 1 \\ columnCount + 1.
 		row := index - 1 // columnCount + 1.
-		placement centerAt: each put: (lefts at: column) + ((widths at: column) / 2) @ ((tops at: row) + ((heights at: row) / 2)) ].
+		placement at: each put: (lefts at: column) + (self offsetOf: extent x in: (widths at: column) aligned: horizontalAlignment)
+			@ ((tops at: row) + (self offsetOf: extent y in: (heights at: row) aligned: verticalAlignment)) ].
 	^ placement
 ]
 
@@ -182,4 +212,16 @@ LmGridLayout >> startsOf: aSizeArray [
 		  current := start.
 		  start := start + each + gap.
 		  current ]
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> verticalAlignment [
+
+	^ verticalAlignment
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> verticalAlignment: aSymbol [
+
+	verticalAlignment := aSymbol
 ]

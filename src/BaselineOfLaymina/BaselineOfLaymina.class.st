@@ -23,7 +23,7 @@ Class {
 
 { #category : 'baselines' }
 BaselineOfLaymina >> baseline: spec [
-	"The Bloc adapter group cannot be called Bloc: Metacello mixes it up with the Bloc dependency."
+	"The Bloc adapter group cannot be called Bloc: Metacello mixes it up with the Bloc dependency. The studio uses Spec2, which comes with Pharo, so no Spec project is declared."
 
 	<baseline>
 	spec for: #common do: [
@@ -32,12 +32,15 @@ BaselineOfLaymina >> baseline: spec [
 			package: 'Laymina';
 			package: 'Laymina-Tests' with: [ spec requires: #( 'Laymina' ) ];
 			package: 'Laymina-Bloc' with: [ spec requires: #( 'Laymina' 'Bloc' ) ];
-			package: 'Laymina-Bloc-Tests' with: [ spec requires: #( 'Laymina-Bloc' ) ].
+			package: 'Laymina-Bloc-Tests' with: [ spec requires: #( 'Laymina-Bloc' ) ];
+			package: 'Laymina-Spec2' with: [ spec requires: #( 'Laymina-Bloc' ) ];
+			package: 'Laymina-Spec2-Tests' with: [ spec requires: #( 'Laymina-Spec2' ) ].
 		spec
 			group: 'Core' with: #( 'Laymina' );
 			group: 'BlocAdapter' with: #( 'Laymina-Bloc' );
-			group: 'Tests' with: #( 'Laymina-Tests' 'Laymina-Bloc-Tests' );
-			group: 'default' with: #( 'Core' 'BlocAdapter' 'Tests' ) ]
+			group: 'Studio' with: #( 'Laymina-Spec2' );
+			group: 'Tests' with: #( 'Laymina-Tests' 'Laymina-Bloc-Tests' 'Laymina-Spec2-Tests' );
+			group: 'default' with: #( 'Core' 'BlocAdapter' 'Studio' 'Tests' ) ]
 ]
 
 { #category : 'baselines' }

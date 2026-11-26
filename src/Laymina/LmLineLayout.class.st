@@ -119,9 +119,7 @@ LmLineLayout >> mainOf: anExtent [
 { #category : 'private' }
 LmLineLayout >> offsetOf: aSize in: aThickness [
 
-	alignment = #start ifTrue: [ ^ 0 ].
-	alignment = #end ifTrue: [ ^ aThickness - aSize ].
-	^ aThickness - aSize / 2
+	^ self offsetOf: aSize in: aThickness aligned: alignment
 ]
 
 { #category : 'placing' }

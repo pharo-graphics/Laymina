@@ -8,6 +8,23 @@ Class {
 	#package : 'Laymina-Tests'
 }
 
+{ #category : 'helpers' }
+LmGridLayoutTest >> boundsIn: aLayout [
+	"Lay out with aLayout four nodes in two columns: 40 @ 40 and 10 @ 10, then 10 @ 10 and 10 @ 40. Answer the bounds of the third one, alone in a 40 @ 40 cell at 0 @ 40."
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: (aLayout
+		 columns: 2;
+		 gap: 0;
+		 yourself).
+	graph addNode: #big extent: 40 @ 40.
+	graph addNode: #other extent: 10 @ 10.
+	graph addNode: #small extent: 10 @ 10.
+	graph addNode: #tall extent: 10 @ 40.
+	^ graph computeLayout boundsOfModel: #small
+]
+
 { #category : 'private' }
 LmGridLayoutTest >> resultOf: aLayout count: anInteger [
 
@@ -57,6 +74,23 @@ LmGridLayoutTest >> testColumnsTurnSquareOff [
 ]
 
 { #category : 'tests' }
+LmGridLayoutTest >> testEndAlignmentPutsANodeAtTheBottomRightOfItsCell [
+
+	self
+		assert: (self boundsIn: (LmGridLayout new
+			  horizontalAlignment: #end;
+			  verticalAlignment: #end;
+			  yourself)) origin
+		equals: 30 @ 70
+]
+
+{ #category : 'tests' }
+LmGridLayoutTest >> testNodesAreCenteredInTheirCellByDefault [
+
+	self assert: (self boundsIn: LmGridLayout new) origin equals: 15 @ 55
+]
+
+{ #category : 'tests' }
 LmGridLayoutTest >> testSquareGridHasAsManyColumnsAsRows [
 
 	| result |
@@ -73,4 +107,15 @@ LmGridLayoutTest >> testSquareGridHasAsManyColumnsAsRows [
 LmGridLayoutTest >> testSquareGridRoundsColumnsUp [
 
 	self assert: (LmGridLayout new columnCountFor: 10) equals: 4
+]
+
+{ #category : 'tests' }
+LmGridLayoutTest >> testStartAlignmentPutsANodeAtTheTopLeftOfItsCell [
+
+	self
+		assert: (self boundsIn: (LmGridLayout new
+			  horizontalAlignment: #start;
+			  verticalAlignment: #start;
+			  yourself)) origin
+		equals: 0 @ 40
 ]

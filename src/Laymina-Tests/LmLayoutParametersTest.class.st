@@ -12,7 +12,7 @@ Class {
 LmLayoutParametersTest >> layoutClasses [
 	"Answer the layouts a user can choose: those naming themselves."
 
-	^ LmLayout allSubclasses select: [ :each | each class includesSelector: #layoutName ]
+	^ LmLayout namedLayoutClasses
 ]
 
 { #category : 'tests' }

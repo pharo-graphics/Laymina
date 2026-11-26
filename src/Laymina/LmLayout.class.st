@@ -76,6 +76,14 @@ LmLayout class >> layoutName [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'describing' }
+LmLayout class >> namedLayoutClasses [
+	"Answer the layout classes a user can choose, those answering a layoutName, sorted by that name."
+
+	^ (LmLayout allSubclasses select: [ :each | each class includesSelector: #layoutName ]) asSortedCollection: [ :a :b |
+		  a layoutName <= b layoutName ]
+]
+
 { #category : 'private - demo' }
 LmLayout class >> notATreeGraph [
 	"Answer a graph that is not a tree, to show the spanning forest tree layouts take: two roots (#a and #x), a node with two parents (#d, under #b and #c), a cycle (#e to #b), a loop (#c on itself) and nodes of different sizes."
@@ -110,6 +118,15 @@ LmLayout >> initialize [
 
 	super initialize.
 	self class parameters do: [ :each | each value: each default in: self ]
+]
+
+{ #category : 'private' }
+LmLayout >> offsetOf: aSize in: aRoom aligned: aSymbol [
+	"Answer where something of aSize starts in aRoom when aligned at its #start, #center or #end."
+
+	aSymbol = #start ifTrue: [ ^ 0 ].
+	aSymbol = #end ifTrue: [ ^ aRoom - aSize ].
+	^ aRoom - aSize / 2
 ]
 
 { #category : 'placing' }

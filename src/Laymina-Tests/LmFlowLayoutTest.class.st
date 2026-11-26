@@ -9,6 +9,26 @@ Class {
 }
 
 { #category : 'tests' }
+LmFlowLayoutTest >> testCenterAlignmentCentersNodesInTheirRow [
+
+	self
+		assert: (self topOfSmallIn: (LmFlowLayout new
+			  alignment: #center;
+			  yourself))
+		equals: 15 @ 40
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testEndAlignmentPutsNodesAtTheBottomOfTheirRow [
+
+	self
+		assert: (self topOfSmallIn: (LmFlowLayout new
+			  alignment: #end;
+			  yourself))
+		equals: 30 @ 40
+]
+
+{ #category : 'tests' }
 LmFlowLayoutTest >> testFlowWrapsBeforeTheMaximumWidth [
 
 	| graph result |
@@ -40,4 +60,27 @@ LmFlowLayoutTest >> testNodeWiderThanTheMaximumGetsItsOwnRow [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: 1) origin equals: 0 @ 0.
 	self assert: (result boundsOfModel: 2) origin equals: 0 @ 10
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testNodesOfARowAreTopAlignedByDefault [
+
+	self assert: (self topOfSmallIn: LmFlowLayout new) equals: 0 @ 40
+]
+
+{ #category : 'helpers' }
+LmFlowLayoutTest >> topOfSmallIn: aLayout [
+	"Lay out with aLayout a row of a 10 @ 40 node and a 10 @ 10 one, then a 10 @ 10 node on the next row; answer the top of the small node of the first row and the top of the second row."
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (aLayout
+		 maximumWidth: 20;
+		 gap: 0;
+		 yourself).
+	graph addNode: #tall extent: 10 @ 40.
+	graph addNode: #small extent: 10 @ 10.
+	graph addNode: #next extent: 10 @ 10.
+	result := graph computeLayout.
+	^ (result boundsOfModel: #small) top @ (result boundsOfModel: #next) top
 ]
