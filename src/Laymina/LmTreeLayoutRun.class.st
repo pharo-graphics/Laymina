@@ -62,19 +62,17 @@ LmTreeLayoutRun >> breadthOf: aNode [
 
 { #category : 'private' }
 LmTreeLayoutRun >> buildForest [
-	"Take a spanning forest of the level: roots are the nodes without predecessor, in level order, then the first unreached node of each remaining cycle. Each node is the child of the first node that reaches it in a depth-first walk."
+	"Take the spanning forest of the level (see LmSpanningForest) and compute the thickness of each depth."
 
-	| visited |
-	roots := OrderedCollection new.
-	order := OrderedCollection new.
+	| forest |
+	forest := LmSpanningForest of: level.
+	roots := forest roots.
+	order := forest order.
 	childrenOf := IdentityDictionary new.
 	depthOf := IdentityDictionary new.
-	visited := IdentitySet new.
-	(level nodes select: [ :each | (level predecessorsOf: each) isEmpty ]) , level nodes do: [ :each |
-		(visited includes: each) ifFalse: [
-			visited add: each.
-			roots add: each.
-			self grow: each depth: 0 visited: visited ] ].
+	order do: [ :each |
+		childrenOf at: each put: (forest childrenOf: each).
+		depthOf at: each put: (forest depthOf: each) ].
 	self computeDepthSizes
 ]
 
@@ -106,21 +104,6 @@ LmTreeLayoutRun >> contourOf: aNode [
 	contour := OrderedCollection with: 0 @ width.
 	packed second do: [ :each | contour add: each - start ].
 	^ contour
-]
-
-{ #category : 'private' }
-LmTreeLayoutRun >> grow: aNode depth: anInteger visited: aSet [
-
-	| children |
-	children := OrderedCollection new.
-	childrenOf at: aNode put: children.
-	depthOf at: aNode put: anInteger.
-	order add: aNode.
-	(level successorsOf: aNode) do: [ :each |
-		(aSet includes: each) ifFalse: [
-			aSet add: each.
-			children add: each.
-			self grow: each depth: anInteger + 1 visited: aSet ] ]
 ]
 
 { #category : 'private' }

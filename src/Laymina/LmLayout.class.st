@@ -76,6 +76,21 @@ LmLayout class >> layoutName [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'private - demo' }
+LmLayout class >> notATreeGraph [
+	"Answer a graph that is not a tree, to show the spanning forest tree layouts take: two roots (#a and #x), a node with two parents (#d, under #b and #c), a cycle (#e to #b), a loop (#c on itself) and nodes of different sizes."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c #d #e #x #y ) extent: [ :each |
+		(each = #c
+			 ifTrue: [ 80 ]
+			 ifFalse: [ 30 ]) @ 20 ].
+	#( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #b #e ) #( #e #b ) #( #c #c ) #( #x #y ) ) do: [ :each |
+		graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
 { #category : 'describing' }
 LmLayout class >> parameters [
 	"Answer the LmParameter objects describing what a user can tune on my instances. Subclasses extend super parameters."

@@ -10,6 +10,11 @@ Each example is named after the layout it shows; the `…Large` ones run it on h
 ```
 LmBlocGraphBuilder exampleTree.
 LmBlocGraphBuilder exampleTreeLeftRightLarge.
+LmBlocGraphBuilder exampleClusterTree.
+LmBlocGraphBuilder exampleClusterTreeLeftRightLarge.
+LmBlocGraphBuilder exampleRadialTree.
+LmBlocGraphBuilder exampleRadialTreeLarge.
+LmBlocGraphBuilder exampleRadialTreeAlignedLeavesLarge.
 LmBlocGraphBuilder exampleSugiyama.
 LmBlocGraphBuilder exampleSugiyamaOrientations.
 LmBlocGraphBuilder exampleSugiyamaLeftRightLarge.
@@ -76,6 +81,22 @@ LmBlocGraphBuilder class >> exampleCircle [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleClusterTree [
+	"Cluster tree layout (dendrogram): a small class hierarchy, every leaf on the last level."
+
+	<example>
+	^ self open: self instanceClusterTree titled: 'Laymina: cluster tree'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleClusterTreeLeftRightLarge [
+	"Cluster tree layout (dendrogram) growing to the right on a larger graph: every collection class of the image."
+
+	<example>
+	^ self open: self instanceClusterTreeLeftRightLarge titled: 'Laymina: cluster tree left to right, large (collection classes)'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForce [
 	"Force layout: a ring of twelve numbers with two chords."
 
@@ -105,6 +126,30 @@ LmBlocGraphBuilder class >> exampleNestedLayoutsLarge [
 
 	<example>
 	^ self open: self instanceNestedLayoutsLarge titled: 'Laymina: nested layouts, large (Laymina classes by tag)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleRadialTree [
+	"Radial tree layout: a small class hierarchy, its root at the center."
+
+	<example>
+	^ self open: self instanceRadialTree titled: 'Laymina: radial tree'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleRadialTreeAlignedLeavesLarge [
+	"Radial tree layout with every leaf on the outer ring (radial dendrogram), on every collection class of the image."
+
+	<example>
+	^ self open: self instanceRadialTreeAlignedLeavesLarge titled: 'Laymina: radial tree, aligned leaves, large (collection classes)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleRadialTreeLarge [
+	"Radial tree layout on a larger graph: every collection class of the image."
+
+	<example>
+	^ self open: self instanceRadialTreeLarge titled: 'Laymina: radial tree, large (collection classes)'
 ]
 
 { #category : 'examples' }
@@ -154,6 +199,33 @@ LmBlocGraphBuilder class >> instanceCircle [
 	<sampleInstance>
 	^ self instanceForce
 		  layout: LmCircleLayout new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceClusterTree [
+	"A builder with a cluster tree layout (dendrogram): the small class hierarchy of instanceTree, every leaf on the last level."
+
+	<sampleInstance>
+	^ self instanceTree
+		  layout: (LmClusterTreeLayout new
+			   horizontalGap: 10;
+			   verticalGap: 30;
+			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceClusterTreeLeftRightLarge [
+	"A builder with a cluster tree layout (dendrogram) growing to the right, on every collection class of the image."
+
+	<sampleInstance>
+	^ self instanceTreeLeftRightLarge
+		  layout: (LmClusterTreeLayout new
+			   orientation: #leftRight;
+			   horizontalGap: 4;
+			   verticalGap: 40;
+			   yourself);
 		  yourself
 ]
 
@@ -255,6 +327,43 @@ LmBlocGraphBuilder class >> instanceNestedLayoutsLarge [
 			ifTrue: [ #(  ) ]
 			ifFalse: [ self referencedClassesOf: each ] ].
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceRadialTree [
+	"A builder with a radial tree layout: the small class hierarchy of instanceTree, its root at the center."
+
+	<sampleInstance>
+	^ self instanceTree
+		  layout: LmRadialTreeLayout new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceRadialTreeAlignedLeavesLarge [
+	"A builder with a radial tree layout putting every leaf on the outer ring (a radial dendrogram), on every collection class of the image."
+
+	<sampleInstance>
+	^ self instanceTreeLeftRightLarge
+		  layout: (LmRadialTreeLayout new
+			   levelGap: 30;
+			   nodeGap: 4;
+			   alignLeaves: true;
+			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceRadialTreeLarge [
+	"A builder with a radial tree layout on every collection class of the image."
+
+	<sampleInstance>
+	^ self instanceTreeLeftRightLarge
+		  layout: (LmRadialTreeLayout new
+			   levelGap: 60;
+			   nodeGap: 4;
+			   yourself);
+		  yourself
 ]
 
 { #category : 'instances' }

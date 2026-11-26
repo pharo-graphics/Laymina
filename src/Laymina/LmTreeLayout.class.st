@@ -32,7 +32,7 @@ LmTreeLayout exampleLeftRight
 
 The computation of `LmTreeLayoutRun`, for one level:
 
-1. **Spanning forest** (`buildForest`): the roots are the nodes without predecessor, in level order, followed by the first node of each part not reached yet (a cycle without entry). From each root, a depth-first walk follows the successors in edge order; a node becomes the child of the first node that reaches it.
+1. **Spanning forest** (`buildForest`, through `LmSpanningForest`): the roots are the nodes without predecessor, in level order, followed by the first node of each part not reached yet (a cycle without entry). From each root, a depth-first walk follows the successors in edge order; a node becomes the child of the first node that reaches it. `LmClusterTreeLayout` and `LmRadialTreeLayout` use the same forest.
 2. **Level thickness** (`computeDepthSizes`): each level of the tree is as thick as its thickest node, measured along the depth.
 3. **Contours, bottom-up** (`contourOf:`): the contour of a subtree lists, for each level below its root, the interval (start @ end) the subtree covers along the breadth. A leaf has a single interval, its own breadth. For a parent, the contours of its children are packed from left to right (`pack:`): each child is shifted to the smallest offset that keeps `horizontalGap` from the merged contour of its left siblings at every level both have. The parent is centered between the centers of its first and last child, and its contour is its own interval followed by the merged contour of its children.
 4. **Roots** are packed exactly as siblings are, which lays out a forest without a separate component packing.
@@ -104,21 +104,6 @@ LmTreeLayout class >> instanceLeftRight [
 LmTreeLayout class >> layoutName [
 
 	^ 'Tree'
-]
-
-{ #category : 'private - demo' }
-LmTreeLayout class >> notATreeGraph [
-	"Answer a graph that is not a tree, to show the spanning forest I take: two roots (#a and #x), a node with two parents (#d, under #b and #c), a cycle (#e to #b), a loop (#c on itself) and nodes of different sizes."
-
-	| graph |
-	graph := LmGraph new.
-	graph nodes: #( #a #b #c #d #e #x #y ) extent: [ :each |
-		(each = #c
-			 ifTrue: [ 80 ]
-			 ifFalse: [ 30 ]) @ 20 ].
-	#( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #b #e ) #( #e #b ) #( #c #c ) #( #x #y ) ) do: [ :each |
-		graph addEdgeFromModel: each first toModel: each last ].
-	^ graph
 ]
 
 { #category : 'describing' }
@@ -197,7 +182,7 @@ LmTreeLayout >> orientation: aSymbol [
 { #category : 'placing' }
 LmTreeLayout >> place: aLevel [
 
-	^ LmTreeLayoutRun new place: aLevel with: self
+	^ self runClass new place: aLevel with: self
 ]
 
 { #category : 'orientation' }
@@ -208,6 +193,13 @@ LmTreeLayout >> positionAtBreadth: aBreadth depth: aDepth extent: anExtent [
 	orientation = #bottomUp ifTrue: [ ^ aBreadth @ (aDepth + anExtent y) negated ].
 	orientation = #leftRight ifTrue: [ ^ aDepth @ aBreadth ].
 	^ (aDepth + anExtent x) negated @ aBreadth
+]
+
+{ #category : 'private' }
+LmTreeLayout >> runClass [
+	"Answer the class of the object computing one placement."
+
+	^ LmTreeLayoutRun
 ]
 
 { #category : 'accessing' }
