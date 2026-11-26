@@ -1,0 +1,278 @@
+"
+I describe one tunable parameter of a layout: its kind (`#number`, `#boolean`, `#point`, `#choice`, `#layout`), the selector of its accessors, a label, a default value, a range or choices, and a help text. I am pure data: a tool such as a layout studio maps my kind to an editor.
+
+## Examples
+
+```
+LmParameter exampleAllKinds.
+LmParameter exampleTreeLayoutParameters
+```
+
+## Design Rationale
+
+- Unlike Roassal's layout fields, I hold no widget: describing a parameter and editing it are separate concerns, so I live in the core and any UI can use me.
+- My default is the single source of the default value: `LmLayout>>initialize` applies the defaults of its class parameters.
+- `accepts:` checks a value against my kind and range, so a test can check every default.
+
+## Usage
+
+1. A layout class answers its parameters from `parameters`, built with `number:`, `boolean:`, `point:`, `choice:` or `layout:`, extending `super parameters`.
+2. `LmLayout>>initialize` sends `value:in:` with each default; tools use `valueIn:` and `value:in:`.
+
+I am configured once in `parameters` and then only read.
+"
+Class {
+	#name : 'LmParameter',
+	#superclass : 'Object',
+	#instVars : [
+		'kind',
+		'selector',
+		'label',
+		'default',
+		'minimum',
+		'maximum',
+		'choices',
+		'help'
+	],
+	#category : 'Laymina-Parameters',
+	#package : 'Laymina',
+	#tag : 'Parameters'
+}
+
+{ #category : 'instance creation' }
+LmParameter class >> boolean: aSelector [
+
+	^ self new setKind: #boolean selector: aSelector default: false
+]
+
+{ #category : 'instance creation' }
+LmParameter class >> choice: aSelector [
+
+	^ self new setKind: #choice selector: aSelector default: #none
+]
+
+{ #category : 'examples' }
+LmParameter class >> exampleAllKinds [
+	"Inspect one parameter of each kind."
+
+	<example>
+	^ {
+		  self instanceNumber.
+		  self instanceBoolean.
+		  self instancePoint.
+		  self instanceChoice.
+		  self instanceLayout } inspect
+]
+
+{ #category : 'examples' }
+LmParameter class >> exampleTreeLayoutParameters [
+	"Inspect what a layout studio would show for the tree layout."
+
+	<example>
+	^ LmTreeLayout parameters inspect
+]
+
+{ #category : 'instances' }
+LmParameter class >> instanceBoolean [
+
+	<sampleInstance>
+	^ (self boolean: #isSquare)
+		  label: 'Square';
+		  default: true;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmParameter class >> instanceChoice [
+
+	<sampleInstance>
+	^ (self choice: #orientation)
+		  label: 'Orientation';
+		  choices: #( #topDown #leftRight );
+		  default: #topDown;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmParameter class >> instanceLayout [
+
+	<sampleInstance>
+	^ (self layout: #childLayout)
+		  label: 'Layout of the children';
+		  default: LmFlowLayout new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmParameter class >> instanceNumber [
+
+	<sampleInstance>
+	^ (self number: #gap)
+		  label: 'Gap';
+		  default: 10;
+		  minimum: 0;
+		  help: 'Space between two nodes.';
+		  yourself
+]
+
+{ #category : 'instances' }
+LmParameter class >> instancePoint [
+
+	<sampleInstance>
+	^ (self point: #origin)
+		  label: 'Origin';
+		  default: 0 @ 0;
+		  yourself
+]
+
+{ #category : 'instance creation' }
+LmParameter class >> layout: aSelector [
+
+	^ self new setKind: #layout selector: aSelector default: LmGridLayout new
+]
+
+{ #category : 'instance creation' }
+LmParameter class >> number: aSelector [
+
+	^ self new setKind: #number selector: aSelector default: 0
+]
+
+{ #category : 'instance creation' }
+LmParameter class >> point: aSelector [
+
+	^ self new setKind: #point selector: aSelector default: 0 @ 0
+]
+
+{ #category : 'using' }
+LmParameter >> accepts: anObject [
+	"Answer whether anObject is a valid value for the parameter I describe."
+
+	kind = #number ifTrue: [ ^ anObject isNumber and: [ anObject between: minimum and: maximum ] ].
+	kind = #boolean ifTrue: [ ^ #( true false ) includes: anObject ].
+	kind = #point ifTrue: [ ^ anObject isPoint ].
+	kind = #choice ifTrue: [ ^ choices includes: anObject ].
+	kind = #layout ifTrue: [ ^ anObject class includesBehavior: LmLayout ].
+	^ false
+]
+
+{ #category : 'accessing' }
+LmParameter >> choices [
+
+	^ choices
+]
+
+{ #category : 'accessing' }
+LmParameter >> choices: aCollection [
+
+	choices := aCollection
+]
+
+{ #category : 'accessing' }
+LmParameter >> default [
+
+	^ default
+]
+
+{ #category : 'accessing' }
+LmParameter >> default: anObject [
+
+	default := anObject
+]
+
+{ #category : 'accessing' }
+LmParameter >> help [
+
+	^ help
+]
+
+{ #category : 'accessing' }
+LmParameter >> help: aString [
+
+	help := aString
+]
+
+{ #category : 'accessing' }
+LmParameter >> kind [
+
+	^ kind
+]
+
+{ #category : 'accessing' }
+LmParameter >> label [
+
+	^ label
+]
+
+{ #category : 'accessing' }
+LmParameter >> label: aString [
+
+	label := aString
+]
+
+{ #category : 'accessing' }
+LmParameter >> maximum [
+
+	^ maximum
+]
+
+{ #category : 'accessing' }
+LmParameter >> maximum: aNumber [
+
+	maximum := aNumber
+]
+
+{ #category : 'accessing' }
+LmParameter >> minimum [
+
+	^ minimum
+]
+
+{ #category : 'accessing' }
+LmParameter >> minimum: aNumber [
+
+	minimum := aNumber
+]
+
+{ #category : 'printing' }
+LmParameter >> printOn: aStream [
+
+	aStream
+		nextPutAll: 'LmParameter(';
+		print: kind;
+		space;
+		print: selector;
+		nextPut: $)
+]
+
+{ #category : 'accessing' }
+LmParameter >> selector [
+
+	^ selector
+]
+
+{ #category : 'initialization' }
+LmParameter >> setKind: aSymbol selector: aSelector default: anObject [
+
+	kind := aSymbol.
+	selector := aSelector.
+	default := anObject.
+	label := aSelector asString.
+	minimum := Float negativeInfinity.
+	maximum := Float infinity.
+	choices := #(  ).
+	help := ''
+]
+
+{ #category : 'using' }
+LmParameter >> value: anObject in: aLayout [
+	"Set the parameter I describe in aLayout."
+
+	aLayout perform: selector asMutator with: anObject
+]
+
+{ #category : 'using' }
+LmParameter >> valueIn: aLayout [
+	"Answer the current value of the parameter I describe in aLayout."
+
+	^ aLayout perform: selector
+]

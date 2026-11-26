@@ -1,0 +1,69 @@
+"
+I check the adjacency of `LmLevel`: connections without loops nor parallel edges, neighbors, and connected components.
+"
+Class {
+	#name : 'LmLevelTest',
+	#superclass : 'TestCase',
+	#category : 'Laymina-Tests',
+	#package : 'Laymina-Tests'
+}
+
+{ #category : 'private' }
+LmLevelTest >> levelOf: aGraph [
+
+	| extents |
+	extents := IdentityDictionary new.
+	aGraph nodes do: [ :each | extents at: each put: each extent ].
+	^ LmLevel nodes: aGraph children extents: extents edges: aGraph edges
+]
+
+{ #category : 'tests' }
+LmLevelTest >> testComponentKeepsOnlyItsEdges [
+
+	| graph level |
+	graph := LmGraph new.
+	graph nodes: #( 1 2 3 ) extent: [ :each | 1 @ 1 ].
+	graph addEdgeFromModel: 1 toModel: 2.
+	level := self levelOf: graph.
+	self assert: level components first edges size equals: 1.
+	self assert: level components last edges isEmpty
+]
+
+{ #category : 'tests' }
+LmLevelTest >> testComponentsFollowEdgesInBothDirections [
+
+	| graph level components |
+	graph := LmGraph new.
+	graph nodes: #( 1 2 3 4 5 ) extent: [ :each | 1 @ 1 ].
+	graph addEdgeFromModel: 3 toModel: 1.
+	graph addEdgeFromModel: 4 toModel: 2.
+	level := self levelOf: graph.
+	components := level components collect: [ :each | each nodes collect: [ :node | node model ] ].
+	self assert: components asArray equals: #( #( 1 3 ) #( 2 4 ) #( 5 ) )
+]
+
+{ #category : 'tests' }
+LmLevelTest >> testConnectionsDropLoopsAndParallelEdges [
+
+	| graph level |
+	graph := LmGraph new.
+	graph nodes: #( 1 2 ) extent: [ :each | 1 @ 1 ].
+	graph addEdgeFromModel: 1 toModel: 2.
+	graph addEdgeFromModel: 1 toModel: 2.
+	graph addEdgeFromModel: 2 toModel: 2.
+	level := self levelOf: graph.
+	self assert: level connections size equals: 1.
+	self assert: level edges size equals: 3
+]
+
+{ #category : 'tests' }
+LmLevelTest >> testNeighborsCombineSuccessorsAndPredecessors [
+
+	| graph level |
+	graph := LmGraph new.
+	graph nodes: #( 1 2 3 ) extent: [ :each | 1 @ 1 ].
+	graph addEdgeFromModel: 1 toModel: 2.
+	graph addEdgeFromModel: 3 toModel: 1.
+	level := self levelOf: graph.
+	self assert: ((level neighborsOf: (graph nodeFor: 1)) collect: [ :each | each model ] as: Array) equals: #( 2 3 )
+]

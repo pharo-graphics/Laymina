@@ -1,0 +1,109 @@
+"
+I check `LmForceLayout`: determinism through the seed, spring lengths, no overlap, component packing, and its stepper.
+"
+Class {
+	#name : 'LmForceLayoutTest',
+	#superclass : 'TestCase',
+	#category : 'Laymina-Tests',
+	#package : 'Laymina-Tests'
+}
+
+{ #category : 'private' }
+LmForceLayoutTest >> centerDistanceIn: aResult from: aModel to: anotherModel [
+
+	^ (aResult boundsOfModel: aModel) floatCenter distanceTo: (aResult boundsOfModel: anotherModel) floatCenter
+]
+
+{ #category : 'private' }
+LmForceLayoutTest >> chainGraph: aCount [
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: LmForceLayout new.
+	graph nodes: (1 to: aCount) extent: [ :each | 10 @ 10 ].
+	1 to: aCount - 1 do: [ :each | graph addEdgeFromModel: each toModel: each + 1 ].
+	^ graph
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testComponentsAreSimulatedApartAndPacked [
+
+	| graph result |
+	graph := self chainGraph: 3.
+	graph addNode: #alone extent: 10 @ 10.
+	result := graph computeLayout.
+	self assert:
+		(result boundsOfModel: #alone) left >= ((1 to: 3) inject: 0 into: [ :max :each | max max: (result boundsOfModel: each) right ])
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testConnectedNodesEndNearTheSpringLength [
+
+	| result |
+	result := (self chainGraph: 10) computeLayout.
+	1 to: 9 do: [ :each | self assert: ((self centerDistanceIn: result from: each to: each + 1) between: 30 and: 90) ]
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testNodesDoNotOverlap [
+
+	| result |
+	result := (self chainGraph: 20) computeLayout.
+	1 to: 20 do: [ :each |
+	each + 1 to: 20 do: [ :other | self deny: ((result boundsOfModel: each) intersects: (result boundsOfModel: other)) ] ]
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testOtherSeedGivesAnotherLayout [
+
+	| graph first |
+	graph := self chainGraph: 10.
+	first := graph computeLayout boundsOfModel: 5.
+	graph layout seed: 7.
+	self deny: (graph computeLayout boundsOfModel: 5) equals: first
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testRandomReplacesTheSeededGenerator [
+
+	| graph layout first |
+	graph := self chainGraph: 5.
+	layout := graph layout.
+	layout random: (Random seed: 7).
+	first := graph computeLayout boundsOfModel: 3.
+	self deny: (graph computeLayout boundsOfModel: 3) equals: first
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testSameSeedGivesTheSameLayout [
+
+	| graph |
+	graph := self chainGraph: 10.
+	self assert: (graph computeLayout boundsOfModel: 5) equals: (graph computeLayout boundsOfModel: 5)
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testStepperPlacementMovesWithTheSteps [
+
+	| graph level stepper before |
+	graph := self chainGraph: 3.
+	level := LmLevel childrenOf: graph.
+	stepper := LmForceLayout new stepperOn: level.
+	before := stepper placement positionOf: graph nodes first.
+	stepper step.
+	self deny: (stepper placement positionOf: graph nodes first) equals: before
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testStepperStopsAfterTheIterations [
+
+	| graph level stepper |
+	graph := self chainGraph: 3.
+	level := LmLevel childrenOf: graph.
+	stepper := (LmForceLayout new
+		            iterations: 5;
+		            yourself) stepperOn: level.
+	7 timesRepeat: [ stepper step ].
+	self assert: stepper stepCount equals: 5.
+	self assert: stepper isDone
+]

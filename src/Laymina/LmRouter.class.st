@@ -1,0 +1,202 @@
+"
+I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node, growing with its rank (`loopSize`), and edges joining the same two nodes are fanned apart (`parallelSpacing`). A subclass routes a single edge in `pointsOf:in:`.
+
+## Examples
+
+```
+LmRouter exampleLoopsAndParallelEdges.
+LmPolylineRouter exampleLongEdge
+```
+
+## Design Rationale
+
+- Routing is a separate, pluggable step: layouts only give hints (waypoints), so any router can follow any layout.
+- Routes are clipped to node rectangles so lines stop at node borders.
+- I work on absolute bounds so edges across levels are routed like the others.
+
+## Usage
+
+1. Users give a router to a graph with `LmGraph>>router:` (an `LmStraightRouter` by default).
+2. `LmLayoutEngine>>routeEdges` sends `routeEdges:in:` once per computation.
+
+Routers hold only their two settings and can be shared.
+"
+Class {
+	#name : 'LmRouter',
+	#superclass : 'Object',
+	#instVars : [
+		'loopSize',
+		'parallelSpacing'
+	],
+	#category : 'Laymina-Routing',
+	#package : 'Laymina',
+	#tag : 'Routing'
+}
+
+{ #category : 'examples' }
+LmRouter class >> exampleLoopsAndParallelEdges [
+	"Inspect the routes of two nodes joined by three parallel edges, the first node having two loops."
+
+	<example>
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmHorizontalLineLayout new
+		 gap: 60;
+		 yourself).
+	graph router: self instanceDefault.
+	graph nodes: #( #a #b ) extent: [ :each | 30 @ 20 ].
+	3 timesRepeat: [ graph addEdgeFromModel: #a toModel: #b ].
+	2 timesRepeat: [ graph addEdgeFromModel: #a toModel: #a ].
+	result := graph computeLayout.
+	^ (graph edges collect: [ :each | result routeOf: each ]) inspect
+]
+
+{ #category : 'instances' }
+LmRouter class >> instanceDefault [
+	"A router with the default loop size and spacing; an abstract class answers its first concrete subclass."
+
+	<sampleInstance>
+	^ self isAbstract
+		  ifTrue: [ (self allSubclasses reject: [ :each | each isAbstract ]) first new ]
+		  ifFalse: [ self new ]
+]
+
+{ #category : 'testing' }
+LmRouter class >> isAbstract [
+
+	^ self == LmRouter
+]
+
+{ #category : 'private' }
+LmRouter >> bundlesOf: aCollection [
+	"Group the edges joining the same two nodes, in either direction, keeping the order of their first edge."
+
+	| bundles index |
+	bundles := OrderedCollection new.
+	index := IdentityDictionary new.
+	aCollection do: [ :each |
+		| bundle |
+		bundle := (index at: each source ifAbsent: [ IdentityDictionary new ]) at: each target ifAbsent: [
+			          | newBundle |
+			          newBundle := OrderedCollection new.
+			          bundles add: newBundle.
+			          (index at: each source ifAbsentPut: [ IdentityDictionary new ]) at: each target put: newBundle.
+			          (index at: each target ifAbsentPut: [ IdentityDictionary new ]) at: each source put: newBundle.
+			          newBundle ].
+		bundle add: each ].
+	^ bundles
+]
+
+{ #category : 'private' }
+LmRouter >> clip: aRectangle toward: aPoint [
+	"Answer where the segment from the center of aRectangle to aPoint leaves aRectangle; aPoint itself when it lies inside."
+
+	| center delta scale |
+	center := aRectangle floatCenter.
+	delta := aPoint - center.
+	delta isZero ifTrue: [ ^ center ].
+	scale := 1.
+	delta x isZero ifFalse: [ scale := scale min: aRectangle width / 2 / delta x abs ].
+	delta y isZero ifFalse: [ scale := scale min: aRectangle height / 2 / delta y abs ].
+	^ center + (delta * scale)
+]
+
+{ #category : 'initialization' }
+LmRouter >> initialize [
+
+	super initialize.
+	loopSize := 20.
+	parallelSpacing := 12
+]
+
+{ #category : 'private' }
+LmRouter >> loopPointsOf: anEdge rank: anInteger in: aResult [
+	"Answer a rectangular loop on the right side of the node of anEdge; loops of the same node get bigger with their rank."
+
+	| bounds size top bottom right |
+	bounds := aResult absoluteBoundsOf: anEdge source.
+	size := loopSize * anInteger.
+	top := bounds floatCenter y - (size / 2).
+	bottom := bounds floatCenter y + (size / 2).
+	right := bounds right + size.
+	^ {
+		  (bounds right @ top).
+		  (right @ top).
+		  (right @ bottom).
+		  (bounds right @ bottom) }
+]
+
+{ #category : 'accessing' }
+LmRouter >> loopSize [
+
+	^ loopSize
+]
+
+{ #category : 'accessing' }
+LmRouter >> loopSize: aNumber [
+
+	loopSize := aNumber
+]
+
+{ #category : 'accessing' }
+LmRouter >> parallelSpacing [
+
+	^ parallelSpacing
+]
+
+{ #category : 'accessing' }
+LmRouter >> parallelSpacing: aNumber [
+
+	parallelSpacing := aNumber
+]
+
+{ #category : 'routing' }
+LmRouter >> pointsOf: anEdge in: aResult [
+	"Answer the points of anEdge when no other edge joins the same nodes."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+LmRouter >> pointsOf: anEdge through: aPoint in: aResult [
+	"Answer a route of anEdge bent at aPoint."
+
+	^ {
+		  (self clip: (aResult absoluteBoundsOf: anEdge source) toward: aPoint).
+		  aPoint.
+		  (self clip: (aResult absoluteBoundsOf: anEdge target) toward: aPoint) }
+]
+
+{ #category : 'private' }
+LmRouter >> route: aBundle into: aDictionary in: aResult [
+
+	| first sourceCenter targetCenter direction normal count |
+	aBundle size = 1 ifTrue: [ ^ aDictionary at: aBundle first put: (self pointsOf: aBundle first in: aResult) ].
+	first := aBundle first.
+	sourceCenter := (aResult absoluteBoundsOf: first source) floatCenter.
+	targetCenter := (aResult absoluteBoundsOf: first target) floatCenter.
+	direction := targetCenter - sourceCenter.
+	normal := direction isZero
+		          ifTrue: [ 0 @ 1 ]
+		          ifFalse: [ direction normal ].
+	count := aBundle size.
+	aBundle doWithIndex: [ :each :index |
+		| offset |
+		offset := index - 1 - (count - 1 / 2) * parallelSpacing.
+		aDictionary at: each put: (offset isZero
+			 ifTrue: [ self pointsOf: each in: aResult ]
+			 ifFalse: [ self pointsOf: each through: sourceCenter + targetCenter / 2 + (normal * offset) in: aResult ]) ]
+]
+
+{ #category : 'routing' }
+LmRouter >> routeEdges: aCollection in: aResult [
+	"Answer an IdentityDictionary mapping each edge of aCollection to the points of its route, in graph coordinates. Loops get a loop on the right of their node; edges joining the same two nodes are fanned apart."
+
+	| points |
+	points := IdentityDictionary new.
+	(self bundlesOf: aCollection) do: [ :bundle |
+		bundle first isLoop
+			ifTrue: [ bundle doWithIndex: [ :each :index | points at: each put: (self loopPointsOf: each rank: index in: aResult) ] ]
+			ifFalse: [ self route: bundle into: points in: aResult ] ].
+	^ points
+]

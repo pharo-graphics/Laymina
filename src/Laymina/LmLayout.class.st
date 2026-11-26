@@ -1,0 +1,105 @@
+"
+I am the root of Laymina layouts: an algorithm placing the sibling nodes of one level. A subclass implements `place:`, which takes an `LmLevel` and answers an `LmPlacement`, and describes itself on the class side with `layoutName`, `description` and `parameters`.
+
+## Examples
+
+```
+LmLayout exampleCollectionHierarchy.
+LmTreeLayout exampleCollectionHierarchy
+```
+
+## Design Rationale
+
+- A layout only holds parameters; the state of a computation lives in method temporaries or in a run object (`LmTreeLayoutRun`, `LmForceLayoutStepper`). One instance can therefore be shared by many containers, which is what layout inheritance does.
+- Layouts see a single level: nesting, padding and edge routing are done by `LmLayoutEngine` and `LmRouter`, so each algorithm stays small.
+- Parameters are described by `LmParameter` objects on the class side, and `initialize` applies their defaults: the description and the defaults cannot drift apart, and a future layout studio can edit any layout.
+- Layouts are tolerant: they make a reasonable choice for graphs that do not fit them (a tree layout on a cyclic graph takes a spanning forest) and document it in their comment.
+
+## Usage
+
+1. A user creates a layout (`LmTreeLayout new`), sets parameters, and gives it to a container with `LmNodeContainer>>layout:`.
+2. `LmLayoutEngine>>layOut:` sends `place:` once per container using it.
+3. Tools read `parameters`, `layoutName` and `description`.
+
+Layouts are mutable through their parameter setters and are otherwise stateless.
+
+## Invariants and Assumptions
+
+- `place:` places every node of its level and never changes the level or its nodes.
+"
+Class {
+	#name : 'LmLayout',
+	#superclass : 'Object',
+	#category : 'Laymina-Layouts',
+	#package : 'Laymina',
+	#tag : 'Layouts'
+}
+
+{ #category : 'describing' }
+LmLayout class >> description [
+	"Answer one or two sentences telling a user what my kind of layout does."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'examples' }
+LmLayout class >> exampleCollectionHierarchy [
+	"Inspect the result of my default instance laying out a small class hierarchy."
+
+	<example>
+	| graph |
+	graph := LmGraph instanceCollectionHierarchy.
+	graph layout: self instanceDefault.
+	^ graph computeLayout inspect
+]
+
+{ #category : 'instances' }
+LmLayout class >> instanceDefault [
+	"A layout with the default parameters; an abstract class answers its first concrete subclass."
+
+	<sampleInstance>
+	^ self isAbstract
+		  ifTrue: [ (self allSubclasses reject: [ :each | each isAbstract ]) first new ]
+		  ifFalse: [ self new ]
+]
+
+{ #category : 'testing' }
+LmLayout class >> isAbstract [
+
+	^ self == LmLayout
+]
+
+{ #category : 'describing' }
+LmLayout class >> layoutName [
+	"Answer the name a user sees for my kind of layout."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'describing' }
+LmLayout class >> parameters [
+	"Answer the LmParameter objects describing what a user can tune on my instances. Subclasses extend super parameters."
+
+	^ #(  )
+]
+
+{ #category : 'resolving' }
+LmLayout >> effectiveLayoutFor: aContainer [
+	"I am the layout that places the children of aContainer."
+
+	^ self
+]
+
+{ #category : 'initialization' }
+LmLayout >> initialize [
+
+	super initialize.
+	self class parameters do: [ :each | each value: each default in: self ]
+]
+
+{ #category : 'placing' }
+LmLayout >> place: aLevel [
+	"Answer an LmPlacement giving a position to each node of aLevel. I never change aLevel nor its nodes."
+
+	^ self subclassResponsibility
+]

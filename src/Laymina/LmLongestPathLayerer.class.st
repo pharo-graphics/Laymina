@@ -1,0 +1,76 @@
+"
+I am the layering phase of `LmSugiyamaLayout`: nodes without predecessor are in layer 1 and every other node is one layer below its deepest predecessor.
+
+## Examples
+
+```
+LmLongestPathLayerer exampleCollectionHierarchy
+```
+
+## Design Rationale
+
+- Longest path gives the fewest layers and is linear, but long edges may be stretched; a network simplex layerer can replace me.
+
+## Usage
+
+`LmSugiyamaLayout` holds me and sends `layersOf:connections:` with acyclic connections. I am stateless.
+"
+Class {
+	#name : 'LmLongestPathLayerer',
+	#superclass : 'Object',
+	#category : 'Laymina-Layouts-Sugiyama',
+	#package : 'Laymina',
+	#tag : 'Layouts-Sugiyama'
+}
+
+{ #category : 'examples' }
+LmLongestPathLayerer class >> exampleCollectionHierarchy [
+	"Inspect the layer of each class of a class hierarchy: its depth below Collection, plus one."
+
+	<example>
+	| level |
+	level := LmLevel instanceCollectionHierarchy.
+	^ (self instanceDefault layersOf: level connections: level connections) inspect
+]
+
+{ #category : 'instances' }
+LmLongestPathLayerer class >> instanceDefault [
+
+	<sampleInstance>
+	^ self new
+]
+
+{ #category : 'private' }
+LmLongestPathLayerer >> adjacencyOf: aLevel from: aCollection using: aBlock [
+	"Answer for each node of aLevel the nodes it leads to through the connections of aCollection, each turned into (from -> to) by aBlock."
+
+	| adjacency |
+	adjacency := IdentityDictionary new.
+	aLevel nodes do: [ :each | adjacency at: each put: OrderedCollection new ].
+	aCollection do: [ :each |
+		| link |
+		link := aBlock value: each.
+		(adjacency at: link key) add: link value ].
+	^ adjacency
+]
+
+{ #category : 'layering' }
+LmLongestPathLayerer >> layersOf: aLevel connections: aCollection [
+	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for nodes without predecessor): one more than the deepest of its predecessors along the acyclic connections of aCollection. Nodes are visited in topological order (Kahn), starting in level order."
+
+	| layers predecessors successors pending queue |
+	predecessors := self adjacencyOf: aLevel from: aCollection using: [ :each | each value -> each key ].
+	successors := self adjacencyOf: aLevel from: aCollection using: [ :each | each ].
+	pending := IdentityDictionary new.
+	aLevel nodes do: [ :each | pending at: each put: (predecessors at: each) size ].
+	queue := OrderedCollection withAll: (aLevel nodes select: [ :each | (pending at: each) isZero ]).
+	layers := IdentityDictionary new.
+	[ queue isEmpty ] whileFalse: [
+		| node |
+		node := queue removeFirst.
+		layers at: node put: ((predecessors at: node) inject: 1 into: [ :max :each | max max: (layers at: each) + 1 ]).
+		(successors at: node) do: [ :each |
+			pending at: each put: (pending at: each) - 1.
+			(pending at: each) isZero ifTrue: [ queue add: each ] ] ].
+	^ layers
+]

@@ -1,0 +1,195 @@
+"
+I am what a layout algorithm sees: the sibling nodes of one container, their extents, and the edges joining two of them. I answer the adjacency layouts need (`successorsOf:`, `predecessorsOf:`, `neighborsOf:`, `connections`) and split myself into connected `components`.
+
+## Examples
+
+```
+LmLevel exampleComponents
+```
+
+## Design Rationale
+
+- Layouts work on one level at a time, so each algorithm only deals with siblings; nesting is handled once, by `LmLayoutEngine`.
+- Extents are given apart from the nodes because the extent of a compound node is computed by the engine, not stored in the node.
+- Adjacency is built once, at creation, in edge order; loops and parallel edges are kept in `edges` (the router needs them) but dropped from the adjacency and from `connections`, which is what placement uses.
+
+## Usage
+
+1. `LmLayoutEngine>>layOut:` creates one level per container with `nodes:extents:edges:`; `childrenOf:` builds one from a container directly, to run a layout outside the engine.
+2. `LmLayout>>place:` reads it; `components` creates sub-levels for `LmComponentPacker`.
+
+I am immutable once created.
+
+## Invariants and Assumptions
+
+- Every edge I hold joins two of my nodes; every node has an extent.
+"
+Class {
+	#name : 'LmLevel',
+	#superclass : 'Object',
+	#instVars : [
+		'nodes',
+		'extents',
+		'edges',
+		'successors',
+		'predecessors'
+	],
+	#category : 'Laymina-Engine',
+	#package : 'Laymina',
+	#tag : 'Engine'
+}
+
+{ #category : 'instance creation' }
+LmLevel class >> childrenOf: aContainer [
+	"Answer the level of the children of aContainer (a graph or a node) with their own extents and the edges joining two of them. Handy to run one layout outside LmLayoutEngine; compound children keep their minimum extent."
+
+	| extents members |
+	extents := IdentityDictionary new.
+	aContainer children do: [ :each | extents at: each put: each extent ].
+	members := IdentitySet withAll: aContainer children.
+	^ self
+		  nodes: aContainer children
+		  extents: extents
+		  edges: (aContainer graph edges select: [ :each | (members includes: each source) and: [ members includes: each target ] ])
+]
+
+{ #category : 'examples' }
+LmLevel class >> exampleComponents [
+	"Inspect the connected components of a class hierarchy level: one, since all classes descend from Collection."
+
+	<example>
+	^ self instanceCollectionHierarchy components inspect
+]
+
+{ #category : 'instances' }
+LmLevel class >> instanceCollectionHierarchy [
+	"The top level of a class hierarchy graph: its classes, their extents and the edges between them."
+
+	<sampleInstance>
+	^ self childrenOf: LmGraph instanceCollectionHierarchy
+]
+
+{ #category : 'instance creation' }
+LmLevel class >> nodes: aSequence extents: aDictionary edges: anEdgeSequence [
+	"Answer a level made of sibling nodes, their extents (node -> Point) and the edges joining them."
+
+	^ self new setNodes: aSequence extents: aDictionary edges: anEdgeSequence
+]
+
+{ #category : 'initialization' }
+LmLevel >> buildAdjacency [
+
+	successors := IdentityDictionary new.
+	predecessors := IdentityDictionary new.
+	nodes do: [ :each |
+		successors at: each put: OrderedCollection new.
+		predecessors at: each put: OrderedCollection new ].
+	edges do: [ :each |
+		(each isLoop or: [ (successors at: each source) includes: each target ]) ifFalse: [
+			(successors at: each source) add: each target.
+			(predecessors at: each target) add: each source ] ]
+]
+
+{ #category : 'components' }
+LmLevel >> componentFrom: aNode visited: aSet [
+
+	| members memberSet todo |
+	members := OrderedCollection new.
+	todo := OrderedCollection with: aNode.
+	aSet add: aNode.
+	[ todo isEmpty ] whileFalse: [
+		| current |
+		current := todo removeFirst.
+		members add: current.
+		(self neighborsOf: current) do: [ :each |
+			(aSet includes: each) ifFalse: [
+				aSet add: each.
+				todo add: each ] ] ].
+	memberSet := IdentitySet withAll: members.
+	^ self class
+		  nodes: (nodes select: [ :each | memberSet includes: each ])
+		  extents: extents
+		  edges: (edges select: [ :each | memberSet includes: each source ])
+]
+
+{ #category : 'components' }
+LmLevel >> components [
+	"Answer one level per connected component (edges taken in both directions), in the order of their first node."
+
+	| visited components |
+	visited := IdentitySet new.
+	components := OrderedCollection new.
+	nodes do: [ :each | (visited includes: each) ifFalse: [ components add: (self componentFrom: each visited: visited) ] ].
+	^ components
+]
+
+{ #category : 'accessing' }
+LmLevel >> connections [
+	"Answer the distinct (source -> target) pairs used to place my nodes: loops and parallel edges are dropped."
+
+	^ Array streamContents: [ :stream | nodes do: [ :each | (successors at: each) do: [ :target | stream nextPut: each -> target ] ] ]
+]
+
+{ #category : 'accessing' }
+LmLevel >> edges [
+	"Answer all the edges between my nodes, loops and parallel edges included."
+
+	^ edges
+]
+
+{ #category : 'accessing' }
+LmLevel >> extentOf: aNode [
+
+	^ extents at: aNode
+]
+
+{ #category : 'accessing' }
+LmLevel >> isEmpty [
+
+	^ nodes isEmpty
+]
+
+{ #category : 'accessing' }
+LmLevel >> neighborsOf: aNode [
+	"Answer the distinct nodes joined to aNode in either direction."
+
+	| result |
+	result := OrderedCollection withAll: (successors at: aNode).
+	(predecessors at: aNode) do: [ :each | (result includes: each) ifFalse: [ result add: each ] ].
+	^ result
+]
+
+{ #category : 'accessing' }
+LmLevel >> nodes [
+
+	^ nodes
+]
+
+{ #category : 'accessing' }
+LmLevel >> predecessorsOf: aNode [
+	"Answer the distinct nodes having an edge to aNode, in edge order, loops excluded."
+
+	^ predecessors at: aNode
+]
+
+{ #category : 'initialization' }
+LmLevel >> setNodes: aSequence extents: aDictionary edges: anEdgeSequence [
+
+	nodes := aSequence asArray.
+	extents := aDictionary.
+	edges := anEdgeSequence asArray.
+	self buildAdjacency
+]
+
+{ #category : 'accessing' }
+LmLevel >> size [
+
+	^ nodes size
+]
+
+{ #category : 'accessing' }
+LmLevel >> successorsOf: aNode [
+	"Answer the distinct nodes aNode has an edge to, in edge order, loops excluded."
+
+	^ successors at: aNode
+]

@@ -1,0 +1,181 @@
+"
+I am the outcome of laying out an `LmGraph`: the bounds of every node, relative to its parent, the route of every edge, and the extent of the whole graph. Absolute bounds are computed on demand.
+
+Query me by node or by model: `boundsOf:`, `boundsOfModel:`, `absoluteBoundsOf:`, `absoluteBoundsOfModel:`, `routeOf:`, `absolutePointsOf:`.
+
+## Examples
+
+```
+LmLayoutResult exampleBoundsOfModels
+```
+
+## Design Rationale
+
+- I am separate from the graph: a graph can be laid out twice, with two layouts, and the results compared; tests compare plain values; a toolkit can animate from one result to the next.
+- Relative bounds match nested toolkit elements; absolute bounds and points are derived, never stored, so they cannot disagree.
+- Waypoints given by layouts are kept for the router (`absoluteWaypointsOf:`).
+
+## Usage
+
+1. `LmLayoutEngine` creates me with `on:` and fills me through the `private - filling` messages.
+2. Users and adapters such as `LmBlocGraphBuilder` read me.
+
+Once answered by `LmGraph>>computeLayout` I am not changed anymore.
+"
+Class {
+	#name : 'LmLayoutResult',
+	#superclass : 'Object',
+	#instVars : [
+		'graph',
+		'relativeBounds',
+		'routes',
+		'extent',
+		'waypoints'
+	],
+	#category : 'Laymina-Result',
+	#package : 'Laymina',
+	#tag : 'Result'
+}
+
+{ #category : 'examples' }
+LmLayoutResult class >> exampleBoundsOfModels [
+	"Inspect the bounds of each class of a laid out class hierarchy, keyed by class."
+
+	<example>
+	| result |
+	result := self instanceCollectionHierarchy.
+	^ (result graph nodes collect: [ :each | each model -> (result absoluteBoundsOf: each) ]) asDictionary inspect
+]
+
+{ #category : 'instances' }
+LmLayoutResult class >> instanceCollectionHierarchy [
+	"The result of laying out a small class hierarchy as a tree."
+
+	<sampleInstance>
+	^ LmGraph instanceCollectionHierarchy computeLayout
+]
+
+{ #category : 'instance creation' }
+LmLayoutResult class >> on: aGraph [
+	"Answer an empty result for aGraph; LmLayoutEngine fills it."
+
+	^ self new setGraph: aGraph
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> absoluteBoundsOf: aNode [
+	"Answer the bounds of aNode in the coordinates of the graph."
+
+	^ (relativeBounds at: aNode) translateBy: (self originOf: aNode parent)
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> absoluteBoundsOfModel: aModel [
+
+	^ self absoluteBoundsOf: (graph nodeFor: aModel)
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> absolutePointsOf: anEdge [
+	"Answer the points of the route of anEdge in graph coordinates."
+
+	| route origin |
+	route := self routeOf: anEdge.
+	origin := self originOf: route container.
+	^ route points collect: [ :each | each + origin ]
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> absoluteWaypointsOf: anEdge [
+	"Answer the routing hints the layout gave for anEdge, in graph coordinates."
+
+	| origin |
+	origin := self originOf: anEdge source parent.
+	^ (waypoints at: anEdge ifAbsent: [ ^ #(  ) ]) collect: [ :each | each + origin ]
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> bounds [
+
+	^ 0 @ 0 extent: extent
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> boundsOf: aNode [
+	"Answer the bounds of aNode in the coordinates of its parent."
+
+	^ relativeBounds at: aNode
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> boundsOfModel: aModel [
+
+	^ self boundsOf: (graph nodeFor: aModel)
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> extent [
+
+	^ extent
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> graph [
+
+	^ graph
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> originOf: aContainer [
+	"Answer the absolute position of the top-left corner of aContainer (the graph or a node)."
+
+	^ aContainer isGraph
+		  ifTrue: [ 0 @ 0 ]
+		  ifFalse: [ (self absoluteBoundsOf: aContainer) origin ]
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> routeOf: anEdge [
+
+	^ routes at: anEdge
+]
+
+{ #category : 'enumerating' }
+LmLayoutResult >> routesDo: aBlock [
+
+	graph edges do: [ :each | aBlock value: (routes at: each) ]
+]
+
+{ #category : 'private - filling' }
+LmLayoutResult >> setBounds: aRectangle of: aNode [
+
+	relativeBounds at: aNode put: aRectangle
+]
+
+{ #category : 'private - filling' }
+LmLayoutResult >> setExtent: aPoint [
+
+	extent := aPoint
+]
+
+{ #category : 'initialization' }
+LmLayoutResult >> setGraph: aGraph [
+
+	graph := aGraph.
+	relativeBounds := IdentityDictionary new.
+	waypoints := IdentityDictionary new.
+	routes := IdentityDictionary new.
+	extent := 0 @ 0
+]
+
+{ #category : 'private - filling' }
+LmLayoutResult >> setRoute: anEdgeRoute [
+
+	routes at: anEdgeRoute edge put: anEdgeRoute
+]
+
+{ #category : 'private - filling' }
+LmLayoutResult >> setWaypoints: aSequence of: anEdge [
+
+	aSequence ifNotEmpty: [ waypoints at: anEdge put: aSequence ]
+]

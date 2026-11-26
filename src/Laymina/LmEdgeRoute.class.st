@@ -1,0 +1,99 @@
+"
+I am the route of an `LmEdge`: the points of a polyline from its source to its target, expressed in the coordinates of my container, the deepest node (or the graph) holding both ends.
+
+## Examples
+
+```
+LmEdgeRoute instanceAcrossPackages
+```
+
+## Design Rationale
+
+- Using the coordinates of the common container lets a toolkit put the edge element inside that container's element, so it moves with it.
+- v1 routes are polylines; curved segments are planned for a spline router.
+
+## Usage
+
+`LmLayoutEngine>>routeEdges` creates me from the points an `LmRouter` answers; `LmLayoutResult>>routeOf:` answers me. I am immutable.
+"
+Class {
+	#name : 'LmEdgeRoute',
+	#superclass : 'Object',
+	#instVars : [
+		'edge',
+		'points',
+		'container'
+	],
+	#category : 'Laymina-Result',
+	#package : 'Laymina',
+	#tag : 'Result'
+}
+
+{ #category : 'instance creation' }
+LmEdgeRoute class >> edge: anEdge points: aSequence container: aContainer [
+	"Answer the route of anEdge through aSequence of points expressed in the coordinates of aContainer."
+
+	^ self new setEdge: anEdge points: aSequence container: aContainer
+]
+
+{ #category : 'instances' }
+LmEdgeRoute class >> instanceAcrossPackages [
+	"The route of an edge joining classes of two packages: it lives in the coordinates of the graph."
+
+	<sampleInstance>
+	| graph |
+	graph := LmGraph instanceNestedPackages.
+	^ graph computeLayout routeOf: graph edges first
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> bounds [
+
+	^ Rectangle encompassing: points
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> container [
+	"Answer the node or graph whose coordinates my points use: the deepest container holding both ends of my edge."
+
+	^ container
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> edge [
+
+	^ edge
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> endPoint [
+
+	^ points last
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> points [
+
+	^ points
+]
+
+{ #category : 'printing' }
+LmEdgeRoute >> printOn: aStream [
+
+	aStream nextPutAll: 'LmEdgeRoute'.
+	points asArray printOn: aStream
+]
+
+{ #category : 'initialization' }
+LmEdgeRoute >> setEdge: anEdge points: aSequence container: aContainer [
+
+	edge := anEdge.
+	points := aSequence asArray.
+	container := aContainer
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> startPoint [
+
+	^ points first
+]

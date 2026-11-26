@@ -1,0 +1,325 @@
+"
+I am a Laymina graph: nodes wrapping domain models, nodes nested in nodes, and directed edges between any two of them. I am the input of a layout computation and I am never changed by it: `computeLayout` answers a separate `LmLayoutResult`.
+
+I index my nodes by model, so `nodeFor: aModel` finds a node, and I build graphs from domain collections with `nodes:extent:`, `nodes:extent:children:`, `edgesFrom:` and `edgesToAll:`. I also hold the layout of my top-level nodes (`layout:`, a grid by default) and the router of all my edges (`router:`, straight by default).
+
+## Examples
+
+```
+LmGraph exampleCollectionHierarchyLayout.
+LmGraph exampleNestedPackagesLayout
+```
+
+## Design Rationale
+
+- I am the only creator of nodes and edges, so I can check every addition once, when the graph is built: a model gets one node, a parent belongs to me, both ends of an edge belong to me. Layout algorithms therefore never validate their input.
+- Models are compared with `=` by default; `LmGraph identity` compares them with `==` for models whose equality is too loose (equal strings that are different things).
+- Nodes and edges keep insertion order (ordered collections, never sets), which makes every layout deterministic.
+- The builder messages take blocks or selectors, mirroring what Roassal users did with `RSLineBuilder`, without any graphics.
+
+## Usage
+
+1. A user creates me with `new` or `identity`, then adds nodes and edges, with the building messages or with `addNode:extent:in:` and `addEdgeFrom:to:`.
+2. The user tunes layouts per container and my router.
+3. `computeLayout` hands me to `LmLayoutEngine`, which reads me and answers an `LmLayoutResult`; I can be laid out again after changes.
+4. `LmBlocGraphBuilder` holds one of me and fills it from its own building messages.
+
+I am mutable while being built and not meant to be changed during a layout computation.
+
+## Invariants and Assumptions
+
+- Each model has at most one node.
+- `nodes` lists every node at every depth; `children` only the top-level ones.
+- Once a node has been added, the model comparison (`beIdentity`) cannot change.
+"
+Class {
+	#name : 'LmGraph',
+	#superclass : 'LmNodeContainer',
+	#instVars : [
+		'nodesByModel',
+		'edges',
+		'router',
+		'allNodes'
+	],
+	#category : 'Laymina-Graph',
+	#package : 'Laymina',
+	#tag : 'Graph'
+}
+
+{ #category : 'examples' }
+LmGraph class >> exampleCollectionHierarchyLayout [
+	"Inspect the layout result of a small class hierarchy: node bounds and edge routes."
+
+	<example>
+	^ self instanceCollectionHierarchy computeLayout inspect
+]
+
+{ #category : 'examples' }
+LmGraph class >> exampleNestedPackagesLayout [
+	"Inspect the layout result of packages holding classes: child bounds are relative to their package."
+
+	<example>
+	^ self instanceNestedPackages computeLayout inspect
+]
+
+{ #category : 'instance creation' }
+LmGraph class >> identity [
+	"Answer a graph that compares node models by identity."
+
+	^ self new
+		  beIdentity;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmGraph class >> instanceCollectionHierarchy [
+	"A tree of ten collection classes, each node 80 @ 20, with an edge from each class to its subclasses, laid out as a tree."
+
+	<sampleInstance>
+	| graph |
+	graph := self new.
+	graph layout: LmTreeLayout new.
+	graph
+		nodes: {
+			Collection.
+			SequenceableCollection.
+			HashedCollection.
+			OrderedCollection.
+			ArrayedCollection.
+			Array.
+			String.
+			Set.
+			Dictionary.
+			IdentityDictionary }
+		extent: [ :each | 80 @ 20 ].
+	graph edgesFrom: #superclass.
+	^ graph
+]
+
+{ #category : 'instances' }
+LmGraph class >> instanceIdentityStrings [
+	"Two nodes for two equal strings: an identity graph keeps them apart."
+
+	<sampleInstance>
+	| graph |
+	graph := self identity.
+	graph addNode: 'twin' copy extent: 40 @ 20.
+	graph addNode: 'twin' copy extent: 40 @ 20.
+	^ graph
+]
+
+{ #category : 'instances' }
+LmGraph class >> instanceNestedPackages [
+	"Two packages holding classes: packages in a row, classes in a vertical line inside each package, an edge between classes of different packages."
+
+	<sampleInstance>
+	| graph |
+	graph := self new.
+	graph layout: (LmHorizontalLineLayout new
+		 gap: 30;
+		 alignment: #start;
+		 yourself).
+	graph nodes: #( 'Kernel' 'Collections' ) extent: [ :each | 60 @ 20 ] children: [ :each |
+		each = 'Kernel'
+			ifTrue: [ #( #Object #Boolean ) ]
+			ifFalse: [
+				each = 'Collections'
+					ifTrue: [ #( #Array #Set #Bag ) ]
+					ifFalse: [ #(  ) ] ] ].
+	(graph nodeFor: 'Kernel') layout: LmVerticalLineLayout new.
+	(graph nodeFor: 'Collections') layout: LmVerticalLineLayout new.
+	graph addEdgeFromModel: #Object toModel: #Array.
+	^ graph
+]
+
+{ #category : 'adding' }
+LmGraph >> addEdgeFrom: aNode to: anotherNode [
+	"Add a directed edge between two of my nodes and answer it."
+
+	^ self addEdgeFrom: aNode to: anotherNode model: aNode model -> anotherNode model
+]
+
+{ #category : 'adding' }
+LmGraph >> addEdgeFrom: aNode to: anotherNode model: anObject [
+	"Add a directed edge between two of my nodes, representing anObject, and answer it."
+
+	| edge |
+	((self includesNode: aNode) and: [ self includesNode: anotherNode ]) ifFalse: [
+		LmInvalidGraphError signal: 'Both ends of an edge must belong to this graph' ].
+	edge := LmEdge source: aNode target: anotherNode model: anObject.
+	edges add: edge.
+	^ edge
+]
+
+{ #category : 'adding' }
+LmGraph >> addEdgeFromModel: aModel toModel: anotherModel [
+
+	^ self addEdgeFrom: (self nodeFor: aModel) to: (self nodeFor: anotherModel)
+]
+
+{ #category : 'adding' }
+LmGraph >> addNode: aModel extent: aPoint [
+	"Add a top-level node for aModel and answer it."
+
+	^ self addNode: aModel extent: aPoint in: self
+]
+
+{ #category : 'adding' }
+LmGraph >> addNode: aModel extent: aPoint in: aContainer [
+	"Add a node for aModel as a child of aContainer (me or one of my nodes) and answer it. aPoint is the extent of a leaf, or the minimum extent once the node has children."
+
+	| node |
+	(self includesModel: aModel) ifTrue: [ LmInvalidGraphError signal: 'Duplicate model ' , aModel printString ].
+	(aContainer == self or: [ self includesNode: aContainer ]) ifFalse: [
+		LmInvalidGraphError signal: 'The parent does not belong to this graph' ].
+	node := LmNode model: aModel extent: aPoint parent: aContainer.
+	aContainer addChild: node.
+	nodesByModel at: aModel put: node.
+	allNodes add: node.
+	^ node
+]
+
+{ #category : 'private' }
+LmGraph >> addNodeTree: aModel extent: aBlock children: aChildrenBlock in: aContainer [
+
+	| node |
+	node := self addNode: aModel extent: (aBlock value: aModel) in: aContainer.
+	(aChildrenBlock value: aModel) do: [ :each |
+		self
+			addNodeTree: each
+			extent: aBlock
+			children: aChildrenBlock
+			in: node ]
+]
+
+{ #category : 'initialization' }
+LmGraph >> beIdentity [
+	"Compare node models by identity instead of equality."
+
+	allNodes ifNotEmpty: [ LmInvalidGraphError signal: 'The model comparison must be chosen before adding nodes' ].
+	nodesByModel := IdentityDictionary new
+]
+
+{ #category : 'computing' }
+LmGraph >> computeLayout [
+	"Lay out my nodes and route my edges; answer an LmLayoutResult. I am left unchanged."
+
+	^ LmLayoutEngine new computeLayoutOf: self
+]
+
+{ #category : 'accessing' }
+LmGraph >> edges [
+
+	^ edges
+]
+
+{ #category : 'building' }
+LmGraph >> edgesFrom: aBlock [
+	"For each node, add an edge from the node of the model answered by aBlock (a block or a selector) to it. Models answered by aBlock that have no node are skipped."
+
+	allNodes copy do: [ :each |
+		| sourceModel |
+		sourceModel := aBlock value: each model.
+		(self includesModel: sourceModel) ifTrue: [ self addEdgeFrom: (self nodeFor: sourceModel) to: each ] ]
+]
+
+{ #category : 'building' }
+LmGraph >> edgesToAll: aBlock [
+	"For each node, add an edge from it to the node of each model answered by aBlock (a block or a selector answering a collection). Models without a node are skipped."
+
+	allNodes copy do: [ :each |
+		(aBlock value: each model) do: [ :targetModel |
+			(self includesModel: targetModel) ifTrue: [ self addEdgeFrom: each to: (self nodeFor: targetModel) ] ] ]
+]
+
+{ #category : 'accessing' }
+LmGraph >> graph [
+
+	^ self
+]
+
+{ #category : 'accessing' }
+LmGraph >> includesModel: aModel [
+
+	^ nodesByModel includesKey: aModel
+]
+
+{ #category : 'accessing' }
+LmGraph >> includesNode: aNode [
+
+	^ (nodesByModel at: aNode model ifAbsent: [ ^ false ]) == aNode
+]
+
+{ #category : 'initialization' }
+LmGraph >> initialize [
+
+	super initialize.
+	nodesByModel := Dictionary new.
+	allNodes := OrderedCollection new.
+	edges := OrderedCollection new.
+	layout := LmGridLayout new.
+	router := LmStraightRouter new.
+	padding := 0
+]
+
+{ #category : 'accessing' }
+LmGraph >> isGraph [
+
+	^ true
+]
+
+{ #category : 'accessing' }
+LmGraph >> nodeFor: aModel [
+
+	^ nodesByModel at: aModel ifAbsent: [ LmInvalidGraphError signal: 'No node for ' , aModel printString ]
+]
+
+{ #category : 'accessing' }
+LmGraph >> nodeFor: aModel ifAbsent: aBlock [
+
+	^ nodesByModel at: aModel ifAbsent: aBlock
+]
+
+{ #category : 'accessing' }
+LmGraph >> nodes [
+	"Answer all my nodes, at every depth, in insertion order."
+
+	^ allNodes
+]
+
+{ #category : 'building' }
+LmGraph >> nodes: aCollection extent: aBlock [
+	"Add a top-level leaf node for each model of aCollection; aBlock answers the extent of a model."
+
+	aCollection do: [ :each | self addNode: each extent: (aBlock value: each) ]
+]
+
+{ #category : 'building' }
+LmGraph >> nodes: aCollection extent: aBlock children: aChildrenBlock [
+	"Add a top-level node for each model of aCollection, and below each node the nodes of the models answered by aChildrenBlock, recursively. aBlock answers the extent of a model (the minimum extent when it has children)."
+
+	aCollection do: [ :each |
+		self
+			addNodeTree: each
+			extent: aBlock
+			children: aChildrenBlock
+			in: self ]
+]
+
+{ #category : 'accessing' }
+LmGraph >> parent [
+
+	^ self shouldNotImplement
+]
+
+{ #category : 'accessing' }
+LmGraph >> router [
+
+	^ router
+]
+
+{ #category : 'accessing' }
+LmGraph >> router: aRouter [
+
+	router := aRouter
+]
