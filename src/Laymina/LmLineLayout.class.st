@@ -1,5 +1,5 @@
 "
-I put nodes one after the other along an axis, in level order, with a gap between them, and align them across the axis on their start, center or end. My subclasses choose the axis. See `LmLayout` for what all layouts share.
+I put the nodes of a level one after the other along an axis, in level order, `gap` apart, and align them across the axis on their start, center or end. My subclasses choose the axis: `LmHorizontalLineLayout` makes a row, `LmVerticalLineLayout` a column. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -10,12 +10,27 @@ LmVerticalLineLayout exampleCollectionHierarchy
 
 ## Design Rationale
 
-- Both directions share one algorithm written in terms of a main and a cross axis; subclasses only map those to x and y.
-- Edges are ignored: a line is about order, not connections.
+- **One algorithm for both directions,** written in terms of a main axis and a cross axis; subclasses only map them to x and y (`mainOf:`, `crossOf:`, `pointAlong:across:`).
+- Edges are ignored by the placement and drawn by the router.
 
 ## Usage
 
-Created by users (`LmHorizontalLineLayout new gap: 5`) and used as any `LmLayout`.
+1. Users create a subclass instance (`LmHorizontalLineLayout new gap: 5`), set parameters and give it to a container with `LmNodeContainer>>layout:`.
+2. My parameters, described by `parameters`:
+	- `gap` (10): space between two neighbors along the axis.
+	- `alignment` (`#center`): `#start`, `#center` or `#end`, where nodes sit across the axis.
+3. I keep no state between two calls of `place:`.
+
+## Implementation Notes
+
+1. **Thickness** (`place:`): a first pass takes the largest size of the nodes across the axis.
+2. **Placement**: a second pass puts each node at the current position along the axis and at its alignment offset across it (0 for `#start`, half of the free room for `#center`, all of it for `#end`), then advances by its size along the axis plus `gap`.
+
+Costs: two passes over the nodes, linear.
+
+## Invariants and Assumptions
+
+- Nodes never overlap, two neighbors are exactly `gap` apart, and every node lies within the thickness of the line.
 "
 Class {
 	#name : 'LmLineLayout',

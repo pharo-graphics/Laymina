@@ -1,5 +1,5 @@
 "
-I put nodes from left to right, in level order, starting a new row when the current one would get wider than `maximumWidth`; nodes of a row are top aligned. A node wider than the maximum gets a row of its own. See `LmLayout` for what all layouts share.
+I put the nodes of a level from left to right, in level order, starting a new row when the next node would make the current row wider than `maximumWidth`. Nodes of a row are aligned on their top. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -9,12 +9,27 @@ LmFlowLayout exampleCollectionHierarchy
 
 ## Design Rationale
 
-- Unlike `LmGridLayout`, rows do not share column widths: nodes are packed as text words are.
-- Edges are ignored.
+- **Rows are independent.** Unlike `LmGridLayout`, rows do not share column widths: nodes are packed the way words are in a paragraph, and a row is as tall as its tallest node.
+- **A too wide node is not split nor shrunk:** it starts a row of its own, which is then wider than `maximumWidth`.
+- Edges are ignored by the placement and drawn by the router.
 
 ## Usage
 
-Created by users, used as any `LmLayout`.
+1. Users create me (`LmFlowLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`.
+2. My parameters, described by `parameters`:
+	- `gap` (10): space between two nodes of a row and between two rows.
+	- `maximumWidth` (400): width a row may not exceed, unless it holds a single node.
+3. I keep no state between two calls of `place:`.
+
+## Implementation Notes
+
+A single pass (`place:`) keeps the position x of the next node, the top y of the current row and the height of the row. A node that is not first in its row and whose right side would pass `maximumWidth` starts a new row: x goes back to 0 and y moves down by the row height plus `gap`. The node is then put at x @ y, and x advances by its width plus `gap`. The pass is greedy: rows are filled as much as possible and never balanced afterwards.
+
+Costs: one pass over the nodes, linear.
+
+## Invariants and Assumptions
+
+- Nodes never overlap; every row but a row holding a single node fits in `maximumWidth`.
 "
 Class {
 	#name : 'LmFlowLayout',

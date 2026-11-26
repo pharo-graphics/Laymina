@@ -19,6 +19,33 @@ LmCircleLayoutTest >> resultFor: aCount layout: aLayout [
 ]
 
 { #category : 'tests' }
+LmCircleLayoutTest >> testBigNeighborsAmongSmallNodesDoNotOverlap [
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: (1 to: 12) extent: [ :each |
+		each <= 2
+			ifTrue: [ 120 @ 120 ]
+			ifFalse: [ 4 @ 4 ] ].
+	graph layout: LmCircleLayout new.
+	result := graph computeLayout.
+	self deny: ((result boundsOfModel: 1) intersects: (result boundsOfModel: 2))
+]
+
+{ #category : 'tests' }
+LmCircleLayoutTest >> testFewNodesDoNotOverlap [
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: (1 to: 3) extent: [ :each | 40 @ 40 ].
+	graph layout: (LmCircleLayout new
+		 gap: 0;
+		 yourself).
+	result := graph computeLayout.
+	self assert: ((result boundsOfModel: 1) floatCenter distanceTo: (result boundsOfModel: 2) floatCenter) >= ((40 @ 40) r - 0.001)
+]
+
+{ #category : 'tests' }
 LmCircleLayoutTest >> testFirstNodeIsAtTheTopByDefault [
 
 	| result |
@@ -56,9 +83,5 @@ LmCircleLayoutTest >> testRadiusLeavesTheGapBetweenNodes [
 		          yourself.
 	graph := LmGraph new.
 	graph nodes: (1 to: 4) extent: [ :each | 10 @ 10 ].
-	self
-		assert: ((layout radiusFor:
-			  (LmLevel nodes: graph nodes extents: (graph nodes collect: [ :each | each -> each extent ]) asDictionary edges: #(  )))
-				 roundTo: 0.001)
-		equals: (4 * 200 sqrt / Float twoPi roundTo: 0.001)
+	self assert: ((layout radiusFor: (LmLevel childrenOf: graph)) roundTo: 0.001) equals: 10
 ]

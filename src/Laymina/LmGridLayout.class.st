@@ -1,5 +1,5 @@
 "
-I put nodes in rows and columns, in level order, each node centered in its cell. A column is as wide as its widest node, a row as tall as its tallest node. By default I choose as many columns as rows (`isSquare`); `columns:` fixes the number of columns. I am the default layout of a graph. See `LmLayout` for what all layouts share.
+I put the nodes of a level in rows and columns, in level order, row after row, each node centered in its cell. A column is as wide as its widest node and a row as tall as its tallest node. I am the default layout of a graph. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -9,16 +9,33 @@ LmGridLayout exampleCollectionHierarchy
 
 ## Design Rationale
 
-- Per-column widths and per-row heights keep cells aligned with nodes of different sizes, unlike a flow.
-- Edges are ignored.
+- **Cells sized per column and per row** keep nodes of different sizes aligned without giving every cell the size of the largest node.
+- **Square by default.** With `isSquare`, the number of columns is the ceiling of the square root of the number of nodes, which makes the grid about as many rows as columns whatever the count; `columns:` fixes the number of columns instead.
+- Edges are ignored by the placement and drawn by the router.
 
 ## Usage
 
-Created by users or by `LmGraph>>initialize`, used as any `LmLayout`.
+1. Users create me (`LmGridLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`; `LmGraph>>initialize` gives me to every graph.
+2. My parameters, described by `parameters`:
+	- `gap` (10): space between two columns and between two rows.
+	- `columns` (4): number of columns when `isSquare` is false.
+	- `isSquare` (true): compute the number of columns from the number of nodes.
+3. I keep no state between two calls of `place:`.
 
 ## Implementation Notes
 
+1. **Columns** (`columnCountFor:`): √n rounded up when square, else `columns`, kept between 1 and n.
+2. **Cell sizes** (`place:`): node i (from 1) goes to column (i - 1) \\ c + 1 and row (i - 1) // c + 1; one pass records the widest node of each column and the tallest of each row.
+3. **Cell starts** (`startsOf:`): each column starts after the previous ones plus `gap`; the same for rows.
+4. **Placement**: each node is centered in its cell.
+
+Costs: two passes over the nodes, linear.
+
 - `columns:` also turns `isSquare` off. That is why `isSquare` comes after `columns` in `parameters`: `initialize` applies the defaults in that order and must end with `isSquare` true.
+
+## Invariants and Assumptions
+
+- Cells never overlap, and two neighbor cells are exactly `gap` apart.
 "
 Class {
 	#name : 'LmGridLayout',

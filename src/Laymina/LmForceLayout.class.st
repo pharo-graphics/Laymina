@@ -1,5 +1,5 @@
 "
-I lay out a level by simulating physics: nodes repel each other (`charge`), each connection is a spring wanting `springLength` between the borders of its nodes (`springStrength`), a weak `gravity` keeps the component together, and `friction` damps the motion. The simulation runs for `iterations` steps while cooling down. Each connected component is simulated alone, then components are packed by an `LmComponentPacker`. See `LmLayout` for what all layouts share.
+I lay out a level by simulating a physical system: nodes repel each other, each edge is a spring, a weak gravity keeps the drawing together, and the motion is damped while the system cools down. After a fixed number of steps, the positions are the layout. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -8,19 +8,51 @@ LmForceLayout exampleCollectionHierarchy.
 LmForceLayoutStepper exampleTenSteps
 ```
 
+`LmBlocGraphBuilder exampleForce` and `LmBlocGraphBuilder exampleForceLarge` (package `Laymina-Bloc`) show the drawings.
+
 ## Design Rationale
 
-- Deterministic by default: start positions come from a generator seeded with `seed`, so the same graph gives the same picture. `random:` gives another generator for variety.
-- Repulsion uses a Barnes-Hut approximation (`LmPointQuadTree`, accuracy `theta`) so that medium graphs (thousands of nodes) stay fast.
-- `stepperOn:` answers an `LmForceLayoutStepper`, which lets a toolkit show the simulation step by step; `place:` simply runs it to the end.
+- **Components apart.** Each connected component is simulated alone and the results are put side by side by an `LmComponentPacker`, so unrelated parts neither push each other away nor drift to the border.
+- **Deterministic.** Start positions come from a generator seeded with `seed`: the same graph and parameters always give the same drawing. `random:` gives another generator.
+- **A fixed number of steps.** The simulation stops after `iterations` steps instead of waiting for a stable state, so its cost is known in advance.
+- **Hubs stay stable.** As in d3-force, a spring is weakened by the degree of its least connected end, and its pull is shared so that the more connected end moves less: a node with a hundred springs does not get a hundred full pulls per step.
+- **Stepping.** `stepperOn:` answers an `LmForceLayoutStepper` that advances one step at a time and answers a placement after each one, the basis for showing the simulation live; `place:` runs it to the end.
+- **Limits.** Repulsion treats nodes as points: sizes only enter through the rest length of springs and the size of the start square, so large nodes may overlap. Loops and parallel edges are ignored by the simulation and drawn by the router.
 
 ## Usage
 
-Created by users (`LmForceLayout new seed: 7`), used as any `LmLayout`, or asked for a stepper.
+1. Users create me (`LmForceLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`.
+2. My parameters, described by `parameters`:
+	- `iterations` (300): number of steps.
+	- `springLength` (40): rest distance between the borders of two connected nodes.
+	- `springStrength` (0.5): how strongly a spring pulls back to its rest length.
+	- `charge` (100): strength of the repulsion between two nodes.
+	- `gravity` (0.05): pull of every node toward the mean position of its component.
+	- `friction` (0.6): part of the velocity kept from one step to the next.
+	- `theta` (0.8): accuracy of the repulsion; 0 computes every pair exactly, larger values approximate distant groups more.
+	- `seed` (42): seed of the start positions.
+3. I keep no state between two calls of `place:`: the simulation state lives in the stepper.
 
 ## Implementation Notes
 
-- `randomSource` is a block answering the generator of one simulation, so each simulation starts from a fresh seeded generator; it is not a parameter because a generator cannot be edited by a studio.
+The computation of `LmForceLayoutStepper`, for one component of n nodes:
+
+1. **Start**: nodes get random centers in a square whose side is √n × (`springLength` + twice the mean node diagonal). The temperature `alpha` starts at 1 and is multiplied at each step by a decay chosen so that it reaches 0.001 after `iterations` steps.
+2. **Each step** sums three forces on every node:
+	- *Repulsion* (`addRepulsionTo:`): a fresh `LmPointQuadTree` of the current centers is built, each cell knowing its mass and center of mass. Seen from a node, a cell whose size divided by its distance is below `theta` acts as one body; otherwise its sub-cells are opened (Barnes-Hut). A body of mass m at offset d pushes with `charge` × m × d / |d|², so the force decreases as 1/distance; distances under 1 count as 1.
+	- *Springs* (`addSpringsTo:`): each connection pulls or pushes its ends toward a rest length of `springLength` plus half the diagonal of each node, with Hooke's law scaled by `springStrength`, divided by the smaller degree of its ends and shared in proportion to the degrees.
+	- *Gravity* (`addGravityTo:`): each node is pulled toward the mean center by `gravity` times its distance.
+3. **Integration** (`step`): the new velocity is (velocity + force × `alpha`) × `friction`, and the center moves by the velocity. Then `alpha` decays.
+4. **Result** (`placement`): the final centers; `LmComponentPacker` then puts the components side by side.
+
+Costs: building the quadtree and querying it costs about n log n per step, springs cost the number of edges, so a run costs about `iterations` × (n log n + edges). Two thousand nodes take about a second and a half.
+
+References: P. Eades, A heuristic for graph drawing, 1984 (springs); T. Fruchterman, E. Reingold, Graph drawing by force-directed placement, 1991 (repulsion and cooling); J. Barnes, P. Hut, A hierarchical O(N log N) force-calculation algorithm, 1986; M. Bostock, d3-force (degree-weighted springs).
+
+## Invariants and Assumptions
+
+- Every node of the level gets a center; components never overlap after packing.
+- Two runs with the same graph, parameters and seed give the same positions.
 "
 Class {
 	#name : 'LmForceLayout',
@@ -44,7 +76,7 @@ Class {
 { #category : 'describing' }
 LmForceLayout class >> description [
 
-	^ 'Simulates nodes that repel each other and edges acting as springs, until the motion cools down. Each connected component is simulated alone, then the components are put side by side.'
+	^ 'Simulates a physical system for a fixed number of steps: nodes repel each other, each edge is a spring with a rest length, a weak gravity pulls toward the middle, and the motion is damped and cools down. Each connected component is simulated alone, then the components are put side by side. The same seed gives the same drawing.'
 ]
 
 { #category : 'instances' }
