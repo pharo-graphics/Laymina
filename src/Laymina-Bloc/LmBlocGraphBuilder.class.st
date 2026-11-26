@@ -5,16 +5,19 @@ I fill my `LmGraph` from domain models (`nodes:`, `nodes:children:`, `edgesFrom:
 
 ## Examples
 
+Each example is named after the layout it shows; the `…Large` ones run it on hundreds of nodes taken from the image.
+
 ```
-LmBlocGraphBuilder exampleCollectionHierarchy.
-LmBlocGraphBuilder exampleNestedPackages.
+LmBlocGraphBuilder exampleTree.
+LmBlocGraphBuilder exampleTreeLeftRightLarge.
 LmBlocGraphBuilder exampleSugiyama.
+LmBlocGraphBuilder exampleSugiyamaOrientations.
+LmBlocGraphBuilder exampleSugiyamaLeftRightLarge.
 LmBlocGraphBuilder exampleForce.
+LmBlocGraphBuilder exampleForceLarge.
 LmBlocGraphBuilder exampleCircle.
-LmBlocGraphBuilder exampleAllCollectionClasses.
-LmBlocGraphBuilder exampleBlocPackageDependencies.
-LmBlocGraphBuilder exampleBlocClassReferences.
-LmBlocGraphBuilder exampleLayminaByTag
+LmBlocGraphBuilder exampleNestedLayouts.
+LmBlocGraphBuilder exampleNestedLayoutsLarge
 ```
 
 ## Design Rationale
@@ -65,97 +68,112 @@ LmBlocGraphBuilder class >> classesReferencingEachOtherIn: aPackage [
 ]
 
 { #category : 'examples' }
-LmBlocGraphBuilder class >> exampleAllCollectionClasses [
-	"Every collection class of the image as a tree."
-
-	<example>
-	^ self open: self instanceAllCollectionClasses titled: 'Laymina: all collection classes'
-]
-
-{ #category : 'examples' }
-LmBlocGraphBuilder class >> exampleBlocClassReferences [
-	"Hundreds of Bloc classes and their references, laid out by forces."
-
-	<example>
-	^ self open: self instanceBlocClassReferences titled: 'Laymina: Bloc class references'
-]
-
-{ #category : 'examples' }
-LmBlocGraphBuilder class >> exampleBlocPackageDependencies [
-	"The dependencies between Bloc packages, in layers."
-
-	<example>
-	^ self open: self instanceBlocPackageDependencies titled: 'Laymina: Bloc package dependencies'
-]
-
-{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleCircle [
-	"A ring with chords drawn on a circle."
+	"Circle layout: a ring of twelve numbers with two chords."
 
 	<example>
-	^ self open: self instanceCircle titled: 'Laymina circle'
-]
-
-{ #category : 'examples' }
-LmBlocGraphBuilder class >> exampleCollectionHierarchy [
-	"A class hierarchy drawn as a tree."
-
-	<example>
-	^ self open: self instanceCollectionHierarchy titled: 'Laymina tree'
+	^ self open: self instanceCircle titled: 'Laymina: circle'
 ]
 
 { #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForce [
-	"A ring with chords drawn by a force simulation."
+	"Force layout: a ring of twelve numbers with two chords."
 
 	<example>
-	^ self open: self instanceForce titled: 'Laymina force'
+	^ self open: self instanceForce titled: 'Laymina: force'
 ]
 
 { #category : 'examples' }
-LmBlocGraphBuilder class >> exampleLayminaByTag [
-	"Laymina itself: its classes grouped by package tag, with their references."
+LmBlocGraphBuilder class >> exampleForceLarge [
+	"Force layout on hundreds of nodes: the Bloc classes that reference each other, drawn as dots."
 
 	<example>
-	^ self open: self instanceLayminaByTag titled: 'Laymina: classes by tag'
+	^ self open: self instanceForceLarge titled: 'Laymina: force, large (Bloc class references)'
 ]
 
 { #category : 'examples' }
-LmBlocGraphBuilder class >> exampleNestedPackages [
-	"Packages drawn as boxes holding their classes, each package with its own layout."
+LmBlocGraphBuilder class >> exampleNestedLayouts [
+	"Nested layouts: package boxes holding their classes, each box with its own layout (Sugiyama, vertical line)."
 
 	<example>
-	^ self open: self instanceNestedPackages titled: 'Laymina nested'
+	^ self open: self instanceNestedLayouts titled: 'Laymina: nested layouts'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleNestedLayoutsLarge [
+	"Nested layouts on a larger graph: a flow of boxes, one per Laymina package tag, each laid out in layers (Sugiyama), with the references between classes."
+
+	<example>
+	^ self open: self instanceNestedLayoutsLarge titled: 'Laymina: nested layouts, large (Laymina classes by tag)'
 ]
 
 { #category : 'examples' }
 LmBlocGraphBuilder class >> exampleSugiyama [
-	"A dependency graph drawn in layers; the edge closing the cycle points upward."
+	"Sugiyama (layered) layout: a small dependency graph; the edge closing the cycle points back up."
 
 	<example>
-	^ self open: self instanceSugiyama titled: 'Laymina layered'
+	^ self open: self instanceSugiyama titled: 'Laymina: Sugiyama'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSugiyamaLeftRightLarge [
+	"Sugiyama (layered) layout from left to right on a larger graph: the dependencies between Bloc packages."
+
+	<example>
+	^ self open: self instanceSugiyamaLeftRightLarge titled: 'Laymina: Sugiyama left to right, large (Bloc packages)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSugiyamaOrientations [
+	"Sugiyama (layered) layout in its four orientations, on the same graph."
+
+	<example>
+	^ self open: self instanceSugiyamaOrientations titled: 'Laymina: Sugiyama orientations'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleTree [
+	"Tree layout: a small class hierarchy."
+
+	<example>
+	^ self open: self instanceTree titled: 'Laymina: tree'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleTreeLeftRightLarge [
+	"Tree layout growing to the right on a larger graph: every collection class of the image."
+
+	<example>
+	^ self open: self instanceTreeLeftRightLarge titled: 'Laymina: tree left to right, large (collection classes)'
 ]
 
 { #category : 'instances' }
-LmBlocGraphBuilder class >> instanceAllCollectionClasses [
-	"A builder holding every collection class of the image (more than a hundred) and their superclass edges, laid out as a tree growing to the right."
+LmBlocGraphBuilder class >> instanceCircle [
+	"A builder with a circle layout: the ring of twelve numbers of instanceForce."
+
+	<sampleInstance>
+	^ self instanceForce
+		  layout: LmCircleLayout new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceForce [
+	"A builder with a force layout: a ring of twelve numbers with a few chords."
 
 	<sampleInstance>
 	| builder |
 	builder := self new.
-	builder layout: (LmTreeLayout new
-		 orientation: #leftRight;
-		 horizontalGap: 4;
-		 verticalGap: 40;
-		 yourself).
-	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
-	builder edgesFrom: #superclass.
+	builder layout: LmForceLayout new.
+	builder nodes: (1 to: 12).
+	1 to: 12 do: [ :each | builder graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
+	#( #( 1 7 ) #( 3 9 ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
 	^ builder
 ]
 
 { #category : 'instances' }
-LmBlocGraphBuilder class >> instanceBlocClassReferences [
-	"A builder holding the hundreds of classes of the Bloc package that reference each other, drawn as dots (elements in orange, others in blue), laid out by forces."
+LmBlocGraphBuilder class >> instanceForceLarge [
+	"A builder with a force layout on hundreds of nodes: the classes of the Bloc package that reference each other, drawn as dots (elements in orange, others in blue)."
 
 	<sampleInstance>
 	| builder |
@@ -178,80 +196,38 @@ LmBlocGraphBuilder class >> instanceBlocClassReferences [
 ]
 
 { #category : 'instances' }
-LmBlocGraphBuilder class >> instanceBlocPackageDependencies [
-	"A builder holding the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, and an edge from each package to each package it uses, laid out in layers from left to right with bent long edges."
+LmBlocGraphBuilder class >> instanceNestedLayouts [
+	"A builder with nested layouts: two package boxes in a horizontal line, the first one laid out in layers (Sugiyama), the second as a vertical line, with an edge across boxes."
 
 	<sampleInstance>
-	| builder packages |
+	| builder |
 	builder := self new.
-	builder layout: (LmSugiyamaLayout new
-		 orientation: #leftRight;
-		 layerGap: 80;
-		 nodeGap: 8;
+	builder layout: (LmHorizontalLineLayout new
+		 gap: 30;
+		 alignment: #start;
 		 yourself).
 	builder router: LmPolylineRouter new.
-	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
-	packages := PackageOrganizer default packages select: [ :each |
-		            (each name beginsWith: 'Bloc') and: [
-			            #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ].
-	builder nodes: (packages collect: [ :each | each name ]) asSortedCollection.
-	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
-	^ builder
-]
-
-{ #category : 'instances' }
-LmBlocGraphBuilder class >> instanceCircle [
-	"The ring of twelve numbers on a circle."
-
-	<sampleInstance>
-	^ self instanceForce
-		  layout: LmCircleLayout new;
-		  yourself
-]
-
-{ #category : 'instances' }
-LmBlocGraphBuilder class >> instanceCollectionHierarchy [
-	"A builder holding ten collection classes and their superclass edges, laid out as a tree; it is not built yet."
-
-	<sampleInstance>
-	| builder |
-	builder := self new.
-	builder layout: (LmTreeLayout new
-		 horizontalGap: 10;
-		 verticalGap: 30;
+	builder nodes: #( 'Graph' 'Bloc' ) children: [ :each |
+		each = 'Graph'
+			ifTrue: [ #( #LmGraph #LmNode #LmEdge #LmLevel ) ]
+			ifFalse: [
+				each = 'Bloc'
+					ifTrue: [ #( #LmBlocGraphBuilder #BlElement ) ]
+					ifFalse: [ #(  ) ] ] ].
+	(builder graph nodeFor: 'Graph') layout: (LmSugiyamaLayout new
+		 layerGap: 25;
+		 nodeGap: 10;
 		 yourself).
-	builder nodes: {
-		Collection.
-		SequenceableCollection.
-		HashedCollection.
-		OrderedCollection.
-		ArrayedCollection.
-		Array.
-		String.
-		Set.
-		Dictionary.
-		IdentityDictionary }.
-	builder edgesFrom: #superclass.
+	(builder graph nodeFor: 'Bloc') layout: LmVerticalLineLayout new.
+	#( 'Graph' 'Bloc' ) do: [ :each | (builder graph nodeFor: each) padding: 20 ].
+	#( #( #LmGraph #LmNode ) #( #LmGraph #LmEdge ) #( #LmNode #LmLevel ) #( #LmEdge #LmLevel ) #( #LmGraph #LmLevel )
+	   #( #LmBlocGraphBuilder #LmGraph ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
 	^ builder
 ]
 
 { #category : 'instances' }
-LmBlocGraphBuilder class >> instanceForce [
-	"A builder holding a ring of twelve numbers with a few chords, laid out by forces."
-
-	<sampleInstance>
-	| builder |
-	builder := self new.
-	builder layout: LmForceLayout new.
-	builder nodes: (1 to: 12).
-	1 to: 12 do: [ :each | builder graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
-	#( #( 1 7 ) #( 3 9 ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
-	^ builder
-]
-
-{ #category : 'instances' }
-LmBlocGraphBuilder class >> instanceLayminaByTag [
-	"A builder holding the classes of Laymina nested in a box per package tag, labeled by the plain tag name, each box laid out in layers, with an edge from each class to each Laymina class it references."
+LmBlocGraphBuilder class >> instanceNestedLayoutsLarge [
+	"A builder with nested layouts on a larger graph: a flow of boxes, one per Laymina package tag and labeled by its name, each laid out in layers (Sugiyama), with an edge from each class to each Laymina class it references."
 
 	<sampleInstance>
 	| builder package |
@@ -282,38 +258,8 @@ LmBlocGraphBuilder class >> instanceLayminaByTag [
 ]
 
 { #category : 'instances' }
-LmBlocGraphBuilder class >> instanceNestedPackages [
-	"A builder holding two packages and their classes; the first package is laid out in layers, the second as a column, with an edge across packages."
-
-	<sampleInstance>
-	| builder |
-	builder := self new.
-	builder layout: (LmHorizontalLineLayout new
-		 gap: 30;
-		 alignment: #start;
-		 yourself).
-	builder router: LmPolylineRouter new.
-	builder nodes: #( 'Graph' 'Bloc' ) children: [ :each |
-		each = 'Graph'
-			ifTrue: [ #( #LmGraph #LmNode #LmEdge #LmLevel ) ]
-			ifFalse: [
-				each = 'Bloc'
-					ifTrue: [ #( #LmBlocGraphBuilder #BlElement ) ]
-					ifFalse: [ #(  ) ] ] ].
-	(builder graph nodeFor: 'Graph') layout: (LmSugiyamaLayout new
-		 layerGap: 25;
-		 nodeGap: 10;
-		 yourself).
-	(builder graph nodeFor: 'Bloc') layout: LmVerticalLineLayout new.
-	#( 'Graph' 'Bloc' ) do: [ :each | (builder graph nodeFor: each) padding: 20 ].
-	#( #( #LmGraph #LmNode ) #( #LmGraph #LmEdge ) #( #LmNode #LmLevel ) #( #LmEdge #LmLevel ) #( #LmGraph #LmLevel )
-	   #( #LmBlocGraphBuilder #LmGraph ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
-	^ builder
-]
-
-{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyama [
-	"A builder holding a small dependency graph with a cycle, laid out in layers with bent edges."
+	"A builder with a Sugiyama (layered) layout: a small dependency graph with a cycle, edges bent by a polyline router."
 
 	<sampleInstance>
 	| builder |
@@ -324,6 +270,110 @@ LmBlocGraphBuilder class >> instanceSugiyama [
 	#( #( #parse #check ) #( #check #compile ) #( #parse #compile ) #( #compile #link ) #( #link #run ) #( #run #debug )
 	   #( #debug #compile ) #( #check #run ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
+	"A builder with a Sugiyama (layered) layout from left to right, on a larger graph: the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, with an edge from each package to each package it uses."
+
+	<sampleInstance>
+	| builder packages |
+	builder := self new.
+	builder layout: (LmSugiyamaLayout new
+		 orientation: #leftRight;
+		 layerGap: 80;
+		 nodeGap: 8;
+		 yourself).
+	builder router: LmPolylineRouter new.
+	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
+	packages := PackageOrganizer default packages select: [ :each |
+		            (each name beginsWith: 'Bloc') and: [
+			            #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ].
+	builder nodes: (packages collect: [ :each | each name ]) asSortedCollection.
+	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaOrientations [
+	"A builder with a Sugiyama (layered) layout in each of its four orientations: four boxes in a grid, each holding the same small compiler pipeline."
+
+	<sampleInstance>
+	| builder orientations |
+	builder := self new.
+	orientations := #( #topDown #leftRight #bottomUp #rightLeft ).
+	builder layout: (LmGridLayout new
+		 columns: 2;
+		 gap: 30;
+		 yourself).
+	builder router: LmPolylineRouter new.
+	builder nodeShape: [ :each | builder nodeElementLabeled: each value ].
+	builder compoundShape: [ :each | builder compoundElementLabeled: 'orientation: #' , each ].
+	builder nodes: orientations children: [ :each |
+		each isSymbol
+			ifTrue: [ #( #parse #check #compile #link #run #debug ) collect: [ :stage | each -> stage ] ]
+			ifFalse: [ #(  ) ] ].
+	orientations do: [ :each | self lay: builder pipelineIn: each ].
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceTree [
+	"A builder with a tree layout: ten collection classes and their superclass edges; it is not built yet."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmTreeLayout new
+		 horizontalGap: 10;
+		 verticalGap: 30;
+		 yourself).
+	builder nodes: {
+		Collection.
+		SequenceableCollection.
+		HashedCollection.
+		OrderedCollection.
+		ArrayedCollection.
+		Array.
+		String.
+		Set.
+		Dictionary.
+		IdentityDictionary }.
+	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceTreeLeftRightLarge [
+	"A builder with a tree layout growing to the right, on more than a hundred nodes: every collection class of the image and their superclass edges."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmTreeLayout new
+		 orientation: #leftRight;
+		 horizontalGap: 4;
+		 verticalGap: 40;
+		 yourself).
+	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
+	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> lay: aBuilder pipelineIn: anOrientation [
+	"Give the box of anOrientation in aBuilder a Sugiyama layout in that orientation, and the edges of a small compiler pipeline between its children (orientation -> stage models): a cycle, a long edge and two parallel edges."
+
+	(aBuilder graph nodeFor: anOrientation)
+		padding: 20;
+		layout: (LmSugiyamaLayout new
+			 orientation: anOrientation;
+			 layerGap: 30;
+			 nodeGap: 12;
+			 yourself).
+	#( #( #parse #check ) #( #check #compile ) #( #parse #compile ) #( #compile #link ) #( #link #run ) #( #link #run )
+	   #( #run #debug ) #( #debug #compile ) ) do: [ :pair |
+		aBuilder graph addEdgeFromModel: anOrientation -> pair first toModel: anOrientation -> pair last ]
 ]
 
 { #category : 'private - demo' }

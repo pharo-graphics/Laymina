@@ -1,23 +1,55 @@
 "
-I draw directed edges downward, layer after layer, the way dot does (the Sugiyama framework). Four phases run in order, each one an object I hold and that can be replaced: a cycle remover reverses edges closing cycles, a layerer puts nodes in layers, a crossing reducer reorders each layer, and a coordinate assigner gives centers. Edges spanning several layers go through a dummy vertex per crossed layer; I give their centers as waypoints, which `LmPolylineRouter` follows. Each connected component is laid out alone, then packed. See `LmLayout` for what all layouts share.
+I lay out a directed graph in layers, the way dot does (the Sugiyama framework): every edge points the same way, from one layer to a later one, so the reader follows the flow of the graph. I suit dependencies, pipelines, call graphs, state machines and other directed graphs that are mostly acyclic. For undirected or very dense graphs prefer `LmForceLayout`; for trees, `LmTreeLayout` is more compact.
+
+I run four phases, each one an object I hold and that can be replaced (see Implementation Notes), then let the router draw the edges along the bends I give. See `LmLayout` for what all layouts share.
 
 ## Examples
 
 ```
-LmSugiyamaLayout exampleCollectionHierarchy.
-LmBlocGraphBuilder exampleSugiyama
+LmSugiyamaLayout exampleCompilerPipeline.
+LmSugiyamaLayout exampleLeftRight.
+LmSugiyamaLayout exampleLayerers
 ```
+
+`LmBlocGraphBuilder exampleSugiyamaOrientations` and `LmBlocGraphBuilder exampleSugiyamaLeftRightLarge` (package `Laymina-Bloc`) show the drawings.
 
 ## Design Rationale
 
-- Phases are separate objects so that better algorithms (network simplex layering, Brandes-Koepf coordinates) can replace the v1 ones without touching me: `LmDepthFirstCycleRemover`, `LmShortEdgesLayerer` (or `LmLongestPathLayerer`), `LmBarycenterCrossingReducer` and `LmSimpleCoordinateAssigner`.
-- A reversed edge is laid out pointing down but its waypoints are given from its real source to its real target.
-- `orientation` chooses where edges point, as dot's rankdir: `#topDown` (default), `#bottomUp`, `#leftRight` or `#rightLeft`. The phases always work top-down: for columns they get a level whose extents are transposed, and centers and bends are mapped back. Left to right suits graphs with many nodes on one layer.
-- Compound nodes are opaque boxes in v1: an edge into a cluster is not laid out by me.
+- **Every kind of edge is accepted.** An edge closing a cycle is laid out reversed, but its waypoints still go from its real source to its real target. A loop or a parallel edge does not change the layers; the router draws loops beside their node and fans parallel edges. Unconnected parts are laid out one by one and put side by side by an `LmComponentPacker`.
+- **Long edges bend.** An edge crossing several layers goes through a dummy vertex in each one. Dummies take part in crossing reduction and get coordinates like nodes, so long edges avoid nodes; their centers become the waypoints of the edge. Use `LmPolylineRouter` to follow them; `LmStraightRouter` ignores them.
+- **Phases are objects** so that better algorithms can replace the v1 ones without touching me, and so that each phase can be tested alone.
+- **One direction of work.** The phases always lay out top-down. For `#leftRight` and `#rightLeft`, they get a level whose node extents are transposed, and the centers and bends are then mapped back; `#bottomUp` and `#rightLeft` mirror the result. Left to right suits graphs with many nodes on one layer and wide labels.
+- **Deterministic.** Every phase follows the order of the nodes and edges in the graph and breaks ties by keeping the current order: the same graph always gives the same drawing. Changing the insertion order may change the drawing.
+- **Limits of v1.** Compound nodes are opaque boxes: an edge entering a cluster from outside is routed but does not influence the layers. Edges have no arrowheads (direction shows through the layer order). The coordinate assigner aligns nodes with the mean of their neighbors, so long edges may still zigzag. Crossing reduction is a heuristic and leaves some avoidable crossings.
 
 ## Usage
 
-Created by users (`LmSugiyamaLayout new layerGap: 30`), used as any `LmLayout`; phases are set with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:`.
+1. Users create me (`LmSugiyamaLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`, usually together with `LmGraph>>router:` set to an `LmPolylineRouter`.
+2. My parameters, described by `parameters`:
+	- `orientation`: `#topDown` (default), `#bottomUp`, `#leftRight` or `#rightLeft`, where edges point to; dot calls it rankdir.
+	- `layerGap` (40): space between two layers, along the edges.
+	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
+	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
+3. Phases are changed with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
+4. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
+
+## Implementation Notes
+
+The phases, in order, for each connected component:
+
+1. **Cycle removal** (`LmDepthFirstCycleRemover`): a depth-first walk in node order reverses each edge leading back to a node being visited. The edges become acyclic.
+2. **Layering** (`LmShortEdgesLayerer`, default): layers start as longest path (`LmLongestPathLayerer`: a node is one layer below its deepest predecessor), then nodes move toward the side where they have more edges, which shortens edges and fills fewer layers with dummies.
+3. **Crossing reduction** (`LmBarycenterCrossingReducer`): `sweeps` down and up passes sort each layer by the mean position of the neighbors in the adjacent layer; the order with the fewest crossings is kept. `LmLayering` holds the layers and the dummies.
+4. **Coordinates** (`LmSimpleCoordinateAssigner`): layers become rows `layerGap` apart, each as tall as its tallest node; in a row, nodes keep their order at least `nodeGap` apart and are pulled toward the mean of their neighbors.
+
+Costs: phases 1, 2 and 4 are about linear in the size of the graph (the layering moves end because each move shortens the edges); crossing counting is quadratic in the number of edges between two layers. A graph of a few hundred nodes is laid out in well under a second.
+
+References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981 (the framework and the barycenter heuristic); E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (dot, network simplex layering); U. Brandes, B. Köpf, Fast and simple horizontal coordinate assignment, 2001 (planned coordinate assigner).
+
+## Invariants and Assumptions
+
+- Every edge that is neither a loop nor part of a broken cycle goes from a layer to a later one, in my orientation.
+- Nodes of a layer do not overlap and are at least `nodeGap` apart; layers do not overlap.
 "
 Class {
 	#name : 'LmSugiyamaLayout',
@@ -37,10 +69,60 @@ Class {
 	#tag : 'Layouts'
 }
 
+{ #category : 'private - demo' }
+LmSugiyamaLayout class >> compilerPipelineGraph [
+	"Answer a graph of compiler stages showing every kind of edge I handle: a cycle (debug back to compile), long edges (parse to compile, check to run), a loop (optimize on itself), two parallel edges (link to run), and a source far from the first layer (profile, used only by run). Nodes are 60 @ 20."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: #( #parse #check #compile #optimize #link #run #debug #profile ) extent: [ :each | 60 @ 20 ].
+	#( #( #parse #check ) #( #check #compile ) #( #parse #compile ) #( #compile #optimize ) #( #optimize #optimize )
+	   #( #optimize #link ) #( #link #run ) #( #link #run ) #( #check #run ) #( #run #debug ) #( #debug #compile )
+	   #( #profile #run ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	graph router: LmPolylineRouter new.
+	^ graph
+]
+
 { #category : 'describing' }
 LmSugiyamaLayout class >> description [
 
-	^ 'Draws directed edges downward, layer after layer, as dot does: cycles are broken, nodes are put in layers, layers are reordered to reduce crossings, then nodes get their coordinates. Long edges bend through one point per crossed layer.'
+	^ 'Draws directed edges in one direction, layer after layer, as dot does: cycles are broken, nodes are put in layers so that edges are short, layers are reordered to reduce crossings, then nodes get their coordinates. Long edges bend once per crossed layer. Best for dependencies, pipelines, call graphs and other mostly acyclic directed graphs; the orientation chooses whether edges go down, up, right or left.'
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleCompilerPipeline [
+	"Inspect the layout of a compiler pipeline: the cycle through debug is broken but its edge still goes from debug to compile, the long edges bend once per crossed layer (see their waypoints), the loop on optimize and the two parallel edges from link to run are drawn by the router."
+
+	<example>
+	| graph |
+	graph := self compilerPipelineGraph.
+	graph layout: self instanceDefault.
+	^ graph computeLayout inspect
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleLayerers [
+	"Inspect the layer of each stage of the pipeline with the default short edges layerer and with the longest path one: only nodes whose edges get shorter move."
+
+	<example>
+	| graph short longest |
+	graph := self compilerPipelineGraph.
+	graph layout: self instanceDefault.
+	short := graph computeLayout.
+	graph layout: self instanceLongestPath.
+	longest := graph computeLayout.
+	^ (graph nodes collect: [ :each | each model -> ((short boundsOf: each) top @ (longest boundsOf: each) top) ]) inspect
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleLeftRight [
+	"Inspect the same pipeline laid out from left to right: layers are columns."
+
+	<example>
+	| graph |
+	graph := self compilerPipelineGraph.
+	graph layout: self instanceLeftRight.
+	^ graph computeLayout inspect
 ]
 
 { #category : 'instances' }
@@ -50,6 +132,27 @@ LmSugiyamaLayout class >> instanceCompact [
 	^ self new
 		  layerGap: 25;
 		  nodeGap: 10;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceLeftRight [
+	"A layered layout whose layers are columns and whose edges point to the right, as dot's rankdir=LR."
+
+	<sampleInstance>
+	^ self new
+		  orientation: #leftRight;
+		  layerGap: 50;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceLongestPath [
+	"A layered layout using the longest path layerer instead of the default short edges one: every source is on the first layer."
+
+	<sampleInstance>
+	^ self new
+		  layerer: LmLongestPathLayerer new;
 		  yourself
 ]
 
@@ -79,7 +182,8 @@ LmSugiyamaLayout class >> parameters [
 			   label: 'Sweeps';
 			   default: 8;
 			   minimum: 0;
-			   help: 'Number of down and up passes reordering the layers to reduce edge crossings.';
+			   help:
+				   'Number of down and up passes reordering the layers to reduce edge crossings; 0 keeps the order of the nodes in the graph.';
 			   yourself).
 		  ((LmParameter choice: #orientation)
 			   label: 'Orientation';

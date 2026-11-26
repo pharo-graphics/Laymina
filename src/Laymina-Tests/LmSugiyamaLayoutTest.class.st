@@ -145,6 +145,16 @@ LmSugiyamaLayoutTest >> testLongestPathPutsANodeBelowItsDeepestPredecessor [
 ]
 
 { #category : 'tests' }
+LmSugiyamaLayoutTest >> testNoSweepKeepsTheOrderOfTheGraph [
+
+	| graph result |
+	graph := self graphWithEdges: #( #( #a1 #b1 ) #( #a2 #b2 ) #( #a1 #b2 ) #( #a2 #b1 ) ).
+	graph layout sweeps: 0.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #b1) left < (result boundsOfModel: #b2) left
+]
+
+{ #category : 'tests' }
 LmSugiyamaLayoutTest >> testNodesOfALayerKeepTheGap [
 
 	| graph result |
