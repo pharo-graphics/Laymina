@@ -6,18 +6,20 @@ I lay out the edges of a level as a tree drawn around a center: the root is at t
 ```
 LmRadialTreeLayout exampleCollectionHierarchy.
 LmRadialTreeLayout exampleNotATree.
-LmRadialTreeLayout exampleAlignedLeaves
+LmRadialTreeLayout exampleAlignedLeaves.
+LmRadialTreeLayout exampleDeepestParents.
+LmRadialTreeLayout exampleSortedChildren
 ```
 
 `LmBlocGraphBuilder exampleRadialTree`, `LmBlocGraphBuilder exampleRadialTreeLarge` and `LmBlocGraphBuilder exampleRadialTreeAlignedLeavesLarge` (package `Laymina-Bloc`) show the drawings.
 
 ## Design Rationale
 
-- **Any graph is accepted.** I use the spanning forest of `LmSpanningForest`; the other edges do not move nodes and are routed. A single root is at the center; several roots share the first ring and the center stays empty.
+- **Any graph is accepted.** I use the spanning forest built by `LmForestLayout>>forestOf:` (see `LmSpanningForest`); the other edges do not move nodes and are routed. A single root is at the center; several roots share the first ring and the center stays empty.
 - **Angles follow the room nodes need.** Along a ring, neighbors are separated along the tangent: a wide node needs its width at the top and bottom of the ring, where it lies beside its neighbors, but only its height on the sides, where they are stacked. Giving every leaf the same angle would size the whole ring for the worst place.
 - **Exact separation.** Two neighbors on a ring are kept apart along their chord, and two rings are kept apart radially, using the extents of the rectangles projected on those directions, so nodes never overlap.
 - **Short edges.** A ring pushed far out by many nodes pulls the rings inside it outward, so that the many edges to its nodes stay short.
-- **Deterministic.** Leaves follow the order of the walk, which follows the order of the nodes and edges in the graph.
+- **Deterministic.** Leaves follow the order of the walk, which follows the order of the nodes and edges in the graph, or the order of `childrenSortBlock:` (see `LmForestLayout`).
 - **Limits.** Rings are full circles: an unbalanced tree leaves empty sectors. Angles depend on leaf counts and sizes only, not on the depth of subtrees.
 
 ## Usage
@@ -28,6 +30,7 @@ LmRadialTreeLayout exampleAlignedLeaves
 	- `nodeGap` (10): smallest space between two neighbors of a ring.
 	- `startAngle` (-90): angle in degrees of the first leaf, clockwise from the right; -90 is the top.
 	- `alignLeaves` (false): put every leaf on the outer ring.
+	- `parents` (`#first`) and `childrenSortBlock:`, inherited from `LmForestLayout`: which predecessor a node hangs under and the order of roots and siblings.
 3. I keep no state between two calls of `place:`; the center of the rings is the origin of my placement.
 
 ## Implementation Notes
@@ -48,7 +51,7 @@ Costs: linear in the number of nodes for the forest and angles, plus sorting eac
 "
 Class {
 	#name : 'LmRadialTreeLayout',
-	#superclass : 'LmLayout',
+	#superclass : 'LmForestLayout',
 	#instVars : [
 		'levelGap',
 		'nodeGap',
@@ -283,7 +286,7 @@ LmRadialTreeLayout >> place: aLevel [
 	| placement forest rings angles radii |
 	placement := LmPlacement on: aLevel.
 	aLevel isEmpty ifTrue: [ ^ placement ].
-	forest := LmSpanningForest of: aLevel.
+	forest := self forestOf: aLevel.
 	rings := self ringsOf: forest.
 	angles := self anglesOf: forest.
 	radii := self radiiOf: aLevel rings: rings angles: angles.

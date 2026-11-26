@@ -6,18 +6,20 @@ I lay out the edges of a level as a tidy tree (Reingold-Tilford): each parent is
 ```
 LmTreeLayout exampleCollectionHierarchy.
 LmTreeLayout exampleNotATree.
-LmTreeLayout exampleLeftRight
+LmTreeLayout exampleLeftRight.
+LmTreeLayout exampleDeepestParents.
+LmTreeLayout exampleSortedChildren
 ```
 
-`LmBlocGraphBuilder exampleTree` and `LmBlocGraphBuilder exampleTreeLeftRightLarge` (package `Laymina-Bloc`) show the drawings.
+`LmBlocGraphBuilder exampleTree`, `LmBlocGraphBuilder exampleTreeLeftRightLarge`, `LmBlocGraphBuilder exampleTreeDeepestParentsLarge` and `LmBlocGraphBuilder exampleTreeSortedChildren` (package `Laymina-Bloc`) show the drawings.
 
 ## Design Rationale
 
 - **Any graph is accepted.** I keep a spanning forest and draw it; the other edges (a second parent, an edge closing a cycle, a loop, a parallel edge) do not move any node but are still routed. A graph without edges gives one tree per node, side by side.
 - **Outlines instead of a grid.** Subtrees are compared through their contours, so a narrow subtree can slide under the wide part of its neighbor and nodes of different sizes need no fixed cell.
 - **One direction of work.** The computation speaks of breadth (along a level) and depth (from the roots); `orientation` only maps them to x and y at the end. This is why `horizontalGap` is the gap between siblings and `verticalGap` the gap between levels in every orientation: with `#leftRight` the first one is vertical on screen.
-- **Deterministic.** Roots and children follow the order of the nodes and edges in the graph; nothing is reordered to make the tree narrower.
-- **Limits.** Packing goes from left to right: a small subtree between two large ones is pushed against its left neighbor instead of being spread evenly (Walker's extension does that). Which parent a node keeps depends on the insertion order of the edges.
+- **Deterministic.** Roots and children follow the order of the nodes and edges in the graph, or the order of `childrenSortBlock:` (see `LmForestLayout`); nothing is reordered to make the tree narrower.
+- **Limits.** Packing goes from left to right: a small subtree between two large ones is pushed against its left neighbor instead of being spread evenly (Walker's extension does that). With the default `parents` choice, which parent a node keeps depends on the insertion order of the edges.
 
 ## Usage
 
@@ -26,13 +28,15 @@ LmTreeLayout exampleLeftRight
 	- `orientation`: where the roots are, `#topDown` (default), `#bottomUp`, `#leftRight` or `#rightLeft`.
 	- `horizontalGap` (20): smallest space between two neighbor subtrees, at every level they share.
 	- `verticalGap` (40): space between two levels.
+	- `parents` (`#first`), inherited from `LmForestLayout`: a node hangs under the first predecessor reaching it, or under its deepest one (`#deepest`).
+	- `childrenSortBlock:`, also from `LmForestLayout` but not a parameter: the order of roots and siblings, by comparing their models.
 3. `place:` creates an `LmTreeLayoutRun`, which holds the state of the computation for one level; I keep none, so one instance can serve many containers.
 
 ## Implementation Notes
 
 The computation of `LmTreeLayoutRun`, for one level:
 
-1. **Spanning forest** (`buildForest`, through `LmSpanningForest`): the roots are the nodes without predecessor, in level order, followed by the first node of each part not reached yet (a cycle without entry). From each root, a depth-first walk follows the successors in edge order; a node becomes the child of the first node that reaches it. `LmClusterTreeLayout` and `LmRadialTreeLayout` use the same forest.
+1. **Spanning forest** (`buildForest`, through `LmForestLayout>>forestOf:` and `LmSpanningForest`): the roots are the nodes without predecessor, in level order, followed by the first node of each part not reached yet (a cycle without entry). From each root, a depth-first walk follows the successors in edge order; a node becomes the child of the first node that reaches it. With `parents: #deepest`, a node is the child of its predecessor on the deepest layer instead, and `childrenSortBlock:` reorders roots and siblings. `LmClusterTreeLayout` and `LmRadialTreeLayout` use the same forest.
 2. **Level thickness** (`computeDepthSizes`): each level of the tree is as thick as its thickest node, measured along the depth.
 3. **Contours, bottom-up** (`contourOf:`): the contour of a subtree lists, for each level below its root, the interval (start @ end) the subtree covers along the breadth. A leaf has a single interval, its own breadth. For a parent, the contours of its children are packed from left to right (`pack:`): each child is shifted to the smallest offset that keeps `horizontalGap` from the merged contour of its left siblings at every level both have. The parent is centered between the centers of its first and last child, and its contour is its own interval followed by the merged contour of its children.
 4. **Roots** are packed exactly as siblings are, which lays out a forest without a separate component packing.
@@ -49,7 +53,7 @@ References: E. Reingold, J. Tilford, Tidier drawings of trees, 1981; J. Walker, 
 "
 Class {
 	#name : 'LmTreeLayout',
-	#superclass : 'LmLayout',
+	#superclass : 'LmForestLayout',
 	#instVars : [
 		'horizontalGap',
 		'verticalGap',

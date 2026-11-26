@@ -62,10 +62,10 @@ LmTreeLayoutRun >> breadthOf: aNode [
 
 { #category : 'private' }
 LmTreeLayoutRun >> buildForest [
-	"Take the spanning forest of the level (see LmSpanningForest) and compute the thickness of each depth."
+	"Take the spanning forest of the level chosen by the layout (see LmForestLayout>>forestOf:) and compute the thickness of each depth."
 
 	| forest |
-	forest := LmSpanningForest of: level.
+	forest := layout forestOf: level.
 	roots := forest roots.
 	order := forest order.
 	childrenOf := IdentityDictionary new.

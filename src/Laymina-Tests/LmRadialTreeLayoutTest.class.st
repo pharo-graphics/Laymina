@@ -57,6 +57,24 @@ LmRadialTreeLayoutTest >> testChildrenAreOnARingOneLevelGapAway [
 ]
 
 { #category : 'tests' }
+LmRadialTreeLayoutTest >> testChildrenSortBlockOrdersTheLeavesFromTheStartAngle [
+
+	self place: #( #( #r #b ) #( #r #a ) ) with: (LmRadialTreeLayout new
+		 childrenSortBlock: [ :x :y | x <= y ];
+		 yourself).
+	self assert: (self centerOf: #a) y < (self centerOf: #b) y
+]
+
+{ #category : 'tests' }
+LmRadialTreeLayoutTest >> testDeepestParentsPutANodeOnTheRingAfterItsDeepestParent [
+
+	self place: #( #( #r #c ) #( #r #a ) #( #a #c ) ) with: (LmRadialTreeLayout new
+		 parents: #deepest;
+		 yourself).
+	self assert: (self distanceOf: #c) > (self distanceOf: #a)
+]
+
+{ #category : 'tests' }
 LmRadialTreeLayoutTest >> testLeavesShareTheCircleInEqualAnglesFromTheTop [
 
 	self place: #( #( #r #a ) #( #r #b ) #( #r #c ) #( #r #d ) ) with: LmRadialTreeLayout new.

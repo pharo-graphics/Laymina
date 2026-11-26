@@ -43,11 +43,44 @@ LmTreeLayoutTest >> testBottomUpPutsTheRootsAtTheBottom [
 ]
 
 { #category : 'tests' }
+LmTreeLayoutTest >> testChildrenSortBlockOrdersSiblingsAndRoots [
+
+	| result |
+	result := (self
+		           graphWith: (self layout
+			            childrenSortBlock: [ :x :y | x <= y ];
+			            yourself)
+		           edges: #( #( #s #r ) #( #r #b ) #( #r #a ) #( #q #p ) )) computeLayout.
+	self assert: (result boundsOfModel: #a) floatCenter x < (result boundsOfModel: #b) floatCenter x.
+	self assert: (result boundsOfModel: #q) floatCenter x < (result boundsOfModel: #s) floatCenter x
+]
+
+{ #category : 'tests' }
 LmTreeLayoutTest >> testCycleIsCutWhereTheWalkFirstMeetsIt [
 
 	| result |
 	result := (self graphWith: self layout edges: #( #( #a #b ) #( #b #c ) #( #c #a ) )) computeLayout.
 	self assert: (#( #a #b #c ) collect: [ :each | (result boundsOfModel: each) top ]) equals: #( 0 30 60 )
+]
+
+{ #category : 'tests' }
+LmTreeLayoutTest >> testDeepestParentsPutANodeUnderItsDeepestParent [
+
+	| result |
+	result := (self
+		           graphWith: (self layout
+			            parents: #deepest;
+			            yourself)
+		           edges: #( #( #r #c ) #( #r #a ) #( #a #c ) )) computeLayout.
+	self assert: (result boundsOfModel: #c) floatCenter y > (result boundsOfModel: #a) floatCenter y
+]
+
+{ #category : 'tests' }
+LmTreeLayoutTest >> testFirstParentsPutANodeUnderTheFirstParentReachingIt [
+
+	| result |
+	result := (self graphWith: self layout edges: #( #( #r #c ) #( #r #a ) #( #a #c ) )) computeLayout.
+	self assert: (result boundsOfModel: #c) floatCenter y equals: (result boundsOfModel: #a) floatCenter y
 ]
 
 { #category : 'tests' }

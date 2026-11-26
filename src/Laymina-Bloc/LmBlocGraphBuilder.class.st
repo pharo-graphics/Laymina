@@ -61,6 +61,17 @@ Class {
 }
 
 { #category : 'private - demo' }
+LmBlocGraphBuilder class >> blocPackageNames [
+	"Answer the names of the Bloc packages of the image, tests, examples and demos excluded, sorted."
+
+	^ (PackageOrganizer default packages
+		   select: [ :each |
+			   (each name beginsWith: 'Bloc') and: [
+				   #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ]
+		   thenCollect: [ :each | each name ]) asSortedCollection
+]
+
+{ #category : 'private - demo' }
 LmBlocGraphBuilder class >> classesReferencingEachOtherIn: aPackage [
 	"Answer the classes of aPackage that reference, or are referenced by, another class of aPackage, sorted by name."
 
@@ -185,11 +196,27 @@ LmBlocGraphBuilder class >> exampleTree [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleTreeDeepestParentsLarge [
+	"Tree layout as a dominance tree: each Bloc package under the deepest package using it; compare with exampleSugiyamaLeftRightLarge, which draws every dependency."
+
+	<example>
+	^ self open: self instanceTreeDeepestParentsLarge titled: 'Laymina: tree with deepest parents, large (Bloc package dependencies)'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleTreeLeftRightLarge [
 	"Tree layout growing to the right on a larger graph: every collection class of the image."
 
 	<example>
 	^ self open: self instanceTreeLeftRightLarge titled: 'Laymina: tree left to right, large (collection classes)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleTreeSortedChildren [
+	"Tree layout with sorted siblings: the subclasses with the most methods come first."
+
+	<example>
+	^ self open: self instanceTreeSortedChildren titled: 'Laymina: tree with sorted children'
 ]
 
 { #category : 'instances' }
@@ -386,7 +413,7 @@ LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
 	"A builder with a Sugiyama (layered) layout from left to right, on a larger graph: the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, with an edge from each package to each package it uses."
 
 	<sampleInstance>
-	| builder packages |
+	| builder |
 	builder := self new.
 	builder layout: (LmSugiyamaLayout new
 		 orientation: #leftRight;
@@ -395,10 +422,7 @@ LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
 		 yourself).
 	builder router: LmPolylineRouter new.
 	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
-	packages := PackageOrganizer default packages select: [ :each |
-		            (each name beginsWith: 'Bloc') and: [
-			            #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ].
-	builder nodes: (packages collect: [ :each | each name ]) asSortedCollection.
+	builder nodes: self blocPackageNames.
 	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
 	^ builder
 ]
@@ -453,6 +477,25 @@ LmBlocGraphBuilder class >> instanceTree [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceTreeDeepestParentsLarge [
+	"A builder with a tree layout growing to the right where each node hangs under its deepest predecessor (a dominance tree), on the same graph as instanceSugiyamaLeftRightLarge: the Bloc packages, each one under the deepest package using it."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmTreeLayout new
+		 orientation: #leftRight;
+		 parents: #deepest;
+		 horizontalGap: 6;
+		 verticalGap: 60;
+		 yourself).
+	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
+	builder nodes: self blocPackageNames.
+	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
+	^ builder
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceTreeLeftRightLarge [
 	"A builder with a tree layout growing to the right, on more than a hundred nodes: every collection class of the image and their superclass edges."
 
@@ -466,6 +509,21 @@ LmBlocGraphBuilder class >> instanceTreeLeftRightLarge [
 		 yourself).
 	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
 	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceTreeSortedChildren [
+	"A builder with a tree layout whose siblings are sorted by their number of methods, the largest first: the ten collection classes of instanceTree."
+
+	<sampleInstance>
+	| builder |
+	builder := self instanceTree.
+	builder layout: (LmTreeLayout new
+		 horizontalGap: 10;
+		 verticalGap: 30;
+		 childrenSortBlock: [ :a :b | a numberOfMethods >= b numberOfMethods ];
+		 yourself).
 	^ builder
 ]
 
