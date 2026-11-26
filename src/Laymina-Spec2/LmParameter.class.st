@@ -34,9 +34,8 @@ Class {
 		'choices',
 		'help'
 	],
-	#category : 'Laymina-Parameters',
-	#package : 'Laymina',
-	#tag : 'Parameters'
+	#category : 'Laymina-Spec2',
+	#package : 'Laymina-Spec2'
 }
 
 { #category : 'instance creation' }

@@ -100,16 +100,6 @@ LmLayout class >> notATreeGraph [
 ]
 
 { #category : 'describing' }
-LmLayout class >> parameters [
-	"Answer the LmParameter objects describing what a user can tune on my instances, as parametersOn: describes them."
-
-	| builder |
-	builder := LmParameterBuilder new.
-	self parametersOn: builder.
-	^ builder parameters
-]
-
-{ #category : 'describing' }
 LmLayout class >> parametersOn: aBuilder [
 	"Describe to aBuilder what a user can tune on my instances (see LmParameterBuilder): one message per parameter, whose answer is configured with a label, a default, a range or choices and a help. Subclasses send super first, so that inherited parameters come first."
 

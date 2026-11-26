@@ -4,8 +4,8 @@ I check that `LmParameterBuilder` records one parameter of the right kind per me
 Class {
 	#name : 'LmParameterBuilderTest',
 	#superclass : 'TestCase',
-	#category : 'Laymina-Tests',
-	#package : 'Laymina-Tests'
+	#category : 'Laymina-Spec2-Tests',
+	#package : 'Laymina-Spec2-Tests'
 }
 
 { #category : 'tests' }
