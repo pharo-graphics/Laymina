@@ -179,14 +179,15 @@ LmBlocGraphBuilder class >> instanceBlocClassReferences [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceBlocPackageDependencies [
-	"A builder holding the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, and an edge from each package to each package it uses, laid out in layers with bent long edges."
+	"A builder holding the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, and an edge from each package to each package it uses, laid out in layers from left to right with bent long edges."
 
 	<sampleInstance>
 	| builder packages |
 	builder := self new.
 	builder layout: (LmSugiyamaLayout new
-		 layerGap: 60;
-		 nodeGap: 15;
+		 orientation: #leftRight;
+		 layerGap: 80;
+		 nodeGap: 8;
 		 yourself).
 	builder router: LmPolylineRouter new.
 	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].

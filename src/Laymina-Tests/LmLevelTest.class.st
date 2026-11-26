@@ -67,3 +67,18 @@ LmLevelTest >> testNeighborsCombineSuccessorsAndPredecessors [
 	level := self levelOf: graph.
 	self assert: ((level neighborsOf: (graph nodeFor: 1)) collect: [ :each | each model ] as: Array) equals: #( 2 3 )
 ]
+
+{ #category : 'tests' }
+LmLevelTest >> testTransposedSwapsExtentsAndKeepsNodesAndEdges [
+
+	| graph level transposed |
+	graph := LmGraph new.
+	graph addNode: #a extent: 30 @ 10.
+	graph addNode: #b extent: 20 @ 5.
+	graph addEdgeFromModel: #a toModel: #b.
+	level := LmLevel childrenOf: graph.
+	transposed := level transposed.
+	self assert: (transposed extentOf: (graph nodeFor: #a)) equals: 10 @ 30.
+	self assert: transposed nodes asArray equals: level nodes asArray.
+	self assert: transposed connections asArray equals: level connections asArray
+]

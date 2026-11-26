@@ -9,7 +9,7 @@ LmLongestPathLayerer exampleCollectionHierarchy
 
 ## Design Rationale
 
-- Longest path gives the fewest layers and is linear, but long edges may be stretched; a network simplex layerer can replace me.
+- Longest path gives the fewest layers and is linear, but sources are all put on the first layer, far from their successors, which stretches edges. `LmShortEdgesLayerer`, the default, starts from my layers and shortens them.
 
 ## Usage
 

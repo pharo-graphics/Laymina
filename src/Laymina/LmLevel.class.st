@@ -193,3 +193,13 @@ LmLevel >> successorsOf: aNode [
 
 	^ successors at: aNode
 ]
+
+{ #category : 'converting' }
+LmLevel >> transposed [
+	"Answer a level with my nodes and edges whose extents are transposed (width and height swapped), so that a layout written for one direction can place me in the other one."
+
+	| transposed |
+	transposed := IdentityDictionary new.
+	nodes do: [ :each | transposed at: each put: (self extentOf: each) transposed ].
+	^ self class nodes: nodes extents: transposed edges: edges
+]

@@ -10,8 +10,9 @@ LmBlocGraphBuilder exampleSugiyama
 
 ## Design Rationale
 
-- Phases are separate objects so that better algorithms (network simplex layering, Brandes-Koepf coordinates) can replace the v1 ones without touching me: `LmDepthFirstCycleRemover`, `LmLongestPathLayerer`, `LmBarycenterCrossingReducer` and `LmSimpleCoordinateAssigner`.
+- Phases are separate objects so that better algorithms (network simplex layering, Brandes-Koepf coordinates) can replace the v1 ones without touching me: `LmDepthFirstCycleRemover`, `LmShortEdgesLayerer` (or `LmLongestPathLayerer`), `LmBarycenterCrossingReducer` and `LmSimpleCoordinateAssigner`.
 - A reversed edge is laid out pointing down but its waypoints are given from its real source to its real target.
+- `orientation` chooses where edges point, as dot's rankdir: `#topDown` (default), `#bottomUp`, `#leftRight` or `#rightLeft`. The phases always work top-down: for columns they get a level whose extents are transposed, and centers and bends are mapped back. Left to right suits graphs with many nodes on one layer.
 - Compound nodes are opaque boxes in v1: an edge into a cluster is not laid out by me.
 
 ## Usage
@@ -28,7 +29,8 @@ Class {
 		'cycleRemover',
 		'layerer',
 		'crossingReducer',
-		'coordinateAssigner'
+		'coordinateAssigner',
+		'orientation'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -78,6 +80,12 @@ LmSugiyamaLayout class >> parameters [
 			   default: 8;
 			   minimum: 0;
 			   help: 'Number of down and up passes reordering the layers to reduce edge crossings.';
+			   yourself).
+		  ((LmParameter choice: #orientation)
+			   label: 'Orientation';
+			   choices: #( #topDown #bottomUp #leftRight #rightLeft );
+			   default: #topDown;
+			   help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.';
 			   yourself) }
 ]
 
@@ -138,9 +146,16 @@ LmSugiyamaLayout >> initialize [
 
 	super initialize.
 	cycleRemover := LmDepthFirstCycleRemover new.
-	layerer := LmLongestPathLayerer new.
+	layerer := LmShortEdgesLayerer new.
 	crossingReducer := LmBarycenterCrossingReducer new.
 	coordinateAssigner := LmSimpleCoordinateAssigner new
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> isVertical [
+	"Answer whether layers are rows (edges go down or up)."
+
+	^ #( #topDown #bottomUp ) includes: orientation
 ]
 
 { #category : 'accessing' }
@@ -180,6 +195,28 @@ LmSugiyamaLayout >> nodeGap: aNumber [
 	nodeGap := aNumber
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> orient: aPoint [
+	"Answer where aPoint, computed for a top-down layout, goes in my orientation."
+
+	orientation = #bottomUp ifTrue: [ ^ aPoint x @ aPoint y negated ].
+	orientation = #leftRight ifTrue: [ ^ aPoint y @ aPoint x ].
+	orientation = #rightLeft ifTrue: [ ^ aPoint y negated @ aPoint x ].
+	^ aPoint
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> orientation [
+
+	^ orientation
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> orientation: aSymbol [
+
+	orientation := aSymbol
+]
+
 { #category : 'placing' }
 LmSugiyamaLayout >> place: aLevel [
 	"Each connected component is laid out alone, then they are put side by side."
@@ -189,19 +226,23 @@ LmSugiyamaLayout >> place: aLevel [
 
 { #category : 'private' }
 LmSugiyamaLayout >> placeComponent: aLevel [
+	"Lay out aLevel top-down, on a transposed level when layers are columns, then orient the centers and bends."
 
-	| mapping acyclic layering centers placement |
-	mapping := cycleRemover acyclicConnectionsOf: aLevel.
-	acyclic := (aLevel connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
-	layering := LmLayering level: aLevel layers: (layerer layersOf: aLevel connections: acyclic) connections: acyclic.
+	| oriented mapping acyclic layering centers placement |
+	oriented := self isVertical
+		            ifTrue: [ aLevel ]
+		            ifFalse: [ aLevel transposed ].
+	mapping := cycleRemover acyclicConnectionsOf: oriented.
+	acyclic := (oriented connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
+	layering := LmLayering level: oriented layers: (layerer layersOf: oriented connections: acyclic) connections: acyclic.
 	crossingReducer reduce: layering sweeps: sweeps.
 	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
 	placement := LmPlacement on: aLevel.
-	aLevel nodes do: [ :each | placement centerAt: each put: (centers at: each) ].
+	aLevel nodes do: [ :each | placement centerAt: each put: (self orient: (centers at: each)) ].
 	aLevel edges do: [ :each |
 		each isLoop ifFalse: [
 			| points |
-			points := (self bendsOf: each in: layering mapping: mapping) collect: [ :vertex | centers at: vertex ].
+			points := (self bendsOf: each in: layering mapping: mapping) collect: [ :vertex | self orient: (centers at: vertex) ].
 			points ifNotEmpty: [ placement waypointsAt: each put: points ] ] ].
 	^ placement
 ]

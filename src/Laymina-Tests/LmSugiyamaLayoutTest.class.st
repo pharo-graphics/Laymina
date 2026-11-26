@@ -37,6 +37,16 @@ LmSugiyamaLayoutTest >> graphWithEdges: anArray [
 ]
 
 { #category : 'tests' }
+LmSugiyamaLayoutTest >> testBottomUpOrientationPutsTargetsAbove [
+
+	| graph result |
+	graph := self graphWithEdges: #( #( #a #b ) ).
+	graph layout orientation: #bottomUp.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #b) bottom < (result boundsOfModel: #a) top
+]
+
+{ #category : 'tests' }
 LmSugiyamaLayoutTest >> testCrossingsAreRemovedWhenPossible [
 
 	| result |
@@ -88,6 +98,32 @@ LmSugiyamaLayoutTest >> testLayeringCountsCrossings [
 ]
 
 { #category : 'tests' }
+LmSugiyamaLayoutTest >> testLeftRightLongEdgeBendsFollowTheColumns [
+
+	| graph result edge points |
+	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #a #c ) ).
+	graph layout orientation: #leftRight.
+	result := graph computeLayout.
+	edge := graph edges detect: [ :each | each connects: (graph nodeFor: #a) to: (graph nodeFor: #c) ].
+	points := result absolutePointsOf: edge.
+	self assert: points size equals: 3.
+	self assert: (points second x - (result boundsOfModel: #b) floatCenter x) abs < 0.001
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testLeftRightOrientationPutsLayersInColumns [
+
+	| graph result a b |
+	graph := self graphWithEdges: #( #( #a #b ) ).
+	graph layout orientation: #leftRight.
+	result := graph computeLayout.
+	a := (result boundsOfModel: #a) floatCenter.
+	b := (result boundsOfModel: #b) floatCenter.
+	self assert: b x - a x equals: 30 + 20.
+	self assert: b y equals: a y
+]
+
+{ #category : 'tests' }
 LmSugiyamaLayoutTest >> testLongEdgeBendsOncePerCrossedLayer [
 
 	| graph result edge |
@@ -116,4 +152,62 @@ LmSugiyamaLayoutTest >> testNodesOfALayerKeepTheGap [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: #b) left - (result boundsOfModel: #a) right >= 10.
 	self assert: (result boundsOfModel: #c) left - (result boundsOfModel: #b) right >= 10
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testRightLeftOrientationPutsTargetsOnTheLeft [
+
+	| graph result |
+	graph := self graphWithEdges: #( #( #a #b ) ).
+	graph layout orientation: #rightLeft.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #b) right < (result boundsOfModel: #a) left
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testShortEdgesLayererKeepsEdgesPointingDown [
+
+	| graph level layers |
+	graph := self graphWithEdges: #( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #x #d ) #( #y #x ) #( #d #e ) #( #z #e ) ).
+	level := LmLevel childrenOf: graph.
+	layers := LmShortEdgesLayerer new layersOf: level connections: level connections.
+	self assert: (level connections allSatisfy: [ :each | (layers at: each key) < (layers at: each value) ])
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testShortEdgesLayererNeverLengthensEdges [
+
+	| graph level longest short |
+	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #d ) #( #x #d ) #( #y #d ) #( #y #c ) #( #d #e ) #( #z #e ) ).
+	level := LmLevel childrenOf: graph.
+	longest := self totalLengthOf: (LmLongestPathLayerer new layersOf: level connections: level connections) in: level.
+	short := self totalLengthOf: (LmShortEdgesLayerer new layersOf: level connections: level connections) in: level.
+	self assert: short < longest
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testShortEdgesLayererSinksASourceNextToItsSuccessor [
+
+	| graph level layers |
+	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #d ) #( #x #d ) ).
+	level := LmLevel childrenOf: graph.
+	layers := LmShortEdgesLayerer new layersOf: level connections: level connections.
+	self assert: (#( #a #b #c #d #x ) collect: [ :each | layers at: (graph nodeFor: each) ]) equals: #( 1 2 3 4 3 )
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testShortEdgesLayererStartsAtLayerOne [
+
+	| graph level layers |
+	graph := self graphWithEdges: #( #( #a #b ) #( #x #b ) ).
+	level := LmLevel childrenOf: graph.
+	layers := LmShortEdgesLayerer new layersOf: level connections: level connections.
+	self assert: (layers values inject: layers values first into: [ :min :each | min min: each ]) equals: 1
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> totalLengthOf: aDictionary in: aLevel [
+	"Answer the number of layers crossed by all the connections of aLevel, given the layers of aDictionary."
+
+	^ aLevel connections inject: 0 into: [ :sum :each | sum + ((aDictionary at: each value) - (aDictionary at: each key)) abs ]
 ]
