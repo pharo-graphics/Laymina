@@ -19,6 +19,12 @@ LmLayoutStudioPresenterTest >> setUp [
 ]
 
 { #category : 'tests' }
+LmLayoutStudioPresenterTest >> testDrawingShowsItsTime [
+
+	self assert: (studio drawingTimeText matchesRegex: 'Drawn in \d+ ms')
+]
+
+{ #category : 'tests' }
 LmLayoutStudioPresenterTest >> testEditingAParameterChangesTheEditedLayout [
 
 	studio selectLayoutClass: LmGridLayout.
@@ -31,9 +37,24 @@ LmLayoutStudioPresenterTest >> testEditingAParameterDrawsThePreviewAgain [
 
 	| before |
 	studio selectLayoutClass: LmGridLayout.
-	before := studio previewForm.
+	before := studio previewElement.
 	(studio editors detect: [ :each | each parameter selector = #columns ]) enter: 2.
-	self deny: studio previewForm extent equals: before extent
+	self deny: studio previewElement extent equals: before extent
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testEverySampleCanBeDrawn [
+
+	studio samples do: [ :each |
+		studio selectSample: each.
+		self assert: studio previewElement hasChildren ]
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testPreviewSpaceShowsThePreview [
+
+	studio selectLayoutClass: LmGridLayout.
+	self assert: studio previewSpace root children first contentElement identicalTo: studio previewElement
 ]
 
 { #category : 'tests' }
@@ -58,7 +79,7 @@ LmLayoutStudioPresenterTest >> testSelectingASampleDrawsIt [
 
 	| before |
 	studio selectLayoutClass: LmGridLayout.
-	before := studio previewForm.
+	before := studio previewElement.
 	studio selectSample: studio samples last.
-	self deny: studio previewForm identicalTo: before
+	self deny: studio previewElement identicalTo: before
 ]

@@ -1,5 +1,5 @@
 "
-I am the layout studio: I list the layouts a user can choose, show the description of the selected one and an editor for each of its parameters, and draw a sample graph laid out with it. Each change of a parameter draws the sample again, so the effect of a parameter can be seen at once. I am built entirely on the class-side `parameters`, `layoutName` and `description` of the layout classes.
+I am the layout studio: I list the layouts a user can choose, show the description of the selected one and an editor for each of its parameters, and draw a sample graph laid out with it in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took, so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
 
 ## Examples
 
@@ -12,19 +12,21 @@ LmLayoutStudioPresenter exampleGrid
 
 - **Generic.** I know no layout: a layout class appears in my list when it answers a `layoutName` (`LmLayout class>>namedLayoutClasses`), and its form comes from its `parametersOn:`, described to an `LmParameterFormBuilder`. A new layout or a new parameter shows up without changing me.
 - **Samples come from the Bloc adapter.** A sample is a label associated with an `LmBlocGraphBuilder` class-side `instance…` method answering a builder of a graph; I replace its layout with the edited one. A new builder is asked at each drawing, since a builder is built once.
-- **The preview is a picture.** I draw the built Bloc element into a `Form` shown by an image presenter, scaled down to 1000 @ 800 when larger, so I work with any Spec backend and need no Bloc presenter.
+- **Spec for the form, a `BlSpace` for the drawing.** My widgets are plain Spec presenters, and the graph is drawn as a live Bloc element in a `BlSpace` of its own. So I work with any Spec backend, and Laymina-Spec2 needs no bridge between Spec and Bloc. The drawing is scaled down to fit the space, never enlarged.
 - **A new layout per choice.** Choosing a layout class edits a new instance with the default parameters; the previous one is dropped.
 
 ## Usage
 
-1. Users open me with `LmLayoutStudioPresenter new open`.
-2. `selectLayoutClass:` and `selectSample:` do from code what the lists do; `editedLayout`, `editors` and `previewForm` answer what I show.
-3. I keep the edited layout as long as I am open; nothing else refers to it.
+1. Users open me with `LmLayoutStudioPresenter new open` or from the Tools entry of the world menu (`LmLayoutStudioPresenter class>>menuCommandOn:`).
+2. Opening my window shows the preview space; closing it closes the space.
+3. `selectLayoutClass:` and `selectSample:` do from code what the lists do; `editedLayout`, `editors`, `previewElement` and `drawingTimeText` answer what I show.
+4. I keep the edited layout as long as I am open; nothing else refers to it.
 
 ## Implementation Notes
 
-- Drawing builds the whole graph again (elements, measures, layout run): instant on the small samples, about a second on the larger ones.
-- `formOf:` sends `forceLayout` to the detached element so that it is measured before `asForm`.
+- Drawing builds the whole graph again (elements, measures, layout run): a few milliseconds on the small samples, one to three seconds on the larger ones. The time shown covers building and laying out the element, not computing the sample graph itself.
+- `elementOf:` sends `forceLayout` to the element while it is still detached, so that it is laid out before it enters the space, where `forceLayout` is not allowed.
+- `BlSpace>>show` is asynchronous: the space is open only once its host processed the request.
 "
 Class {
 	#name : 'LmLayoutStudioPresenter',
@@ -35,8 +37,10 @@ Class {
 		'descriptionText',
 		'editorsPresenter',
 		'editors',
-		'preview',
-		'editedLayout'
+		'editedLayout',
+		'previewSpace',
+		'previewElement',
+		'drawingTimeLabel'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -79,27 +83,52 @@ LmLayoutStudioPresenter class >> instanceGrid [
 	^ studio
 ]
 
+{ #category : 'world menu' }
+LmLayoutStudioPresenter class >> menuCommandOn: aBuilder [
+	"Add the layout studio to the Tools menu of the world."
+
+	<worldMenu>
+	(aBuilder item: #LayminaLayoutStudio)
+		parent: #Tools;
+		order: 779;
+		label: 'Laymina layout studio';
+		iconName: #hierarchy;
+		help: 'Try the Laymina layouts and their parameters on sample graphs.';
+		action: [ self new open ]
+]
+
 { #category : 'layout' }
 LmLayoutStudioPresenter >> defaultLayout [
 
-	^ SpPanedLayout newLeftToRight
-		  positionOfSlider: 420;
-		  add: (SpBoxLayout newTopToBottom
-			   spacing: 6;
-			   add: layoutList height: 220;
-			   add: descriptionText height: 110;
-			   add: sampleList expand: false;
-			   add: editorsPresenter;
-			   yourself);
-		  add: preview;
+	^ SpBoxLayout newTopToBottom
+		  spacing: 6;
+		  add: layoutList height: 220;
+		  add: descriptionText height: 110;
+		  add: sampleList expand: false;
+		  add: drawingTimeLabel expand: false;
+		  add: editorsPresenter;
 		  yourself
 ]
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> drawPreview [
-	"Lay out the selected sample with the edited layout and show it."
+	"Lay out the selected sample with the edited layout, show it in the preview space and tell how long it took."
 
-	preview image: (self formOf: (LmBlocGraphBuilder perform: sampleList selectedItem value))
+	| builder milliseconds |
+	builder := LmBlocGraphBuilder perform: sampleList selectedItem value.
+	builder layout: editedLayout.
+	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: builder ].
+	previewSpace root
+		removeChildren;
+		addChild: (self fittingElementOn: previewElement).
+	drawingTimeLabel label: ('Drawn in {1} ms' format: { milliseconds })
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> drawingTimeText [
+	"Answer the text telling how long the last drawing took."
+
+	^ drawingTimeLabel label
 ]
 
 { #category : 'accessing' }
@@ -115,18 +144,26 @@ LmLayoutStudioPresenter >> editors [
 ]
 
 { #category : 'private' }
-LmLayoutStudioPresenter >> formOf: aBuilder [
-	"Answer a picture of the graph of aBuilder laid out with the edited layout, scaled down to fit 1000 @ 800."
+LmLayoutStudioPresenter >> elementOf: aBuilder [
+	"Answer the graph element of aBuilder, built and laid out."
 
-	| element form |
-	aBuilder layout: editedLayout.
+	| element |
 	element := aBuilder build.
-	element background: Color white.
 	element forceLayout.
-	form := element asForm.
-	^ (form width > 1000 or: [ form height > 800 ])
-		  ifTrue: [ form scaledToSize: 1000 @ 800 ]
-		  ifFalse: [ form ]
+	^ element
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> fittingElementOn: anElement [
+	"Answer an element showing anElement scaled down to fit the preview space, never enlarged."
+
+	^ BlScalableElement new
+		  constraintsDo: [ :c |
+			  c horizontal matchParent.
+			  c vertical matchParent ];
+		  maxScale: 1;
+		  contentElement: anElement;
+		  yourself
 ]
 
 { #category : 'initialization' }
@@ -144,7 +181,8 @@ LmLayoutStudioPresenter >> initializePresenters [
 	descriptionText := self newText.
 	descriptionText beNotEditable.
 	editorsPresenter := self newPresenter.
-	preview := self newImage.
+	drawingTimeLabel := self newLabel.
+	previewSpace := self newPreviewSpace.
 	layoutList whenSelectedItemChangedDo: [ :each | self layoutClassChosen: each ].
 	sampleList whenSelectedItemChangedDo: [ :each | self drawPreview ].
 	self selectLayoutClass: LmTreeLayout
@@ -156,7 +194,9 @@ LmLayoutStudioPresenter >> initializeWindow: aWindowPresenter [
 	super initializeWindow: aWindowPresenter.
 	aWindowPresenter
 		title: 'Laymina layout studio';
-		initialExtent: 1300 @ 850
+		initialExtent: 450 @ 850;
+		whenOpenedDo: [ previewSpace show ];
+		whenClosedDo: [ previewSpace isOpened ifTrue: [ previewSpace close ] ]
 ]
 
 { #category : 'private' }
@@ -169,10 +209,30 @@ LmLayoutStudioPresenter >> layoutClassChosen: aClass [
 	self drawPreview
 ]
 
-{ #category : 'accessing' }
-LmLayoutStudioPresenter >> previewForm [
+{ #category : 'private' }
+LmLayoutStudioPresenter >> newPreviewSpace [
+	"Answer the Bloc space where the sample is drawn; it opens and closes with my window."
 
-	^ preview image
+	| space |
+	space := BlSpace new.
+	space
+		title: 'Laymina layout preview';
+		extent: 1000 @ 800.
+	space root background: Color white.
+	^ space
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> previewElement [
+	"Answer the graph element of the last drawing."
+
+	^ previewElement
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> previewSpace [
+
+	^ previewSpace
 ]
 
 { #category : 'accessing' }
@@ -183,6 +243,8 @@ LmLayoutStudioPresenter >> samples [
 		  ('Ten collection classes' -> #instanceTree).
 		  ('Ten collection classes, as high as their methods' -> #instanceNonLayeredTree).
 		  ('Collection classes' -> #instanceTreeLeftRightLarge).
+		  ('Ring of twelve numbers with chords' -> #instanceForce).
+		  ('Bloc classes referencing each other' -> #instanceForceLarge).
 		  ('Bloc package dependencies' -> #instanceSugiyamaLeftRightLarge) }
 ]
 
