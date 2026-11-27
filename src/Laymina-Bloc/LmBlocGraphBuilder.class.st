@@ -108,6 +108,22 @@ LmBlocGraphBuilder class >> exampleClusterTreeLeftRightLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleComponents [
+	"Components layout: the class hierarchies of the Laymina package, each as a tree, placed in a flow."
+
+	<example>
+	^ self open: self instanceComponents titled: 'Laymina: components'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleComponentsLarge [
+	"Components layout on hundreds of nodes: the class hierarchies of the Bloc package, drawn as dots, each as a tree, placed in a flow."
+
+	<example>
+	^ self open: self instanceComponentsLarge titled: 'Laymina: components, large (Bloc class hierarchies)'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForce [
 	"Force layout: a ring of twelve numbers with two chords."
 
@@ -272,6 +288,59 @@ LmBlocGraphBuilder class >> instanceClusterTreeLeftRightLarge [
 			   verticalGap: 40;
 			   yourself);
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceComponents [
+	"A builder with a components layout: the classes of the Laymina package and their superclass edges, each class hierarchy laid out as a tree, the hierarchies placed in a flow."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmComponentsLayout new
+		 componentLayout: (LmTreeLayout new
+			  horizontalGap: 10;
+			  verticalGap: 30;
+			  yourself);
+		 arrangementLayout: (LmFlowLayout new
+			  gap: 30;
+			  maximumWidth: 1200;
+			  yourself);
+		 yourself).
+	builder nodes: ('Laymina' asPackage definedClasses asSortedCollection: [ :a :b | a name <= b name ]).
+	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceComponentsLarge [
+	"A builder with a components layout on hundreds of nodes: the classes of the Bloc package having a superclass or a subclass in it, drawn as dots, each class hierarchy laid out as a tree, the hierarchies placed in a flow."
+
+	<sampleInstance>
+	| builder classes |
+	builder := self new.
+	builder layout: (LmComponentsLayout new
+		 componentLayout: (LmTreeLayout new
+			  horizontalGap: 4;
+			  verticalGap: 20;
+			  yourself);
+		 arrangementLayout: (LmFlowLayout new
+			  gap: 20;
+			  maximumWidth: 1400;
+			  yourself);
+		 yourself).
+	builder nodeShape: [ :each |
+		BlElement new
+			extent: 8 @ 8;
+			geometry: BlCircleGeometry new;
+			background: Color blue;
+			yourself ].
+	classes := 'Bloc' asPackage definedClasses.
+	builder nodes: ((classes select: [ :each |
+		  (classes includes: each superclass) or: [ each subclasses anySatisfy: [ :subclass | classes includes: subclass ] ] ])
+			 asSortedCollection: [ :a :b | a name <= b name ]).
+	builder edgesFrom: #superclass.
+	^ builder
 ]
 
 { #category : 'instances' }

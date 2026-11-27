@@ -1,5 +1,5 @@
 "
-I am the layout studio: I list the layouts a user can choose, show the description of the selected one and an editor for each of its parameters, and draw a sample graph laid out with it in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took, so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
+I am the layout studio: I list the layouts a user can choose, show the description of the selected one and a table of its parameters with an editor for each, and draw a sample graph laid out with it in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took, so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
 
 ## Examples
 
@@ -10,7 +10,9 @@ LmLayoutStudioPresenter exampleGrid
 
 ## Design Rationale
 
-- **Generic.** I know no layout: a layout class appears in my list when it answers a `layoutName` (`LmLayout class>>namedLayoutClasses`), and its form comes from its `parametersOn:`, described to an `LmParameterFormBuilder`. A new layout or a new parameter shows up without changing me.
+- **Generic.** I know no layout: a layout class appears in my list when it answers a `layoutName` (`LmLayout class>>namedLayoutClasses`), and its editors come from its `parametersOn:`, described to an `LmParameterFormBuilder`. A new layout or a new parameter shows up without changing me.
+- **Parameters in a tree table.** Each row is an editor: its label in the first column, its input in the second. A layout parameter is a row whose children are the editors of the parameters of that layout (`LmParameterPresenter>>nestedEditors`), all expanded, so layouts made of layouts (`LmComponentsLayout`) are tuned at any depth in little room.
+- **The rows are rebuilt only when they change**, that is when a nested layout gets another class. A plain value change keeps the table, so an input keeps the focus while a user types in it.
 - **Samples come from the Bloc adapter.** A sample is a label associated with an `LmBlocGraphBuilder` class-side `instance…` method answering a builder of a graph; I replace its layout with the edited one. A new builder is asked at each drawing, since a builder is built once.
 - **Spec for the form, a `BlSpace` for the drawing.** My widgets are plain Spec presenters, and the graph is drawn as a live Bloc element in a `BlSpace` of its own. So I work with any Spec backend, and Laymina-Spec2 needs no bridge between Spec and Bloc. The drawing is scaled down to fit the space, never enlarged.
 - **A new layout per choice.** Choosing a layout class edits a new instance with the default parameters; the previous one is dropped.
@@ -19,7 +21,7 @@ LmLayoutStudioPresenter exampleGrid
 
 1. Users open me with `LmLayoutStudioPresenter new open` or from the Tools entry of the world menu (`LmLayoutStudioPresenter class>>menuCommandOn:`).
 2. Opening my window shows the preview space; closing it closes the space.
-3. `selectLayoutClass:` and `selectSample:` do from code what the lists do; `editedLayout`, `editors`, `previewElement` and `drawingTimeText` answer what I show.
+3. `selectLayoutClass:` and `selectSample:` do from code what the lists do; `editedLayout`, `editors`, `parametersTable`, `previewElement` and `drawingTimeText` answer what I show.
 4. I keep the edited layout as long as I am open; nothing else refers to it.
 
 ## Implementation Notes
@@ -27,6 +29,7 @@ LmLayoutStudioPresenter exampleGrid
 - Drawing builds the whole graph again (elements, measures, layout run): a few milliseconds on the small samples, one to three seconds on the larger ones. The time shown covers building and laying out the element, not computing the sample graph itself.
 - `elementOf:` sends `forceLayout` to the element while it is still detached, so that it is laid out before it enters the space, where `forceLayout` is not allowed.
 - `BlSpace>>show` is asynchronous: the space is open only once its host processed the request.
+- `shownEditors` holds the editors of the rows on show, depth first; `parametersChanged` compares it with `allEditors` to know whether the rows changed.
 "
 Class {
 	#name : 'LmLayoutStudioPresenter',
@@ -35,12 +38,13 @@ Class {
 		'layoutList',
 		'sampleList',
 		'descriptionText',
-		'editorsPresenter',
 		'editors',
 		'editedLayout',
 		'previewSpace',
 		'previewElement',
-		'drawingTimeLabel'
+		'drawingTimeLabel',
+		'parametersTable',
+		'shownEditors'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -97,6 +101,21 @@ LmLayoutStudioPresenter class >> menuCommandOn: aBuilder [
 		action: [ self new open ]
 ]
 
+{ #category : 'private' }
+LmLayoutStudioPresenter >> addEditors: aCollection to: aStream [
+
+	aCollection do: [ :each |
+		aStream nextPut: each.
+		self addEditors: each nestedEditors to: aStream ]
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> allEditors [
+	"Answer my editors and, depth first, the editors nested in them."
+
+	^ Array streamContents: [ :stream | self addEditors: editors to: stream ]
+]
+
 { #category : 'layout' }
 LmLayoutStudioPresenter >> defaultLayout [
 
@@ -106,7 +125,7 @@ LmLayoutStudioPresenter >> defaultLayout [
 		  add: descriptionText height: 110;
 		  add: sampleList expand: false;
 		  add: drawingTimeLabel expand: false;
-		  add: editorsPresenter;
+		  add: parametersTable;
 		  yourself
 ]
 
@@ -180,7 +199,7 @@ LmLayoutStudioPresenter >> initializePresenters [
 		display: [ :each | each key ].
 	descriptionText := self newText.
 	descriptionText beNotEditable.
-	editorsPresenter := self newPresenter.
+	parametersTable := self newParametersTable.
 	drawingTimeLabel := self newLabel.
 	previewSpace := self newPreviewSpace.
 	layoutList whenSelectedItemChangedDo: [ :each | self layoutClassChosen: each ].
@@ -210,6 +229,26 @@ LmLayoutStudioPresenter >> layoutClassChosen: aClass [
 ]
 
 { #category : 'private' }
+LmLayoutStudioPresenter >> newParametersTable [
+	"Answer a tree table with one row per parameter editor: its label, then its input. The row of a layout parameter holds the rows of the parameters of that layout."
+
+	^ self newTreeColumnView
+		  addColumn:
+			  ((SpColumnViewColumn newTitle: 'Parameter' setup: [ :aPresenter | aPresenter newLabel ] bind: [ :aLabel :anEditor |
+				    aLabel
+					    label: anEditor parameter label;
+					    help: anEditor parameter help ])
+				   width: 170;
+				   yourself);
+		  addColumn: (SpColumnViewColumn newTitle: 'Value' setup: [ :aPresenter | aPresenter newPresenter ] bind: [ :aCell :anEditor |
+			   aCell layout: (SpBoxLayout newLeftToRight
+				    add: anEditor input;
+				    yourself) ]);
+		  children: [ :anEditor | anEditor nestedEditors ];
+		  yourself
+]
+
+{ #category : 'private' }
 LmLayoutStudioPresenter >> newPreviewSpace [
 	"Answer the Bloc space where the sample is drawn; it opens and closes with my window."
 
@@ -220,6 +259,20 @@ LmLayoutStudioPresenter >> newPreviewSpace [
 		extent: 1000 @ 800.
 	space root background: Color white.
 	^ space
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> parametersChanged [
+	"A parameter changed. When it was the class of a nested layout, the rows under it changed too: show the rows again. Otherwise the rows stay, so that an input keeps the focus while a user types in it. Then draw the sample."
+
+	self allEditors = shownEditors ifFalse: [ self showParametersTable ].
+	self drawPreview
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> parametersTable [
+
+	^ parametersTable
 ]
 
 { #category : 'accessing' }
@@ -243,6 +296,7 @@ LmLayoutStudioPresenter >> samples [
 		  ('Ten collection classes' -> #instanceTree).
 		  ('Ten collection classes, as high as their methods' -> #instanceNonLayeredTree).
 		  ('Collection classes' -> #instanceTreeLeftRightLarge).
+		  ('Laymina class hierarchies' -> #instanceComponents).
 		  ('Ring of twelve numbers with chords' -> #instanceForce).
 		  ('Bloc classes referencing each other' -> #instanceForceLarge).
 		  ('Bloc package dependencies' -> #instanceSugiyamaLeftRightLarge) }
@@ -263,14 +317,20 @@ LmLayoutStudioPresenter >> selectSample: anAssociation [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> showEditors [
-	"Show one editor per parameter of the edited layout, as its class describes them to an LmParameterFormBuilder; each change draws the preview again."
+	"Show one editor per parameter of the edited layout, as its class describes them to an LmParameterFormBuilder, nested layouts expanded; each change draws the preview again."
 
-	| builder box |
+	| builder |
 	builder := LmParameterFormBuilder new.
 	editedLayout class parametersOn: builder.
 	editors := builder editorsOn: editedLayout instantiatedBy: [ :each | self instantiate: each ].
-	editors do: [ :each | each whenValueChangedDo: [ :value | self drawPreview ] ].
-	box := SpBoxLayout newTopToBottom spacing: 4.
-	editors do: [ :each | box add: each expand: false ].
-	editorsPresenter layout: box
+	editors do: [ :each | each whenValueChangedDo: [ :value | self parametersChanged ] ].
+	self showParametersTable
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> showParametersTable [
+
+	shownEditors := self allEditors.
+	parametersTable roots: editors.
+	parametersTable expandAll
 ]

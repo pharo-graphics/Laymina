@@ -1,15 +1,24 @@
 "
-I edit a layout parameter with a drop list of the layout classes a user can choose (`LmLayout class>>namedLayoutClasses`). Choosing a class sets a new layout of that class, with its default parameters; choosing the class of the current layout keeps it. I do not edit the parameters of the chosen layout. See `LmParameterPresenter` for what all editors share.
+I edit a layout parameter with a drop list of the layout classes a user can choose (`LmLayout class>>namedLayoutClasses`). Choosing a class sets a new layout of that class, with its default parameters; choosing the class of the current layout keeps it. I also hold one editor per parameter of the layout my parameter holds (`nestedEditors`), so a layout made of layouts (`LmComponentsLayout`) can be tuned at every depth. See `LmParameterPresenter` for what all editors share.
 
 ## Examples
 
 ```
 LmLayoutParameterPresenter exampleGraphLayout
 ```
+
+## Design Rationale
+
+- **I create the nested editors, I do not show them.** My own layout is my label and drop list; the owner decides where the nested editors go. `LmLayoutStudioPresenter` shows them as the rows under mine in its tree table.
+- **A nested change is my change.** A nested editor changes the layout I hold, not my parameter; still, I evaluate my change action with that layout, so that whoever watches me hears of changes at any depth without watching every editor.
+- **New nested editors per new layout.** When my parameter takes a layout of another class, I create new nested editors (`updateAfterValueChange`); the previous ones are dropped with the previous layout.
 "
 Class {
 	#name : 'LmLayoutParameterPresenter',
 	#superclass : 'LmParameterPresenter',
+	#instVars : [
+		'nestedEditors'
+	],
 	#category : 'Laymina-Spec2-Parameters',
 	#package : 'Laymina-Spec2',
 	#tag : 'Parameters'
@@ -37,6 +46,7 @@ LmLayoutParameterPresenter class >> instanceGraphLayout [
 { #category : 'initialization' }
 LmLayoutParameterPresenter >> initializeInput [
 
+	nestedEditors := #(  ).
 	input := self newDropList.
 	input display: [ :each | each layoutName ].
 	input items: LmLayout namedLayoutClasses asArray.
@@ -51,8 +61,33 @@ LmLayoutParameterPresenter >> layoutClassChosen: aClass [
 	self valueChanged: aClass new
 ]
 
+{ #category : 'accessing' }
+LmLayoutParameterPresenter >> nestedEditors [
+	"Answer the editors of the parameters of the layout my parameter holds."
+
+	^ nestedEditors
+]
+
+{ #category : 'updating' }
+LmLayoutParameterPresenter >> showNestedEditors [
+	"Create one editor per parameter of the layout my parameter holds. A change in one of them changes that layout, so it is a change of my value for whoever watches me."
+
+	| builder |
+	builder := LmParameterFormBuilder new.
+	self currentValue class parametersOn: builder.
+	nestedEditors := builder editorsOn: self currentValue instantiatedBy: [ :each | self instantiate: each ].
+	nestedEditors do: [ :each | each whenValueChangedDo: [ :value | changeAction value: self currentValue ] ]
+]
+
 { #category : 'updating' }
 LmLayoutParameterPresenter >> showValue: aLayout [
 
-	input selectItem: aLayout class
+	input selectItem: aLayout class.
+	self showNestedEditors
+]
+
+{ #category : 'updating' }
+LmLayoutParameterPresenter >> updateAfterValueChange [
+
+	self showNestedEditors
 ]

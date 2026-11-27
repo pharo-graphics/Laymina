@@ -25,8 +25,9 @@ Class {
 	#instVars : [
 		'parameters'
 	],
-	#category : 'Laymina-Spec2',
-	#package : 'Laymina-Spec2'
+	#category : 'Laymina-Spec2-Parameters',
+	#package : 'Laymina-Spec2',
+	#tag : 'Parameters'
 }
 
 { #category : 'examples' }

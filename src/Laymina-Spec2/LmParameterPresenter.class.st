@@ -12,15 +12,17 @@ LmParameterPresenter exampleAllKinds
 - **The parameter does the work.** I read and write through `LmParameter>>valueIn:` and `value:in:`, so I edit any object with a getter and a setter of that name: a layout, but also the `extent` of an `LmNode` or the `layout` of an `LmGraph`.
 - **Invalid values are ignored, not corrected.** A value the parameter does not accept (`LmParameter>>accepts:`, e.g. a number below its minimum) stays in my input but does not reach the layout.
 - **One subclass per kind** keeps each input simple; a new kind comes with a new builder message and its own editor.
+- **Label and input are separable.** My own layout puts them side by side, but `input` and `parameter` are public so that an owner can put them elsewhere: `LmLayoutStudioPresenter` shows the label in one column of a table and the input in another.
+- **Nesting is polymorphic.** Every editor answers `nestedEditors`: none for me, the editors of the parameters of the held layout for `LmLayoutParameterPresenter`. A table walks them without asking for the kind of an editor.
 - **No nil action.** Until a watcher is given with `whenValueChangedDo:`, my change action is a block doing nothing.
 
 ## Usage
 
 Who creates editors and who uses them:
 
-1. `LmParameterFormBuilder>>editorsOn:instantiatedBy:` creates one editor per parameter described to it and sends `setParameter:layout:`. `LmLayoutStudioPresenter>>showEditors` asks it for the editors of the edited layout and watches each with `whenValueChangedDo:` to draw its preview again.
-2. A user changes the input; my subclass sends `valueChanged:`, which sets the value in the layout when the parameter accepts it and it differs from the current one, then evaluates the change action. `enter:` does the same from code.
-3. An editor is bound to one parameter of one layout; the studio drops its editors when another layout is chosen.
+1. `LmParameterFormBuilder>>editorsOn:instantiatedBy:` creates one editor per parameter described to it and sends `setParameter:layout:`. `LmLayoutStudioPresenter>>showEditors` asks it for the editors of the edited layout and watches each with `whenValueChangedDo:` to draw its preview again; `LmLayoutParameterPresenter>>showNestedEditors` asks it for the editors of a nested layout.
+2. A user changes the input; my subclass sends `valueChanged:`, which sets the value in the layout when the parameter accepts it and it differs from the current one, lets my subclass update itself (`updateAfterValueChange`), then evaluates the change action. `enter:` does the same from code.
+3. An editor is bound to one parameter of one layout; its owner drops it when another layout is chosen.
 
 ## Invariants and Assumptions
 
@@ -123,6 +125,13 @@ LmParameterPresenter >> input [
 ]
 
 { #category : 'accessing' }
+LmParameterPresenter >> nestedEditors [
+	"Answer the editors of the parameters held by my value: none, unless my value is a layout."
+
+	^ #(  )
+]
+
+{ #category : 'accessing' }
 LmParameterPresenter >> parameter [
 
 	^ parameter
@@ -147,6 +156,13 @@ LmParameterPresenter >> showValue: anObject [
 	self subclassResponsibility
 ]
 
+{ #category : 'updating' }
+LmParameterPresenter >> updateAfterValueChange [
+	"My parameter just took a new value, before my watchers are told; nothing to do by default."
+
+	
+]
+
 { #category : 'private' }
 LmParameterPresenter >> valueChanged: anObject [
 	"My input shows anObject: set it in the edited layout when my parameter accepts it and it differs from the current value, then tell whoever watches me."
@@ -154,6 +170,7 @@ LmParameterPresenter >> valueChanged: anObject [
 	(parameter accepts: anObject) ifFalse: [ ^ self ].
 	anObject = self currentValue ifTrue: [ ^ self ].
 	parameter value: anObject in: editedLayout.
+	self updateAfterValueChange.
 	changeAction value: anObject
 ]
 

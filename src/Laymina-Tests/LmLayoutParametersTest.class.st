@@ -59,7 +59,10 @@ LmLayoutParametersTest >> testNewLayoutsStartWithTheDefaults [
 	self layoutClasses do: [ :layoutClass |
 		| layout |
 		layout := layoutClass new.
-		layoutClass parameters do: [ :each | self assert: (each valueIn: layout) equals: each default ] ]
+		layoutClass parameters do: [ :each |
+			each kind = #layout
+				ifTrue: [ self assert: (each valueIn: layout) class equals: each default class ]
+				ifFalse: [ self assert: (each valueIn: layout) equals: each default ] ] ]
 ]
 
 { #category : 'tests' }

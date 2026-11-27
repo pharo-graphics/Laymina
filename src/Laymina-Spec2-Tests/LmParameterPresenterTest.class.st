@@ -54,6 +54,17 @@ LmParameterPresenterTest >> testChoosingALayoutClassSetsANewLayoutOfThatClass [
 ]
 
 { #category : 'tests' }
+LmParameterPresenterTest >> testChoosingAnotherLayoutClassShowsItsParameters [
+
+	| editor |
+	editor := self editorOf: #componentLayout in: LmComponentsLayout new.
+	editor enter: LmGridLayout new.
+	self
+		assert: (editor nestedEditors collect: [ :each | each parameter selector ] as: Array)
+		equals: (LmGridLayout parameters collect: [ :each | each selector ] as: Array)
+]
+
+{ #category : 'tests' }
 LmParameterPresenterTest >> testChoosingTheSameLayoutClassKeepsTheLayout [
 
 	| graph layout |
@@ -81,6 +92,28 @@ LmParameterPresenterTest >> testEachBuilderMessageGivesItsEditor [
 		LmPointParameterPresenter.
 		LmChoiceParameterPresenter.
 		LmLayoutParameterPresenter }
+]
+
+{ #category : 'tests' }
+LmParameterPresenterTest >> testEditingANestedParameterSetsTheNestedLayout [
+
+	| layout editor |
+	layout := LmComponentsLayout new.
+	editor := self editorOf: #componentLayout in: layout.
+	(editor nestedEditors detect: [ :each | each parameter selector = #horizontalGap ]) enter: 33.
+	self assert: layout componentLayout horizontalGap equals: 33
+]
+
+{ #category : 'tests' }
+LmParameterPresenterTest >> testEditingANestedParameterTellsTheLayoutEditorWatchers [
+
+	| layout editor values |
+	layout := LmComponentsLayout new.
+	editor := self editorOf: #componentLayout in: layout.
+	values := OrderedCollection new.
+	editor whenValueChangedDo: [ :each | values add: each ].
+	(editor nestedEditors detect: [ :each | each parameter selector = #verticalGap ]) enter: 44.
+	self assert: values asArray equals: { layout componentLayout }
 ]
 
 { #category : 'tests' }
@@ -136,4 +169,14 @@ LmParameterPresenterTest >> testEnteringAPointSetsTheEditedObject [
 	node := LmGraph new addNode: #a extent: 40 @ 20.
 	(self editorOfOneParameter: [ :builder | builder point: #extent ] on: node) enter: 60 @ 30.
 	self assert: node extent equals: 60 @ 30
+]
+
+{ #category : 'tests' }
+LmParameterPresenterTest >> testLayoutEditorShowsTheParametersOfItsLayout [
+
+	| editor |
+	editor := self editorOf: #componentLayout in: LmComponentsLayout new.
+	self
+		assert: (editor nestedEditors collect: [ :each | each parameter selector ] as: Array)
+		equals: (LmTreeLayout parameters collect: [ :each | each selector ] as: Array)
 ]
