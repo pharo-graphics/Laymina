@@ -276,6 +276,22 @@ LmBlocGraphBuilder class >> exampleRectanglePack [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleStress [
+	"Stress layout: the ring of twelve numbers with two chords, symmetric and without randomness in the result."
+
+	<example>
+	^ self open: self instanceStress titled: 'Laymina: stress (Kamada-Kawai)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleStressGrid [
+	"Stress layout of a grid graph: the grid comes back from its edges alone."
+
+	<example>
+	^ self open: self instanceStressGrid titled: 'Laymina: stress on a grid graph'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleSugiyama [
 	"Sugiyama (layered) layout: a small dependency graph; the edge closing the cycle points back up."
 
@@ -778,6 +794,31 @@ LmBlocGraphBuilder class >> instanceRectanglePack [
 			constraintsDo: [ :c | c vertical exact: 20 + (aClass methods size * 2) ];
 			yourself ].
 	builder nodes: ('Laymina' asPackage definedClasses asArray sorted: [ :a :b | a name <= b name ]).
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceStress [
+	"A builder with a stress layout: the ring of twelve numbers of instanceForce, drawn as a regular ring bent by its two chords."
+
+	<sampleInstance>
+	^ self instanceForce
+		  layout: LmStressLayout new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceStressGrid [
+	"A builder with a stress layout on a grid graph of six by six numbers, each joined to its right and lower neighbors: the layout finds the grid back from the edges alone."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: LmStressLayout new.
+	builder nodes: (1 to: 36).
+	1 to: 36 do: [ :each |
+		each \\ 6 = 0 ifFalse: [ builder graph addEdgeFromModel: each toModel: each + 1 ].
+		each <= 30 ifTrue: [ builder graph addEdgeFromModel: each toModel: each + 6 ] ].
 	^ builder
 ]
 
