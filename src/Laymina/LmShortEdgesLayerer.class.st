@@ -1,5 +1,5 @@
 "
-I am a layering phase of `LmSugiyamaLayout`, its default one: I start from the layers of `LmLongestPathLayerer`, then move nodes to shorten edges. A node with more successors than predecessors moves down next to its closest successor; a node with more predecessors moves up next to its closest predecessor. Fewer crossed layers mean fewer dummy vertices, so fewer bends and less width.
+I am a layering phase of `LmSugiyamaLayout`, its default before `LmNetworkSimplexLayerer`: I start from the layers of `LmLongestPathLayerer`, then move nodes to shorten edges. A node with more successors than predecessors moves down as close to its successors as their minimum lengths allow; a node with more predecessors moves up as close to its predecessors. Fewer crossed layers mean fewer dummy vertices, so fewer bends and less width.
 
 ## Examples
 
@@ -10,16 +10,16 @@ LmShortEdgesLayerer exampleComparedToLongestPath
 ## Design Rationale
 
 - Longest path puts every source on the first layer, far from what it points to; moving nodes one at a time toward the side with more edges fixes that, keeping the simplicity and determinism of the longest path start.
-- I am a local search: each move shortens the total length of the edges, so I always stop, but I may stop above the optimum that network simplex (as used by dot) reaches. Network simplex can replace me as another layerer.
+- I am a local search: each move shortens the total length of the edges, so I always stop, but I may stop above the optimum that `LmNetworkSimplexLayerer` reaches (on two of thirty random graphs of six nodes), and I ignore the weights of edges. On the graphs of the image my edges are longer, with more crossings and bends.
 - Edges keep pointing down: a node never moves past its closest predecessor or successor. Ties keep the current layer.
 
 ## Usage
 
-`LmSugiyamaLayout>>initialize` creates me; the layout sends me `layersOf:connections:` with acyclic connections, once per connected component. I am stateless.
+`LmSugiyamaLayout class>>instanceShortEdgesLayering` installs me; the layout sends me `layersOf:connections:` with acyclic connections, once per connected component. I am stateless.
 
 ## Invariants and Assumptions
 
-- Layers start at 1 and every connection goes from a lower to a higher layer.
+- Layers start at 1 and every connection goes down by at least its minimum length.
 "
 Class {
 	#name : 'LmShortEdgesLayerer',
@@ -50,24 +50,30 @@ LmShortEdgesLayerer class >> exampleComparedToLongestPath [
 ]
 
 { #category : 'private' }
-LmShortEdgesLayerer >> bestLayerOf: aNode in: aDictionary predecessors: aPredecessorCollection successors: aSuccessorCollection [
-	"Answer the layer giving the edges of aNode the shortest total length, keeping them pointing down: the side with more edges wins, ties keep the current layer."
+LmShortEdgesLayerer >> bestLayerOf: aNode in: aDictionary predecessors: somePredecessorLinks successors: someSuccessorLinks [
+	"Answer the layer giving the edges of aNode the shortest total length, keeping them pointing down and as long as their minimum length; each link is (neighbor -> minimum length). The side with more edges wins, ties keep the current layer."
 
-	aSuccessorCollection size > aPredecessorCollection size ifTrue: [
-		^ (aSuccessorCollection inject: Float infinity into: [ :min :each | min min: (aDictionary at: each) ]) - 1 ].
-	aPredecessorCollection size > aSuccessorCollection size ifTrue: [
-		^ (aPredecessorCollection inject: 0 into: [ :max :each | max max: (aDictionary at: each) ]) + 1 ].
+	someSuccessorLinks size > somePredecessorLinks size ifTrue: [
+		^ someSuccessorLinks inject: Float infinity into: [ :min :each | min min: (aDictionary at: each key) - each value ] ].
+	somePredecessorLinks size > someSuccessorLinks size ifTrue: [
+		^ somePredecessorLinks inject: 0 into: [ :max :each | max max: (aDictionary at: each key) + each value ] ].
 	^ aDictionary at: aNode
 ]
 
 { #category : 'layering' }
 LmShortEdgesLayerer >> layersOf: aLevel connections: aCollection [
-	"Start from the longest path layers, then shorten edges: a node with more successors than predecessors moves down next to its closest successor, a node with more predecessors moves up next to its closest predecessor. Each move shortens the total length of the edges, so the passes end."
+	"Start from the longest path layers, then shorten edges: a node with more successors than predecessors moves down as close to its successors as their minimum lengths allow, a node with more predecessors moves up as close to its predecessors. Each move shortens the total length of the edges, so the passes end."
 
 	| layers predecessors successors moved |
 	layers := super layersOf: aLevel connections: aCollection.
-	predecessors := self adjacencyOf: aLevel from: aCollection using: [ :each | each value -> each key ].
-	successors := self adjacencyOf: aLevel from: aCollection using: [ :each | each ].
+	predecessors := self
+		                adjacencyOf: aLevel
+		                from: aCollection
+		                using: [ :each | each value -> (each key -> (aLevel minimumLengthBetween: each key and: each value)) ].
+	successors := self
+		              adjacencyOf: aLevel
+		              from: aCollection
+		              using: [ :each | each key -> (each value -> (aLevel minimumLengthBetween: each key and: each value)) ].
 	[
 		moved := false.
 		aLevel nodes do: [ :each |

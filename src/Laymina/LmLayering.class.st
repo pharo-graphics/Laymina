@@ -14,7 +14,7 @@ LmLayering exampleLayers
 
 ## Usage
 
-`LmSugiyamaLayout>>placeComponent:` creates me with `level:layers:connections:`; the crossing reducer reorders my layers with `layerAt:put:`; the coordinate assigner reads me; `chainOf:` gives the bends of an edge. I live for one placement.
+`LmSugiyamaLayout>>placeComponent:` creates me with `level:layers:connections:`; the crossing reducer reorders my layers with `layerAt:put:`; the coordinate assigner reads me; `chainOf:` gives the bends of an edge and `weightBetween:and:` the weight of a segment (that of its edges, dummies included). I live for one placement.
 "
 Class {
 	#name : 'LmLayering',
@@ -26,7 +26,8 @@ Class {
 		'extents',
 		'successors',
 		'predecessors',
-		'chains'
+		'chains',
+		'dummyWeights'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -77,12 +78,14 @@ LmLayering >> add: anIndex to: aTree [
 { #category : 'initialization' }
 LmLayering >> addChainFor: aConnection [
 
-	| chain |
+	| chain weight |
 	chain := OrderedCollection with: aConnection key.
+	weight := level weightBetween: aConnection key and: aConnection value.
 	(layerOf at: aConnection key) + 1 to: (layerOf at: aConnection value) - 1 do: [ :each |
 		| dummy |
 		dummy := LmDummyVertex new.
 		self addVertex: dummy extent: 0 @ 0 layer: each.
+		dummyWeights at: dummy put: weight.
 		chain add: dummy ].
 	chain add: aConnection value.
 	chain overlappingPairsDo: [ :upper :lower |
@@ -174,6 +177,7 @@ LmLayering >> setLevel: aLevel layers: aDictionary connections: aCollection [
 	successors := IdentityDictionary new.
 	predecessors := IdentityDictionary new.
 	chains := Dictionary new.
+	dummyWeights := IdentityDictionary new.
 	layerCount := aDictionary inject: 1 into: [ :max :each | max max: each ].
 	layers := (1 to: layerCount) collect: [ :each | OrderedCollection new ].
 	aLevel nodes do: [ :each | self addVertex: each extent: (aLevel extentOf: each) layer: (aDictionary at: each) ].
@@ -203,4 +207,13 @@ LmLayering >> sumUpTo: anIndex in: aTree [
 LmLayering >> vertexCount [
 
 	^ layers inject: 0 into: [ :sum :each | sum + each size ]
+]
+
+{ #category : 'accessing' }
+LmLayering >> weightBetween: aVertex and: anotherVertex [
+	"Answer the weight of the segment joining two vertices of consecutive layers: the weight of the edges between the two nodes, or of the edges whose chain goes through a dummy vertex."
+
+	^ dummyWeights
+		  at: aVertex
+		  ifAbsent: [ dummyWeights at: anotherVertex ifAbsent: [ level weightBetween: aVertex and: anotherVertex ] ]
 ]

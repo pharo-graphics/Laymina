@@ -1,5 +1,5 @@
 "
-I am what a layout algorithm sees: the sibling nodes of one container, their extents, and the edges joining two of them. I answer the adjacency layouts need (`successorsOf:`, `predecessorsOf:`, `neighborsOf:`, `connections`) and split myself into connected `components`.
+I am what a layout algorithm sees: the sibling nodes of one container, their extents, and the edges joining two of them. I answer the adjacency layouts need (`successorsOf:`, `predecessorsOf:`, `neighborsOf:`, `connections`), the weight and minimum length of the edges between two nodes (`weightBetween:and:`, `minimumLengthBetween:and:`) and split myself into connected `components`.
 
 ## Examples
 
@@ -11,6 +11,7 @@ LmLevel exampleComponents
 
 - Layouts work on one level at a time, so each algorithm only deals with siblings; nesting is handled once, by `LmLayoutEngine`.
 - Extents are given apart from the nodes because the extent of a compound node is computed by the engine, not stored in the node.
+- Edges between the same two nodes, in either direction, count as one for placement: their weights add up and the largest minimum length counts. Both directions answer the same, since a layout may reverse a connection to break a cycle.
 - Adjacency is built once, at creation, in edge order; loops and parallel edges are kept in `edges` (the router needs them) but dropped from the adjacency and from `connections`, which is what placement uses.
 
 ## Usage
@@ -32,7 +33,9 @@ Class {
 		'extents',
 		'edges',
 		'successors',
-		'predecessors'
+		'predecessors',
+		'weights',
+		'minimumLengths'
 	],
 	#category : 'Laymina-Engine',
 	#package : 'Laymina',
@@ -76,18 +79,38 @@ LmLevel class >> nodes: aSequence extents: aDictionary edges: anEdgeSequence [
 	^ self new setNodes: aSequence extents: aDictionary edges: anEdgeSequence
 ]
 
+{ #category : 'private' }
+LmLevel >> addWeightAndMinimumLengthOf: anEdge [
+	"Record the weight and minimum length of anEdge for its two ends, in both directions: a layout may reverse a connection to break a cycle."
+
+	{
+		(anEdge source -> anEdge target).
+		(anEdge target -> anEdge source) } do: [ :pair |
+			| weightsOfEnd lengthsOfEnd |
+			weightsOfEnd := weights at: pair key.
+			weightsOfEnd at: pair value put: (weightsOfEnd at: pair value ifAbsent: [ 0 ]) + anEdge weight.
+			lengthsOfEnd := minimumLengths at: pair key.
+			lengthsOfEnd at: pair value put: ((lengthsOfEnd at: pair value ifAbsent: [ 1 ]) max: anEdge minimumLength) ]
+]
+
 { #category : 'initialization' }
 LmLevel >> buildAdjacency [
 
 	successors := IdentityDictionary new.
 	predecessors := IdentityDictionary new.
+	weights := IdentityDictionary new.
+	minimumLengths := IdentityDictionary new.
 	nodes do: [ :each |
 		successors at: each put: OrderedCollection new.
-		predecessors at: each put: OrderedCollection new ].
+		predecessors at: each put: OrderedCollection new.
+		weights at: each put: IdentityDictionary new.
+		minimumLengths at: each put: IdentityDictionary new ].
 	edges do: [ :each |
-		(each isLoop or: [ (successors at: each source) includes: each target ]) ifFalse: [
-			(successors at: each source) add: each target.
-			(predecessors at: each target) add: each source ] ]
+		each isLoop ifFalse: [
+			((successors at: each source) includes: each target) ifFalse: [
+				(successors at: each source) add: each target.
+				(predecessors at: each target) add: each source ].
+			self addWeightAndMinimumLengthOf: each ] ]
 ]
 
 { #category : 'components' }
@@ -150,6 +173,13 @@ LmLevel >> isEmpty [
 ]
 
 { #category : 'accessing' }
+LmLevel >> minimumLengthBetween: aNode and: anotherNode [
+	"Answer the largest minimum length of the edges joining aNode and anotherNode, in either direction (1 without any)."
+
+	^ (minimumLengths at: aNode) at: anotherNode ifAbsent: [ 1 ]
+]
+
+{ #category : 'accessing' }
 LmLevel >> neighborsOf: aNode [
 	"Answer the distinct nodes joined to aNode in either direction."
 
@@ -202,4 +232,11 @@ LmLevel >> transposed [
 	transposed := IdentityDictionary new.
 	nodes do: [ :each | transposed at: each put: (self extentOf: each) transposed ].
 	^ self class nodes: nodes extents: transposed edges: edges
+]
+
+{ #category : 'accessing' }
+LmLevel >> weightBetween: aNode and: anotherNode [
+	"Answer the total weight of the edges joining aNode and anotherNode, in either direction (0 without any)."
+
+	^ (weights at: aNode) at: anotherNode ifAbsent: [ 0 ]
 ]

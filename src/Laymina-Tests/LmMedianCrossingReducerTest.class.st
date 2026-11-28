@@ -18,6 +18,18 @@ LmMedianCrossingReducerTest >> farNeighborLayering [
 ]
 
 { #category : 'tests' }
+LmMedianCrossingReducerTest >> testHeavyEdgeDrawsItsEndUnderIt [
+	"x has neighbors at positions 1, 2 and 3, y one at 2: alike, x comes first. With weight 3, the edge from c counts three times and x goes right of y."
+
+	| layering |
+	layering := self
+		            layeringOf: #( #( #a #b #c ) #( #x #y ) )
+		            weightedEdges: #( #( #a #x 1 ) #( #b #x 1 ) #( #c #x 3 ) #( #b #y 1 ) ).
+	LmMedianCrossingReducer new sweepDown: layering.
+	self assert: (self modelsOfLayer: 2 of: layering) equals: #( #y #x )
+]
+
+{ #category : 'tests' }
 LmMedianCrossingReducerTest >> testNodeGoesWhereMostOfItsEdgesGo [
 
 	| layering |

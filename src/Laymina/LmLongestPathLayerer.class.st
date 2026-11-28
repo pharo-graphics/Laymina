@@ -1,5 +1,5 @@
 "
-I am the layering phase of `LmSugiyamaLayout`: nodes without predecessor are in layer 1 and every other node is one layer below its deepest predecessor.
+I am the layering phase of `LmSugiyamaLayout`: nodes without predecessor are in layer 1 and every other node is as high as its predecessors allow, at least the minimum length of each edge below them (one layer by default).
 
 ## Examples
 
@@ -9,7 +9,7 @@ LmLongestPathLayerer exampleCollectionHierarchy
 
 ## Design Rationale
 
-- Longest path gives the fewest layers and is linear, but sources are all put on the first layer, far from their successors, which stretches edges. `LmShortEdgesLayerer`, the default, starts from my layers and shortens them.
+- Longest path gives the fewest layers and is linear, but sources are all put on the first layer, far from their successors, which stretches edges. `LmNetworkSimplexLayerer`, the default, and `LmShortEdgesLayerer` start from my layers and shorten them.
 
 ## Usage
 
@@ -56,7 +56,7 @@ LmLongestPathLayerer >> adjacencyOf: aLevel from: aCollection using: aBlock [
 
 { #category : 'layering' }
 LmLongestPathLayerer >> layersOf: aLevel connections: aCollection [
-	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for nodes without predecessor): one more than the deepest of its predecessors along the acyclic connections of aCollection."
+	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for nodes without predecessor): as high as the acyclic connections of aCollection allow, each crossing at least its minimum length (LmLevel>>minimumLengthBetween:and:)."
 
 	| layers predecessors |
 	predecessors := self adjacencyOf: aLevel from: aCollection using: [ :each | each value -> each key ].
@@ -65,7 +65,9 @@ LmLongestPathLayerer >> layersOf: aLevel connections: aCollection [
 		 topologicalOrderOf: aLevel
 		 predecessors: predecessors
 		 successors: (self adjacencyOf: aLevel from: aCollection using: [ :each | each ])) do: [ :node |
-		layers at: node put: ((predecessors at: node) inject: 1 into: [ :max :each | max max: (layers at: each) + 1 ]) ].
+			layers at: node put: ((predecessors at: node)
+				 inject: 1
+				 into: [ :max :each | max max: (layers at: each) + (aLevel minimumLengthBetween: each and: node) ]) ].
 	^ layers
 ]
 

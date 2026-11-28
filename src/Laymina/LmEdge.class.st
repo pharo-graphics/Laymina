@@ -4,20 +4,22 @@ I am a directed edge of an `LmGraph`, from a source node to a target node, repre
 ## Examples
 
 ```
-LmEdge instanceSuperclass
+LmEdge instanceSuperclass.
+LmEdge exampleWeightAndMinimumLength
 ```
 
 ## Design Rationale
 
 - I only connect nodes; how I am drawn is decided by the layout result: an `LmEdgeRoute` per edge, computed by an `LmRouter`.
 - Edges between siblings take part in the layout of their parent; other edges (across levels) only reach the router.
+- My **weight** (how hard the layered layout tries to keep me short and straight) and **minimum length** (how many layers I cross at least) are 1 by default; they are integers, as in dot, checked when set. They are attributes rather than subclasses: every edge has them, and they combine freely.
 
 ## Usage
 
 1. `LmGraph>>addEdgeFrom:to:model:` creates me, after checking that both ends belong to the graph.
 2. `LmLevel` groups the edges between siblings for layouts; routers and `LmLayoutResult>>routeOf:` use me as a key.
 
-I am immutable once created.
+My ends and model never change; my weight and minimum length can be set until a layout runs (`LmLevel` reads them when it is created).
 "
 Class {
 	#name : 'LmEdge',
@@ -25,12 +27,40 @@ Class {
 	#instVars : [
 		'source',
 		'target',
-		'model'
+		'model',
+		'weight',
+		'minimumLength'
 	],
 	#category : 'Laymina-Graph',
 	#package : 'Laymina',
 	#tag : 'Graph'
 }
+
+{ #category : 'examples' }
+LmEdge class >> exampleWeightAndMinimumLength [
+	"Inspect a heavy edge and a long edge, with their weight and minimum length."
+
+	<example>
+	^ ({
+		   self instanceHeavy.
+		   self instanceLong } collect: [ :each | each -> (each weight @ each minimumLength) ]) inspect
+]
+
+{ #category : 'instances' }
+LmEdge class >> instanceHeavy [
+	"The edge from a to x of LmNetworkSimplexLayerer class>>hangingNodeGraph: of weight 3, the layered layout tries three times harder to keep it short."
+
+	<sampleInstance>
+	^ LmNetworkSimplexLayerer hangingNodeGraph edges detect: [ :each | each weight = 3 ]
+]
+
+{ #category : 'instances' }
+LmEdge class >> instanceLong [
+	"The edge from c to d of LmNetworkSimplexLayerer class>>hangingNodeGraph: the layered layout puts d at least two layers below c."
+
+	<sampleInstance>
+	^ LmNetworkSimplexLayerer hangingNodeGraph edges detect: [ :each | each minimumLength = 2 ]
+]
 
 { #category : 'instances' }
 LmEdge class >> instanceSuperclass [
@@ -54,10 +84,34 @@ LmEdge >> connects: aNode to: anotherNode [
 	^ (source == aNode and: [ target == anotherNode ]) or: [ source == anotherNode and: [ target == aNode ] ]
 ]
 
+{ #category : 'initialization' }
+LmEdge >> initialize [
+
+	super initialize.
+	weight := 1.
+	minimumLength := 1
+]
+
 { #category : 'accessing' }
 LmEdge >> isLoop [
 
 	^ source == target
+]
+
+{ #category : 'accessing' }
+LmEdge >> minimumLength [
+	"Answer how many layers I cross at least in a layered layout (1 by default: my target is at least one layer below my source)."
+
+	^ minimumLength
+]
+
+{ #category : 'accessing' }
+LmEdge >> minimumLength: anInteger [
+	"Set how many layers I cross at least in a layered layout: a positive integer."
+
+	(anInteger isInteger and: [ anInteger >= 1 ]) ifFalse: [
+		LmInvalidGraphError signal: 'The minimum length of an edge must be a positive integer' ].
+	minimumLength := anInteger
 ]
 
 { #category : 'accessing' }
@@ -103,4 +157,20 @@ LmEdge >> source [
 LmEdge >> target [
 
 	^ target
+]
+
+{ #category : 'accessing' }
+LmEdge >> weight [
+	"Answer how strongly I want to be short and straight (1 by default): the layered layout counts me that many times when it shortens edges and orders layers."
+
+	^ weight
+]
+
+{ #category : 'accessing' }
+LmEdge >> weight: anInteger [
+	"Set how strongly I want to be short and straight: a non-negative integer, 0 meaning that I do not matter."
+
+	(anInteger isInteger and: [ anInteger >= 0 ]) ifFalse: [
+		LmInvalidGraphError signal: 'The weight of an edge must be a non-negative integer' ].
+	weight := anInteger
 ]

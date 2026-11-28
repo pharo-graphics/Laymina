@@ -197,18 +197,18 @@ LmBlocGraphBuilder class >> exampleSugiyama [
 
 { #category : 'examples' }
 LmBlocGraphBuilder class >> exampleSugiyamaBeforeAndAfter [
-	"The classes of Monticello laid out in layers twice, with the measures of each drawing: above with the phases of the first version and no arrowheads, below with the default phases (median crossing reduction, Brandes and Koepf coordinates) and arrowheads."
+	"The classes of Monticello laid out in layers twice, with the measures of each drawing: above with the phases of the first version and no arrowheads, below with the default phases (network simplex layering, median crossing reduction, Brandes and Koepf coordinates) and arrowheads."
 
 	<example>
 	^ self
 		  openPanels: {
 			  (self
 				   panelOf: self instanceSugiyamaMonticelloVersion1
-				   titled: 'Before: barycenter ordering, mean-of-neighbors coordinates, no arrowheads'
+				   titled: 'Before: short edges layering, barycenter ordering, mean-of-neighbors coordinates, no arrowheads'
 				   extent: 1600 @ 460).
 			  (self
 				   panelOf: self instanceSugiyamaMonticello
-				   titled: 'Now: median + transpose ordering, Brandes-Koepf coordinates, arrowheads'
+				   titled: 'Now: network simplex layering, median + transpose ordering, Brandes-Koepf coordinates, arrowheads'
 				   extent: 1600 @ 460) }
 		  titled: 'Laymina: Sugiyama before and after (Monticello classes)'
 ]
@@ -586,7 +586,7 @@ LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaMonticello [
-	"A builder with the default Sugiyama (layered) layout on the classes of Monticello referencing each other: median crossing reduction, Brandes and Koepf coordinates, edges through their bends, arrowheads."
+	"A builder with the default Sugiyama (layered) layout on the classes of Monticello referencing each other: network simplex layering, median crossing reduction, Brandes and Koepf coordinates, edges through their bends, arrowheads."
 
 	<sampleInstance>
 	| graph |

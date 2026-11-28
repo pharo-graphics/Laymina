@@ -25,6 +25,7 @@ LmSugiyamaLayout exampleCrossingReducers
 ## Design Rationale
 
 - **The default, on measures.** With the other phases unchanged and measured with `LmLayoutMetrics`, I give fewer crossings than `LmBarycenterCrossingReducer` on ten of fourteen graphs of the image (the three samples of `LmSugiyamaLayout` and eleven package reference graphs): the 400 Bloc classes go from 4165 to 2307 crossings, Toplo from 1805 to 1094, Microdown from 65 to 19. On two small graphs I do slightly worse (Roassal 0 to 2, Spec2-Adapters-Morphic 15 to 17). Bends hardly change; edge length goes either way. I take two to four times longer (327 ms instead of 123 for the 400 classes, 118 instead of 30 for Spec2-Core).
+- **Heavy edges count more.** Each neighbor counts as many times as the weight of its edge (`LmLayering>>weightBetween:and:`), so a vertex lines up under its heavy edges; an edge of weight 0 does not count.
 - **A vertex without neighbor on the side looked at keeps its place**, as in dot; the other vertices share the remaining places. Ties keep the current order, so the same layering always gives the same result.
 - Transpose swaps only when it strictly lowers the crossings, so it ends; it only visits again the layers next to a change.
 - I keep the best order met, so I never answer more crossings than I was given.
@@ -90,6 +91,19 @@ LmMedianCrossingReducer >> crossingBalanceOf: someNeighbors and: otherNeighbors 
 						  ifFalse: [ balance ] ] ] ]
 ]
 
+{ #category : 'private - sorting' }
+LmMedianCrossingReducer >> mediansOf: aLayer in: aLayering positions: aDictionary using: aBlock [
+	"Answer the weighted median of the positions (in aDictionary) of the neighbors answered by aBlock, for each vertex of aLayer that has neighbors of some weight; each neighbor counts as many times as the weight of its edge (LmLayering>>weightBetween:and:)."
+
+	^ aLayer inject: IdentityDictionary new into: [ :medians :each |
+		  | weighted |
+		  weighted := Array streamContents: [ :stream |
+			              (aBlock value: each) do: [ :neighbor |
+				              stream next: (aLayering weightBetween: each and: neighbor) put: (aDictionary at: neighbor) ] ].
+		  weighted ifNotEmpty: [ medians at: each put: (self weightedMedianOf: weighted sort) ].
+		  medians ]
+]
+
 { #category : 'private' }
 LmMedianCrossingReducer >> ordersOf: aLayering [
 
@@ -132,18 +146,16 @@ LmMedianCrossingReducer >> restore: aCollectionOfLayers in: aLayering [
 
 { #category : 'private - sorting' }
 LmMedianCrossingReducer >> sort: anIndex of: aLayering byNeighborsIn: aNeighborIndex using: aBlock [
-	"Sort layer anIndex by the weighted median position of the neighbors (answered by aBlock) each vertex has in layer aNeighborIndex. A vertex without neighbor there keeps its place; the others share the remaining places, ties keeping the current order."
+	"Sort layer anIndex by the weighted median position of the neighbors (answered by aBlock) each vertex has in layer aNeighborIndex. A vertex without neighbor of some weight there keeps its place; the others share the remaining places, ties keeping the current order."
 
-	| positions layer order medians sorted |
-	positions := self positionsIn: (aLayering layers at: aNeighborIndex).
+	| layer order medians sorted |
 	layer := (aLayering layers at: anIndex) asArray.
 	order := self positionsIn: layer.
-	medians := IdentityDictionary new.
-	layer do: [ :each |
-		| neighbors |
-		neighbors := aBlock value: each.
-		neighbors ifNotEmpty: [
-			medians at: each put: (self weightedMedianOf: (neighbors collect: [ :neighbor | positions at: neighbor ] as: Array) sort) ] ].
+	medians := self
+		           mediansOf: layer
+		           in: aLayering
+		           positions: (self positionsIn: (aLayering layers at: aNeighborIndex))
+		           using: aBlock.
 	sorted := ((layer select: [ :each | medians includesKey: each ]) sort: [ :a :b |
 		           (medians at: a) < (medians at: b) or: [ (medians at: a) = (medians at: b) and: [ (order at: a) <= (order at: b) ] ] ])
 		          readStream.

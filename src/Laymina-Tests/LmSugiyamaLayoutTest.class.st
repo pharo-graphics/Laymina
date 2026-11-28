@@ -8,6 +8,18 @@ Class {
 	#package : 'Laymina-Tests'
 }
 
+{ #category : 'tests - layering' }
+LmSugiyamaLayoutTest >> chainWithAMinimumLength [
+	"A chain a -> b -> c whose edge from a to b must cross three layers."
+
+	| graph |
+	graph := LmGraph new.
+	#( #a #b #c ) do: [ :each | graph addNode: each extent: 10 @ 10 ].
+	(graph addEdgeFromModel: #a toModel: #b) minimumLength: 3.
+	graph addEdgeFromModel: #b toModel: #c.
+	^ graph
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> crossedGraph [
 	"In insertion order, a1-b2 and a2-b1 cross."
@@ -77,6 +89,19 @@ LmSugiyamaLayoutTest >> layeringOf: aGraph [
 	mapping := LmDepthFirstCycleRemover new acyclicConnectionsOf: level.
 	acyclic := (level connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
 	^ LmLayering level: level layers: (LmShortEdgesLayerer new layersOf: level connections: acyclic) connections: acyclic
+]
+
+{ #category : 'tests - layering' }
+LmSugiyamaLayoutTest >> layersOf: aGraph with: aLayerer [
+	"Answer the layer of the model of each node of aGraph, assumed acyclic, given by aLayerer."
+
+	| level layers |
+	level := LmLevel childrenOf: aGraph.
+	layers := aLayerer layersOf: level connections: level connections.
+	^ aGraph nodes inject: Dictionary new into: [ :result :each |
+		  result
+			  at: each model put: (layers at: each);
+			  yourself ]
 ]
 
 { #category : 'helpers' }
@@ -271,6 +296,14 @@ LmSugiyamaLayoutTest >> testLongEdgeBendsOncePerCrossedLayer [
 	self assert: (((result routeOf: edge) points collect: [ :each | each y ]) copyFrom: 2 to: 3) equals: #( 45 85 )
 ]
 
+{ #category : 'tests - layering' }
+LmSugiyamaLayoutTest >> testLongestPathLayererKeepsMinimumLengths [
+
+	| layers |
+	layers := self layersOf: self chainWithAMinimumLength with: LmLongestPathLayerer new.
+	self assert: (#( #a #b #c ) collect: [ :each | layers at: each ]) equals: #( 1 4 5 )
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testLongestPathPutsANodeBelowItsDeepestPredecessor [
 
@@ -319,6 +352,14 @@ LmSugiyamaLayoutTest >> testShortEdgesLayererKeepsEdgesPointingDown [
 	level := LmLevel childrenOf: graph.
 	layers := LmShortEdgesLayerer new layersOf: level connections: level connections.
 	self assert: (level connections allSatisfy: [ :each | (layers at: each key) < (layers at: each value) ])
+]
+
+{ #category : 'tests - layering' }
+LmSugiyamaLayoutTest >> testShortEdgesLayererKeepsMinimumLengths [
+
+	| layers |
+	layers := self layersOf: self chainWithAMinimumLength with: LmShortEdgesLayerer new.
+	self assert: (#( #a #b #c ) collect: [ :each | layers at: each ]) equals: #( 1 4 5 )
 ]
 
 { #category : 'tests' }

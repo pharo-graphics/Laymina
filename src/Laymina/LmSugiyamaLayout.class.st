@@ -31,18 +31,19 @@ LmSugiyamaLayout exampleLayerers
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
 3. Phases are changed with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
-4. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
+4. Each edge says how it wants to be laid out: `LmEdge>>weight:` (how hard I try to keep it short and straight) and `LmEdge>>minimumLength:` (how many layers it crosses at least).
+5. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
 
 ## Implementation Notes
 
 The phases, in order, for each connected component:
 
 1. **Cycle removal** (`LmDepthFirstCycleRemover`): a depth-first walk in node order reverses each edge leading back to a node being visited. The edges become acyclic. `LmGreedyCycleRemover` (`instanceGreedyCycleRemoval`) reverses fewer edges, with fewer bends but often more crossings.
-2. **Layering** (`LmShortEdgesLayerer`, default): layers start as longest path (`LmLongestPathLayerer`: a node is one layer below its deepest predecessor), then nodes move toward the side where they have more edges, which shortens edges and fills fewer layers with dummies.
+2. **Layering** (`LmNetworkSimplexLayerer`, as dot): layers give the smallest total length of the edges, each counted as many times as its weight, every edge crossing at least its minimum length (network simplex). Shorter edges fill fewer layers with dummies, so fewer bends and crossings. `LmShortEdgesLayerer` (`instanceShortEdgesLayering`) moves nodes one at a time from the longest path layers of `LmLongestPathLayerer` (`instanceLongestPath`).
 3. **Crossing reduction** (`LmMedianCrossingReducer`, as dot): `sweeps` down and up passes sort each layer by the weighted median position of the neighbors in the adjacent layer, then transpose neighbors that cross less the other way round; the order with the fewest crossings is kept. `LmBarycenterCrossingReducer` (`instanceBarycenter`, mean positions, no transpose) is two to four times faster but leaves more crossings on most graphs. `LmLayering` holds the layers and the dummies.
 4. **Coordinates** (`LmBrandesKoepfCoordinateAssigner`): layers become rows `layerGap` apart, each as tall as its tallest node; in a row, nodes keep their order at least `nodeGap` apart. Vertices are aligned with a median neighbor into vertical blocks, so every long edge is a straight vertical line between its bends at both ends. `LmSimpleCoordinateAssigner` (`instanceSimpleCoordinates`, pulling each vertex toward the mean of its neighbors) is more compact, but long edges zigzag.
 
-Costs: phases 1, 2 and 4 are about linear in the size of the graph (the layering moves end because each move shortens the edges); crossing counting is about E log V per pair of layers; transposing grows with the product of the degrees of neighbor vertices. A graph of a few hundred nodes is laid out in well under a second.
+Costs: phases 1 and 4 are about linear in the size of the graph; network simplex makes a number of exchanges that grows with the graph, each about linear in its size; crossing counting is about E log V per pair of layers; transposing grows with the product of the degrees of neighbor vertices. A graph of a few hundred nodes is laid out in well under a second.
 
 References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981 (the framework and the barycenter heuristic); E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (dot: network simplex layering, weighted median and transpose); U. Brandes, B. Köpf, Fast and simple horizontal coordinate assignment, 2001 (coordinates).
 
@@ -140,8 +141,21 @@ LmSugiyamaLayout class >> exampleCycleRemovers [
 ]
 
 { #category : 'examples' }
+LmSugiyamaLayout class >> exampleLayererMeasures [
+	"Inspect the measures of the large sample laid out with the default network simplex layerer and with the short edges one."
+
+	<example>
+	^ ({
+		   self instanceDefault.
+		   self instanceShortEdgesLayering } collect: [ :each |
+			   each layerer class name -> (self sampleLarge
+				    layout: each;
+				    computeLayout) metrics summary ]) asOrderedDictionary inspect
+]
+
+{ #category : 'examples' }
 LmSugiyamaLayout class >> exampleLayerers [
-	"Inspect the layer of each stage of the pipeline with the default short edges layerer and with the longest path one: only nodes whose edges get shorter move."
+	"Inspect the layer of each stage of the pipeline with the default network simplex layerer and with the longest path one: only nodes whose edges get shorter move."
 
 	<example>
 	| graph short longest |
@@ -207,11 +221,21 @@ LmSugiyamaLayout class >> instanceLeftRight [
 
 { #category : 'instances' }
 LmSugiyamaLayout class >> instanceLongestPath [
-	"A layered layout using the longest path layerer instead of the default short edges one: every source is on the first layer."
+	"A layered layout using the longest path layerer instead of the default network simplex one: every source is on the first layer."
 
 	<sampleInstance>
 	^ self new
 		  layerer: LmLongestPathLayerer new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceShortEdgesLayering [
+	"A layered layout choosing layers with the short edges heuristic, the default before network simplex: as fast, but longer edges, more crossings and more bends on most graphs."
+
+	<sampleInstance>
+	^ self new
+		  layerer: LmShortEdgesLayerer new;
 		  yourself
 ]
 
@@ -227,10 +251,11 @@ LmSugiyamaLayout class >> instanceSimpleCoordinates [
 
 { #category : 'instances' }
 LmSugiyamaLayout class >> instanceVersion1Phases [
-	"A layered layout with the phases of the first version: barycenter crossing reduction and simple coordinates (more crossings and bends, long edges zigzag)."
+	"A layered layout with the phases of the first version: short edges layering, barycenter crossing reduction and simple coordinates (longer edges, more crossings and bends, long edges zigzag)."
 
 	<sampleInstance>
 	^ self new
+		  layerer: LmShortEdgesLayerer new;
 		  crossingReducer: LmBarycenterCrossingReducer new;
 		  coordinateAssigner: LmSimpleCoordinateAssigner new;
 		  yourself
@@ -356,7 +381,7 @@ LmSugiyamaLayout >> initialize [
 
 	super initialize.
 	cycleRemover := LmDepthFirstCycleRemover new.
-	layerer := LmShortEdgesLayerer new.
+	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
 	coordinateAssigner := LmBrandesKoepfCoordinateAssigner new
 ]

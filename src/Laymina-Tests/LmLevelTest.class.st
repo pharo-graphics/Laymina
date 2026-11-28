@@ -57,6 +57,19 @@ LmLevelTest >> testConnectionsDropLoopsAndParallelEdges [
 ]
 
 { #category : 'tests' }
+LmLevelTest >> testMinimumLengthBetweenIsTheLargestOfTheEdges [
+
+	| graph level |
+	graph := LmGraph new.
+	#( #a #b ) do: [ :each | graph addNode: each extent: 10 @ 10 ].
+	(graph addEdgeFromModel: #a toModel: #b) minimumLength: 2.
+	(graph addEdgeFromModel: #b toModel: #a) minimumLength: 3.
+	graph addEdgeFromModel: #a toModel: #b.
+	level := self levelOf: graph.
+	self assert: (level minimumLengthBetween: (graph nodeFor: #a) and: (graph nodeFor: #b)) equals: 3
+]
+
+{ #category : 'tests' }
 LmLevelTest >> testNeighborsCombineSuccessorsAndPredecessors [
 
 	| graph level |
@@ -81,4 +94,20 @@ LmLevelTest >> testTransposedSwapsExtentsAndKeepsNodesAndEdges [
 	self assert: (transposed extentOf: (graph nodeFor: #a)) equals: 10 @ 30.
 	self assert: transposed nodes asArray equals: level nodes asArray.
 	self assert: transposed connections asArray equals: level connections asArray
+]
+
+{ #category : 'tests' }
+LmLevelTest >> testWeightBetweenAddsTheEdgesInBothDirections [
+
+	| graph level |
+	graph := LmGraph new.
+	#( #a #b #c ) do: [ :each | graph addNode: each extent: 10 @ 10 ].
+	(graph addEdgeFromModel: #a toModel: #b) weight: 2.
+	(graph addEdgeFromModel: #a toModel: #b) weight: 3.
+	graph addEdgeFromModel: #b toModel: #a.
+	graph addEdgeFromModel: #b toModel: #c.
+	level := self levelOf: graph.
+	self assert: (level weightBetween: (graph nodeFor: #a) and: (graph nodeFor: #b)) equals: 6.
+	self assert: (level weightBetween: (graph nodeFor: #b) and: (graph nodeFor: #a)) equals: 6.
+	self assert: (level weightBetween: (graph nodeFor: #c) and: (graph nodeFor: #b)) equals: 1
 ]
