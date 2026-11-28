@@ -244,6 +244,14 @@ LmBlocGraphBuilder class >> exampleRadialTreeLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleRectangleForce [
+	"Force layout in a rectangle: the classes of Bloc that reference each other, kept in an 800 by 400 band."
+
+	<example>
+	^ self open: self instanceRectangleForce titled: 'Laymina: force in a rectangle'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleRectanglePack [
 	"Rectangle packing: the classes of Laymina, packed tightly."
 
@@ -698,6 +706,16 @@ LmBlocGraphBuilder class >> instanceRadialTreeLarge [
 			   levelGap: 60;
 			   nodeGap: 4;
 			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceRectangleForce [
+	"A builder with a force layout kept in an 800 by 400 band: the classes of the Bloc package that reference each other, as in instanceForceLarge."
+
+	<sampleInstance>
+	^ self instanceForceLarge
+		  layout: LmRectangleForceLayout instanceWide;
 		  yourself
 ]
 

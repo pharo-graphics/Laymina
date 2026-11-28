@@ -11,6 +11,7 @@ LmForceLayoutStepper exampleTenSteps
 
 - Separating the stepper from the layout lets a toolkit display intermediate placements (`placement` after each `step`), which is the basis of animated force layouts.
 - Each step builds a fresh `LmPointQuadTree` of the current positions for the repulsion.
+- A layout may add forces and constraints of its own: each step sends it `addBoundaryForcesTo:at:in:` and `constrainCenters:in:` (`LmRectangleForceLayout` keeps its nodes in a rectangle).
 
 ## Usage
 
@@ -142,6 +143,7 @@ LmForceLayoutStepper >> setLayout: aForceLayout level: aLevel [
 		positions at: each put: (start centerOf: each).
 		velocities at: each put: 0 @ 0.
 		degrees at: each put: 0 ].
+	layout constrainCenters: positions in: aLevel.
 	aLevel connections do: [ :each |
 		degrees at: each key put: (degrees at: each key) + 1.
 		degrees at: each value put: (degrees at: each value) + 1 ].
@@ -163,11 +165,13 @@ LmForceLayoutStepper >> step [
 	self addRepulsionTo: forces.
 	self addSpringsTo: forces.
 	self addGravityTo: forces.
+	layout addBoundaryForcesTo: forces at: positions in: level.
 	level nodes do: [ :each |
 		| velocity |
 		velocity := (velocities at: each) + ((forces at: each) * alpha) * layout friction.
 		velocities at: each put: velocity.
 		positions at: each put: (positions at: each) + velocity ].
+	layout constrainCenters: positions in: level.
 	alpha := alpha * (1 - decay).
 	stepCount := stepCount + 1
 ]

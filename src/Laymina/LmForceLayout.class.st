@@ -188,6 +188,13 @@ LmForceLayout class >> sampleSmall [
 	^ self sampleOn: self ringOfTwelve
 ]
 
+{ #category : 'simulating' }
+LmForceLayout >> addBoundaryForcesTo: aDictionary at: aDictionaryOfCenters in: aLevel [
+	"Hook of the simulation: add to the force of each node of aLevel (aDictionary) the force keeping it in my area, given the current centers. I have no boundary."
+
+	
+]
+
 { #category : 'accessing' }
 LmForceLayout >> alpha [
 
@@ -210,6 +217,13 @@ LmForceLayout >> charge [
 LmForceLayout >> charge: aNumber [
 
 	charge := aNumber
+]
+
+{ #category : 'simulating' }
+LmForceLayout >> constrainCenters: aDictionaryOfCenters in: aLevel [
+	"Hook of the simulation: move the centers of the nodes of aLevel back into my area after each step. I have no boundary."
+
+	
 ]
 
 { #category : 'accessing' }
