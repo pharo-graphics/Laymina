@@ -106,6 +106,12 @@ LmGridLayout class >> parametersOn: aBuilder [
 		help: 'Where a node lower than its row goes: top, center or bottom.'
 ]
 
+{ #category : 'describing' }
+LmGridLayout class >> usesEdges [
+
+	^ false
+]
+
 { #category : 'placing' }
 LmGridLayout >> columnCountFor: aNodeCount [
 	"Answer how many columns a grid of aNodeCount nodes has."

@@ -146,6 +146,30 @@ LmForceLayout class >> parametersOn: aBuilder [
 		help: 'Seed of the random start positions: the same seed gives the same layout.'
 ]
 
+{ #category : 'samples' }
+LmForceLayout class >> sampleLarge [
+	"Answer the classes of Bloc that reference each other, several hundred small boxes."
+
+	^ self sampleOn: (self referenceGraphOf: (self classesReferencingEachOtherIn: 'Bloc' asPackage) sizedBy: [ :each | 10 @ 10 ])
+]
+
+{ #category : 'samples' }
+LmForceLayout class >> sampleMedium [
+	"Answer the classes of Laymina that reference each other."
+
+	^ self sampleOn:
+		  (self
+			   referenceGraphOf: (self classesReferencingEachOtherIn: 'Laymina' asPackage)
+			   sizedBy: [ :each | self labelExtentOf: each ])
+]
+
+{ #category : 'samples' }
+LmForceLayout class >> sampleSmall [
+	"Answer a ring of twelve numbers with two chords."
+
+	^ self sampleOn: self ringOfTwelve
+]
+
 { #category : 'accessing' }
 LmForceLayout >> charge [
 

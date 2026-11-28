@@ -1,7 +1,7 @@
 "
 I show a Laymina graph with Bloc: I create an element per node and per edge, measure the leaf elements to size their nodes, lay the graph out and move the elements where the result says. Elements of children are nested in the element of their compound node, and each edge element lives in the element of the deepest container holding both ends, so it moves with it.
 
-I fill my `LmGraph` from domain models (`nodes:`, `nodes:children:`, `edgesFrom:`, `edgesToAll:`); shapes are blocks (`nodeShape:`, `compoundShape:`, `edgeShape:`) with plain defaults.
+I fill my `LmGraph` from domain models (`nodes:`, `nodes:children:`, `edgesFrom:`, `edgesToAll:`); shapes are blocks (`nodeShape:`, `compoundShape:`, `edgeShape:`) with plain defaults. `on:` draws an existing graph instead, each leaf a labeled box of the extent of its node (the samples of the layouts, `LmLayout class>>sampleSmall`).
 
 ## Examples
 
@@ -35,7 +35,7 @@ LmBlocGraphBuilder exampleNestedLayoutsLarge
 
 1. A user creates me, adds models and edges, chooses layouts (`layout:`, or on nodes of `graph`) and shapes.
 2. `build` answers the container element, to add to a space or another element.
-3. After changing layouts or element contents, `relayout` measures and places everything again; nothing is animated in v1.
+3. After changing layouts or element contents, `relayout` measures and places everything again, and removes the elements of edges the result hides (`LmLayoutResult>>showsEdge:`); nothing is animated in v1.
 4. `elementFor:`, `edgeElementFor:` and `result` give access to what I built.
 
 ## Implementation Notes
@@ -59,29 +59,6 @@ Class {
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
 }
-
-{ #category : 'private - demo' }
-LmBlocGraphBuilder class >> blocPackageNames [
-	"Answer the names of the Bloc packages of the image, tests, examples and demos excluded, sorted."
-
-	^ (PackageOrganizer default packages
-		   select: [ :each |
-			   (each name beginsWith: 'Bloc') and: [
-				   #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ]
-		   thenCollect: [ :each | each name ]) asSortedCollection
-]
-
-{ #category : 'private - demo' }
-LmBlocGraphBuilder class >> classesReferencingEachOtherIn: aPackage [
-	"Answer the classes of aPackage that reference, or are referenced by, another class of aPackage, sorted by name."
-
-	| classes referenced |
-	classes := aPackage definedClasses asSortedCollection: [ :a :b | a name <= b name ].
-	referenced := IdentitySet new.
-	classes do: [ :each | referenced addAll: ((self referencedClassesOf: each) select: [ :other | other package == aPackage ]) ].
-	^ classes select: [ :each |
-		  (referenced includes: each) or: [ (self referencedClassesOf: each) anySatisfy: [ :other | other package == aPackage ] ] ]
-]
 
 { #category : 'examples' }
 LmBlocGraphBuilder class >> exampleCircle [
@@ -198,6 +175,14 @@ LmBlocGraphBuilder class >> exampleRadialTreeLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleRectanglePack [
+	"Rectangle packing: the classes of Laymina, packed tightly."
+
+	<example>
+	^ self open: self instanceRectanglePack titled: 'Laymina: rectangle packing'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleSugiyama [
 	"Sugiyama (layered) layout: a small dependency graph; the edge closing the cycle points back up."
 
@@ -243,6 +228,14 @@ LmBlocGraphBuilder class >> exampleTreeLeftRightLarge [
 
 	<example>
 	^ self open: self instanceTreeLeftRightLarge titled: 'Laymina: tree left to right, large (collection classes)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleTreeMap [
+	"Treemap layout: the package tags of Laymina holding their classes, sized by their number of methods."
+
+	<example>
+	^ self open: self instanceTreeMap titled: 'Laymina: treemap'
 ]
 
 { #category : 'examples' }
@@ -376,8 +369,8 @@ LmBlocGraphBuilder class >> instanceForceLarge [
 				 ifTrue: [ Color orange ]
 				 ifFalse: [ Color blue ]);
 			yourself ].
-	builder nodes: (self classesReferencingEachOtherIn: 'Bloc' asPackage).
-	builder edgesToAll: [ :each | self referencedClassesOf: each ].
+	builder nodes: (LmLayout classesReferencingEachOtherIn: 'Bloc' asPackage).
+	builder edgesToAll: [ :each | LmLayout referencedClassesOf: each ].
 	^ builder
 ]
 
@@ -439,7 +432,7 @@ LmBlocGraphBuilder class >> instanceNestedLayoutsLarge [
 	builder edgesToAll: [ :each |
 		each isString
 			ifTrue: [ #(  ) ]
-			ifFalse: [ self referencedClassesOf: each ] ].
+			ifFalse: [ LmLayout referencedClassesOf: each ] ].
 	^ builder
 ]
 
@@ -517,6 +510,24 @@ LmBlocGraphBuilder class >> instanceRadialTreeLarge [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceRectanglePack [
+	"A builder with a rectangle packing layout: the classes of Laymina, each drawn as a box as high as its number of methods, packed tightly."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmRectanglePackLayout new
+		 gap: 4;
+		 yourself).
+	builder nodeShape: [ :aClass |
+		(builder nodeElementLabeled: aClass name)
+			constraintsDo: [ :c | c vertical exact: 20 + (aClass methods size * 2) ];
+			yourself ].
+	builder nodes: ('Laymina' asPackage definedClasses asArray sorted: [ :a :b | a name <= b name ]).
+	^ builder
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyama [
 	"A builder with a Sugiyama (layered) layout: a small dependency graph with a cycle, edges bent by a polyline router."
 
@@ -545,8 +556,8 @@ LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
 		 yourself).
 	builder router: LmPolylineRouter new.
 	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
-	builder nodes: self blocPackageNames.
-	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
+	builder nodes: LmLayout blocPackageNames.
+	builder edgesToAll: [ :each | LmLayout packageNamesUsedBy: each asPackage ].
 	^ builder
 ]
 
@@ -613,8 +624,8 @@ LmBlocGraphBuilder class >> instanceTreeDeepestParentsLarge [
 		 verticalGap: 60;
 		 yourself).
 	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
-	builder nodes: self blocPackageNames.
-	builder edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
+	builder nodes: LmLayout blocPackageNames.
+	builder edgesToAll: [ :each | LmLayout packageNamesUsedBy: each asPackage ].
 	^ builder
 ]
 
@@ -632,6 +643,26 @@ LmBlocGraphBuilder class >> instanceTreeLeftRightLarge [
 		 yourself).
 	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
 	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceTreeMap [
+	"A builder with a treemap layout: the package tags of Laymina holding their classes, each class with an area proportional to its number of methods."
+
+	<sampleInstance>
+	| builder package |
+	builder := self new.
+	package := 'Laymina' asPackage.
+	builder layout: (LmTreeMapLayout new
+		 extent: 900 @ 600;
+		 weight: [ :aClass | aClass methods size max: 1 ];
+		 yourself).
+	builder nodes: (package tags collect: [ :each | each name asString ] as: Array) sorted children: [ :each |
+		each isString
+			ifTrue: [ (package tagNamed: each) classes asArray sorted: [ :a :b | a name <= b name ] ]
+			ifFalse: [ #(  ) ] ].
+	builder graph nodes do: [ :each | each isLeaf ifFalse: [ each padding: 18 ] ].
 	^ builder
 ]
 
@@ -666,6 +697,13 @@ LmBlocGraphBuilder class >> lay: aBuilder pipelineIn: anOrientation [
 		aBuilder graph addEdgeFromModel: anOrientation -> pair first toModel: anOrientation -> pair last ]
 ]
 
+{ #category : 'instance creation' }
+LmBlocGraphBuilder class >> on: aGraph [
+	"Answer a builder drawing aGraph as it is, with its layout: each leaf a box of the extent of its node showing its model, each compound node a box labeled by its model."
+
+	^ self new setGraph: aGraph
+]
+
 { #category : 'private - demo' }
 LmBlocGraphBuilder class >> open: aBuilder titled: aString [
 	"Build aBuilder on a white background with a margin and open it in a space titled aString. The space is at least 800 @ 600; a graph larger than 1400 @ 900 is scaled down to fit."
@@ -695,22 +733,6 @@ LmBlocGraphBuilder class >> open: aBuilder titled: aString [
 	space extent: (frame extent + 80 max: 800 @ 600).
 	space root addChild: root.
 	^ space show
-]
-
-{ #category : 'private - demo' }
-LmBlocGraphBuilder class >> packageNamesUsedBy: aPackage [
-	"Answer the names of the packages defining a class referenced by a method of aPackage, other than aPackage, sorted."
-
-	^ (((aPackage methods flatCollect: [ :each | each referencedClasses ]) collect: [ :each | each package name ] as: Set)
-		   copyWithout: aPackage name) asSortedCollection
-]
-
-{ #category : 'private - demo' }
-LmBlocGraphBuilder class >> referencedClassesOf: aClass [
-	"Answer the classes referenced by the methods of aClass and of its metaclass, other than aClass, sorted by name."
-
-	^ ((aClass methods , aClass class methods flatCollect: [ :each | each referencedClasses ]) asSet reject: [ :each |
-		   each == aClass ]) asSortedCollection: [ :a :b | a name <= b name ]
 ]
 
 { #category : 'building' }
@@ -883,6 +905,16 @@ LmBlocGraphBuilder >> nodeElementLabeled: aString [
 		  yourself
 ]
 
+{ #category : 'defaults' }
+LmBlocGraphBuilder >> nodeElementLabeled: aString extent: aPoint [
+	"Answer the default leaf element of extent aPoint showing aString, cut at its border when it does not fit."
+
+	^ (self nodeElementLabeled: aString)
+		  extent: aPoint;
+		  clipChildren: true;
+		  yourself
+]
+
 { #category : 'accessing' }
 LmBlocGraphBuilder >> nodeShape: aBlock [
 	"aBlock answers the element of a leaf model; it is measured to give the extent of its node."
@@ -906,12 +938,13 @@ LmBlocGraphBuilder >> nodes: aCollection children: aBlock [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: aNode [
+	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own."
 
 	| element bounds |
 	element := nodeElements at: aNode.
 	bounds := result boundsOf: aNode.
 	element position: bounds origin.
-	aNode isLeaf ifFalse: [ element extent: bounds extent ]
+	(aNode isLeaf not or: [ bounds extent ~= aNode extent ]) ifTrue: [ element extent: bounds extent ]
 ]
 
 { #category : 'private' }
@@ -934,13 +967,16 @@ LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
 
 { #category : 'building' }
 LmBlocGraphBuilder >> relayout [
-	"Measure the leaf elements again, lay the graph out and move the elements. Nothing is animated; positions show after the next Bloc layout pass."
+	"Measure the leaf elements again, lay the graph out and move the elements; the element of an edge the result does not show is taken out. Nothing is animated; positions show after the next Bloc layout pass."
 
 	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
 	result := graph computeLayout.
 	container extent: result extent.
 	graph nodes do: [ :each | self place: each ].
-	graph edges do: [ :each | self place: (edgeElements at: each) along: (result routeOf: each) ]
+	graph edges do: [ :each |
+		(result showsEdge: each)
+			ifTrue: [ self place: (edgeElements at: each) along: (result routeOf: each) ]
+			ifFalse: [ (edgeElements at: each) removeFromParent ] ]
 ]
 
 { #category : 'accessing' }
@@ -954,4 +990,12 @@ LmBlocGraphBuilder >> result [
 LmBlocGraphBuilder >> router: aRouter [
 
 	graph router: aRouter
+]
+
+{ #category : 'initialization' }
+LmBlocGraphBuilder >> setGraph: aGraph [
+
+	graph := aGraph.
+	nodeShape := [ :model | self nodeElementLabeled: model asString extent: (graph nodeFor: model) extent ].
+	compoundShape := [ :model | self compoundElementLabeled: model asString ]
 ]

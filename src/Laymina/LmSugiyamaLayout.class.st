@@ -189,6 +189,27 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.'
 ]
 
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleLarge [
+	"Answer the classes of Bloc that reference each other, several hundred small boxes, with an edge from each class to each class it references."
+
+	^ self sampleOn: (self referenceGraphOf: (self classesReferencingEachOtherIn: 'Bloc' asPackage) sizedBy: [ :each | 10 @ 10 ])
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleMedium [
+	"Answer the Bloc packages, with an edge from each package to each package it uses."
+
+	^ self sampleOn: self packageDependencies
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleSmall [
+	"Answer a small graph that is not a tree: two roots, a node with two parents, a cycle and a loop."
+
+	^ self sampleOn: self notATreeGraph
+]
+
 { #category : 'private' }
 LmSugiyamaLayout >> bendsOf: anEdge in: aLayering mapping: aMapping [
 	"Answer the dummy vertices anEdge goes through, from its source to its target."

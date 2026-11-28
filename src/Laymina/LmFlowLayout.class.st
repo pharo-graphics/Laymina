@@ -89,6 +89,12 @@ LmFlowLayout class >> parametersOn: aBuilder [
 		help: 'Where a node lower than its row goes: top, center or bottom.'
 ]
 
+{ #category : 'describing' }
+LmFlowLayout class >> usesEdges [
+
+	^ false
+]
+
 { #category : 'accessing' }
 LmFlowLayout >> alignment [
 

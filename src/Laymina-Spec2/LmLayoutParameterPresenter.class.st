@@ -45,11 +45,12 @@ LmLayoutParameterPresenter class >> instanceGraphLayout [
 
 { #category : 'initialization' }
 LmLayoutParameterPresenter >> initializeInput [
+	"The choices leave out the layouts that size their nodes (a treemap): they lay out a container, not the level another layout gives them."
 
 	nestedEditors := #(  ).
 	input := self newDropList.
 	input display: [ :each | each layoutName ].
-	input items: LmLayout namedLayoutClasses asArray.
+	input items: (LmLayout namedLayoutClasses reject: [ :each | each new sizesNodes ]) asArray.
 	input whenSelectedItemChangedDo: [ :each | self layoutClassChosen: each ]
 ]
 

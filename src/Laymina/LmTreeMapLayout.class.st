@@ -1,0 +1,204 @@
+"
+I fill a rectangle of a given `extent` with the nodes of a container and all the nodes below them: each node gets an area proportional to its weight, and the children of a node share its box, inside its padding (squarified treemap). Edges are ignored for placement, and hidden unless `showEdges` is set. See `LmLayout` for what all layouts share.
+
+## Examples
+
+```
+LmTreeMapLayout exampleNestedPackages.
+LmBlocGraphBuilder exampleTreeMap
+```
+
+## Design Rationale
+
+- **I size the nodes.** Other layouts place nodes of a given extent; I decide the extents, top-down from mine. So I answer true to `sizesNodes`, and `LmLayoutEngine` gives me the whole subtree of my container (`boundsOfDescendantsOf:`) instead of laying it out bottom-up. The layouts of the descendants are not used.
+- **The hierarchy is the nesting of the graph.** Roassal's `RSTreeMapLayout` keeps the tree aside, in properties of flat shapes; I use the compound nodes of Laymina, so a treemap is drawn as boxes in boxes and no other tree is needed.
+- **The padding of a node is its inset**: its children fill its box inside its padding, which leaves room for its label.
+- **Weights are given for leaves only**, by a block on their model (`weight:`, 1 by default); a node with children weighs the sum of their weights, so the areas always add up.
+- **Edges are hidden by default** (`showsEdges`): the nesting already shows the hierarchy, and edges drawn across the boxes only clutter it. `LmLayoutEngine` neither routes the edges between my nodes nor puts them in the result.
+- I cannot place a level for another layout (`LmComponentsLayout`): `place:` signals an error, and the layout editor of the studio does not offer me there.
+
+## Usage
+
+1. Users create me (`LmTreeMapLayout new`), set my extent and weight block, and give me to a container with `LmNodeContainer>>layout:`, usually the graph.
+2. My parameters, described by `parameters`: `extent` (600 @ 400), the width and height the nodes fill; `showEdges` (false), whether the edges between my nodes are drawn. `weight:` is not a parameter: a block cannot be edited in a form.
+3. `LmLayoutEngine>>layOut:` sends me `boundsOfDescendantsOf:`, which an `LmTreeMapRun` computes. The container then takes my extent and its padding around it.
+4. `LmBlocGraphBuilder>>place:` gives the leaf elements the extents I computed.
+
+## Invariants and Assumptions
+
+- The leaves of a node tile its box inside its padding; a leaf of weight 0 (or less) gets an empty box.
+- Nodes have no extent of their own here: the one given at their creation is ignored.
+"
+Class {
+	#name : 'LmTreeMapLayout',
+	#superclass : 'LmLayout',
+	#instVars : [
+		'extent',
+		'weight',
+		'showEdges'
+	],
+	#category : 'Laymina-Layouts',
+	#package : 'Laymina',
+	#tag : 'Layouts'
+}
+
+{ #category : 'describing' }
+LmTreeMapLayout class >> description [
+
+	^ 'Fills a rectangle with the nodes, each with an area proportional to its weight; the children of a node fill it, inside its padding (squarified treemap). Edges are ignored.'
+]
+
+{ #category : 'examples' }
+LmTreeMapLayout class >> exampleNestedPackages [
+	"Inspect packages holding classes laid out as a treemap: each package box shares its area among its classes."
+
+	<example>
+	| graph |
+	graph := LmGraph instanceNestedPackages.
+	graph layout: self instanceSmall.
+	^ graph computeLayout inspect
+]
+
+{ #category : 'instances' }
+LmTreeMapLayout class >> instanceSmall [
+	"A treemap filling 300 @ 200, each leaf weighing 1."
+
+	<sampleInstance>
+	^ self new
+		  extent: 300 @ 200;
+		  yourself
+]
+
+{ #category : 'describing' }
+LmTreeMapLayout class >> layoutName [
+
+	^ 'Treemap'
+]
+
+{ #category : 'describing' }
+LmTreeMapLayout class >> parametersOn: aBuilder [
+
+	super parametersOn: aBuilder.
+	(aBuilder point: #extent)
+		label: 'Extent';
+		default: 600 @ 400;
+		help: 'Width and height of the rectangle the nodes fill.'.
+	(aBuilder boolean: #showEdges)
+		label: 'Show edges';
+		default: false;
+		help: 'Draw the edges between the nodes of the treemap; the nesting already shows the hierarchy.'
+]
+
+{ #category : 'samples' }
+LmTreeMapLayout class >> sampleLarge [
+	"Answer the Bloc packages holding their classes, more than a thousand, weighted by their number of methods."
+
+	^ self sampleOn: (self groupedClasses: self blocClassesByPackage)
+]
+
+{ #category : 'private - demo' }
+LmTreeMapLayout class >> sampleLayout [
+
+	^ self new
+		  extent: 900 @ 600;
+		  weight: [ :aClass | aClass methods size max: 1 ];
+		  yourself
+]
+
+{ #category : 'samples' }
+LmTreeMapLayout class >> sampleMedium [
+	"Answer the Collections packages holding their classes, weighted by their number of methods."
+
+	^ self sampleOn: (self groupedClasses: self collectionClassesByPackage)
+]
+
+{ #category : 'samples' }
+LmTreeMapLayout class >> sampleSmall [
+	"Answer the package tags of Laymina holding their classes, weighted by their number of methods."
+
+	^ self sampleOn: (self groupedClasses: self layminaClassesByTag)
+]
+
+{ #category : 'describing' }
+LmTreeMapLayout class >> usesEdges [
+
+	^ false
+]
+
+{ #category : 'placing' }
+LmTreeMapLayout >> boundsOfDescendantsOf: aContainer [
+	"Answer the bounds of every node below aContainer, each relative to its parent."
+
+	^ (LmTreeMapRun on: aContainer layout: self) bounds
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> extent [
+	"Answer the extent of the rectangle my nodes fill."
+
+	^ extent
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> extent: aPoint [
+
+	extent := aPoint
+]
+
+{ #category : 'initialization' }
+LmTreeMapLayout >> initialize [
+
+	super initialize.
+	weight := [ :model | 1 ]
+]
+
+{ #category : 'placing' }
+LmTreeMapLayout >> place: aLevel [
+	"I decide the extents of the nodes, which a placement cannot do: LmLayoutEngine sends me boundsOfDescendantsOf: instead."
+
+	^ self error: 'A treemap sizes its nodes: give it to a container (LmNodeContainer>>layout:), not to another layout.'
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> showEdges [
+
+	^ showEdges
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> showEdges: aBoolean [
+
+	showEdges := aBoolean
+]
+
+{ #category : 'testing' }
+LmTreeMapLayout >> showsEdges [
+
+	^ showEdges
+]
+
+{ #category : 'testing' }
+LmTreeMapLayout >> sizesNodes [
+
+	^ true
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> weight [
+
+	^ weight
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> weight: aBlock [
+	"aBlock answers the weight of the model of a leaf; a node with children weighs the sum of their weights. Each leaf weighs 1 by default."
+
+	weight := aBlock
+]
+
+{ #category : 'weighing' }
+LmTreeMapLayout >> weightOfLeaf: aNode [
+	"Answer the weight of aNode, a leaf; a negative weight counts as 0."
+
+	^ (weight value: aNode model) max: 0
+]

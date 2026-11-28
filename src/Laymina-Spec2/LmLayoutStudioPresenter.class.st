@@ -1,5 +1,5 @@
 "
-I am the layout studio: I list the layouts a user can choose, show the description of the selected one and a table of its parameters with an editor for each, and draw a sample graph laid out with it in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took, so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
+I am the layout studio: I list the layouts a user can choose, show the description of the selected one and a table of its parameters with an editor for each, and draw a sample of the layout, small, medium or large, in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took, so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
 
 ## Examples
 
@@ -13,15 +13,15 @@ LmLayoutStudioPresenter exampleGrid
 - **Generic.** I know no layout: a layout class appears in my list when it answers a `layoutName` (`LmLayout class>>namedLayoutClasses`), and its editors come from its `parametersOn:`, described to an `LmParameterFormBuilder`. A new layout or a new parameter shows up without changing me.
 - **Parameters in a tree table.** Each row is an editor: its label in the first column, its input in the second. A layout parameter is a row whose children are the editors of the parameters of that layout (`LmParameterPresenter>>nestedEditors`), all expanded, so layouts made of layouts (`LmComponentsLayout`) are tuned at any depth in little room.
 - **The rows are rebuilt only when they change**, that is when a nested layout gets another class. A plain value change keeps the table, so an input keeps the focus while a user types in it.
-- **Samples come from the Bloc adapter.** A sample is a label associated with an `LmBlocGraphBuilder` class-side `instance…` method answering a builder of a graph; I replace its layout with the edited one. A new builder is asked at each drawing, since a builder is built once.
+- **Each layout brings its samples.** The layout class answers a graph of each size (`LmLayout class>>sampleSmall`, `sampleMedium`, `sampleLarge`), chosen to show it off and laid out with an instance tuned for it. I edit that instance, and draw the graph through `LmBlocGraphBuilder class>>on:`, a new builder at each drawing since a builder is built once.
 - **Spec for the form, a `BlSpace` for the drawing.** My widgets are plain Spec presenters, and the graph is drawn as a live Bloc element in a `BlSpace` of its own. So I work with any Spec backend, and Laymina-Spec2 needs no bridge between Spec and Bloc. The drawing is scaled down to fit the space, never enlarged.
-- **A new layout per choice.** Choosing a layout class edits a new instance with the default parameters; the previous one is dropped.
+- **A new sample per choice.** Choosing a layout class or a size takes a new sample, and edits its layout with the parameters the sample came with; the previous edits are dropped.
 
 ## Usage
 
 1. Users open me with `LmLayoutStudioPresenter new open` or from the Tools entry of the world menu (`LmLayoutStudioPresenter class>>menuCommandOn:`).
 2. Opening my window shows the preview space; closing it closes the space.
-3. `selectLayoutClass:` and `selectSample:` do from code what the lists do; `editedLayout`, `editors`, `parametersTable`, `previewElement` and `drawingTimeText` answer what I show.
+3. `selectLayoutClass:` and `selectSampleSize:` do from code what the lists do; `sampleGraph`, `editedLayout`, `editors`, `parametersTable`, `previewElement` and `drawingTimeText` answer what I show.
 4. I keep the edited layout as long as I am open; nothing else refers to it.
 
 ## Implementation Notes
@@ -36,7 +36,6 @@ Class {
 	#superclass : 'SpPresenter',
 	#instVars : [
 		'layoutList',
-		'sampleList',
 		'descriptionText',
 		'editors',
 		'editedLayout',
@@ -44,7 +43,9 @@ Class {
 		'previewElement',
 		'drawingTimeLabel',
 		'parametersTable',
-		'shownEditors'
+		'shownEditors',
+		'sampleGraph',
+		'sizeList'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -77,14 +78,12 @@ LmLayoutStudioPresenter class >> instanceDefault [
 
 { #category : 'instances' }
 LmLayoutStudioPresenter class >> instanceGrid [
-	"A studio editing a grid layout on boxes of different heights, where alignments show."
+	"A studio editing a grid layout on its small sample, boxes of different heights where alignments show."
 
 	<sampleInstance>
-	| studio |
-	studio := self new.
-	studio selectLayoutClass: LmGridLayout.
-	studio selectSample: studio samples second.
-	^ studio
+	^ self new
+		  selectLayoutClass: LmGridLayout;
+		  yourself
 ]
 
 { #category : 'world menu' }
@@ -123,20 +122,22 @@ LmLayoutStudioPresenter >> defaultLayout [
 		  spacing: 6;
 		  add: layoutList height: 220;
 		  add: descriptionText height: 110;
-		  add: sampleList expand: false;
-		  add: drawingTimeLabel expand: false;
+		  add: (SpBoxLayout newLeftToRight
+			   spacing: 8;
+			   add: sizeList width: 120;
+			   add: drawingTimeLabel;
+			   yourself)
+		  expand: false;
 		  add: parametersTable;
 		  yourself
 ]
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> drawPreview [
-	"Lay out the selected sample with the edited layout, show it in the preview space and tell how long it took."
+	"Lay out the sample with the edited layout, show it in the preview space and tell how long it took."
 
-	| builder milliseconds |
-	builder := LmBlocGraphBuilder perform: sampleList selectedItem value.
-	builder layout: editedLayout.
-	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: builder ].
+	| milliseconds |
+	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: (LmBlocGraphBuilder on: sampleGraph) ].
 	previewSpace root
 		removeChildren;
 		addChild: (self fittingElementOn: previewElement).
@@ -189,21 +190,21 @@ LmLayoutStudioPresenter >> fittingElementOn: anElement [
 LmLayoutStudioPresenter >> initializePresenters [
 
 	editors := #(  ).
+	sizeList := self newDropList.
+	sizeList
+		items: #( #sampleSmall #sampleMedium #sampleLarge );
+		display: [ :each | each allButFirst: 'sample' size ].
 	layoutList := self newList.
 	layoutList
 		items: LmLayout namedLayoutClasses asArray;
 		display: [ :each | each layoutName ].
-	sampleList := self newDropList.
-	sampleList
-		items: self samples;
-		display: [ :each | each key ].
 	descriptionText := self newText.
 	descriptionText beNotEditable.
 	parametersTable := self newParametersTable.
 	drawingTimeLabel := self newLabel.
 	previewSpace := self newPreviewSpace.
 	layoutList whenSelectedItemChangedDo: [ :each | self layoutClassChosen: each ].
-	sampleList whenSelectedItemChangedDo: [ :each | self drawPreview ].
+	sizeList whenSelectedItemChangedDo: [ :each | self showSample ].
 	self selectLayoutClass: LmTreeLayout
 ]
 
@@ -220,12 +221,10 @@ LmLayoutStudioPresenter >> initializeWindow: aWindowPresenter [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> layoutClassChosen: aClass [
-	"A user chose aClass: edit a new layout of that class and draw the sample with it."
+	"A user chose aClass: show its description and its sample of the chosen size."
 
-	editedLayout := aClass new.
 	descriptionText text: aClass description.
-	self showEditors.
-	self drawPreview
+	self showSample
 ]
 
 { #category : 'private' }
@@ -289,30 +288,24 @@ LmLayoutStudioPresenter >> previewSpace [
 ]
 
 { #category : 'accessing' }
-LmLayoutStudioPresenter >> samples [
-	"Answer the graphs a user can lay out: labels associated with the LmBlocGraphBuilder methods answering a builder of each graph."
+LmLayoutStudioPresenter >> sampleGraph [
+	"Answer the graph drawn, a sample of the chosen layout class, whose layout I edit."
 
-	^ {
-		  ('Ten collection classes' -> #instanceTree).
-		  ('Ten collection classes, as high as their methods' -> #instanceNonLayeredTree).
-		  ('Collection classes' -> #instanceTreeLeftRightLarge).
-		  ('Laymina class hierarchies' -> #instanceComponents).
-		  ('Ring of twelve numbers with chords' -> #instanceForce).
-		  ('Bloc classes referencing each other' -> #instanceForceLarge).
-		  ('Bloc package dependencies' -> #instanceSugiyamaLeftRightLarge) }
+	^ sampleGraph
 ]
 
 { #category : 'api - selecting' }
 LmLayoutStudioPresenter >> selectLayoutClass: aClass [
-	"Edit a new layout of aClass, with its default parameters."
+	"Edit the layout of the sample of aClass, of the chosen size."
 
 	layoutList selectItem: aClass
 ]
 
 { #category : 'api - selecting' }
-LmLayoutStudioPresenter >> selectSample: anAssociation [
+LmLayoutStudioPresenter >> selectSampleSize: aSelector [
+	"Show the sample answered by aSelector, #sampleSmall, #sampleMedium or #sampleLarge, of the chosen layout class."
 
-	sampleList selectItem: anAssociation
+	sizeList selectItem: aSelector
 ]
 
 { #category : 'private' }
@@ -333,4 +326,14 @@ LmLayoutStudioPresenter >> showParametersTable [
 	shownEditors := self allEditors.
 	parametersTable roots: editors.
 	parametersTable expandAll
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> showSample [
+	"Take the sample of the chosen layout class and size, edit its layout and draw it."
+
+	sampleGraph := layoutList selectedItem perform: sizeList selectedItem.
+	editedLayout := sampleGraph layout.
+	self showEditors.
+	self drawPreview
 ]

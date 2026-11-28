@@ -172,6 +172,15 @@ LmParameterPresenterTest >> testEnteringAPointSetsTheEditedObject [
 ]
 
 { #category : 'tests' }
+LmParameterPresenterTest >> testLayoutChoicesLeaveOutLayoutsThatSizeNodes [
+
+	| editor |
+	editor := self editorOf: #componentLayout in: LmComponentsLayout new.
+	self deny: (editor input items includes: LmTreeMapLayout).
+	self assert: (editor input items includes: LmRectanglePackLayout)
+]
+
+{ #category : 'tests' }
 LmParameterPresenterTest >> testLayoutEditorShowsTheParametersOfItsLayout [
 
 	| editor |

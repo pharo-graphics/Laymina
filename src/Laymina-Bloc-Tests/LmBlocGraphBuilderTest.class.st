@@ -25,6 +25,33 @@ LmBlocGraphBuilderTest >> builderWithBoxes [
 ]
 
 { #category : 'tests' }
+LmBlocGraphBuilderTest >> testBuilderOnAGraphKeepsTheExtentsOfItsNodes [
+
+	| graph builder |
+	graph := LmGraph new.
+	graph addNode: #a extent: 50 @ 30.
+	graph addNode: #b extent: 8 @ 8.
+	builder := LmBlocGraphBuilder on: graph.
+	builder build forceLayout.
+	self assert: (builder elementFor: #a) extent equals: 50 @ 30.
+	self assert: (builder elementFor: #b) extent equals: 8 @ 8
+]
+
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> testBuilderOnAGraphUsesItsLayout [
+
+	| graph builder |
+	graph := LmGraph new.
+	graph layout: (LmVerticalLineLayout new
+		 gap: 5;
+		 yourself).
+	graph nodes: #( #a #b ) extent: [ :each | 20 @ 10 ].
+	builder := LmBlocGraphBuilder on: graph.
+	builder build forceLayout.
+	self assert: (builder elementFor: #b) position equals: 0 @ 15
+]
+
+{ #category : 'tests' }
 LmBlocGraphBuilderTest >> testChildElementsLiveInTheirCompoundElement [
 
 	| builder parent |
@@ -90,6 +117,33 @@ LmBlocGraphBuilderTest >> testElementsArePlacedAsTheResultSays [
 	builder build forceLayout.
 	self assert: (builder elementFor: #b) position equals: 25 @ 0.
 	self assert: builder container extent equals: 45 @ 10
+]
+
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> testHiddenEdgeHasNoElementInTheGraph [
+
+	| builder |
+	builder := self builderWithBoxes.
+	builder layout: (LmTreeMapLayout new
+		 extent: 200 @ 100;
+		 yourself).
+	builder nodes: #( #a #b ).
+	builder graph addEdgeFromModel: #a toModel: #b.
+	builder build.
+	self deny: (builder edgeElementFor: builder graph edges first) hasParent
+]
+
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> testLeafElementTakesTheExtentATreeMapGivesIt [
+
+	| builder |
+	builder := self builderWithBoxes.
+	builder layout: (LmTreeMapLayout new
+		 extent: 200 @ 100;
+		 yourself).
+	builder nodes: #( #a #b ).
+	builder build forceLayout.
+	self assert: (builder elementFor: #b) extent equals: 100 @ 100
 ]
 
 { #category : 'tests' }

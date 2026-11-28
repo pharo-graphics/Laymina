@@ -29,7 +29,7 @@ LmLayoutStudioPresenterTest >> testEditingANestedParameterDrawsThePreviewAgain [
 
 	| before arrangementEditor |
 	studio selectLayoutClass: LmComponentsLayout.
-	studio selectSample: (studio samples detect: [ :each | each value = #instanceComponents ]).
+	studio selectSampleSize: #sampleMedium.
 	before := studio previewElement.
 	arrangementEditor := studio editors detect: [ :each | each parameter selector = #arrangementLayout ].
 	(arrangementEditor nestedEditors detect: [ :each | each parameter selector = #maximumWidth ]) enter: 100.
@@ -66,11 +66,11 @@ LmLayoutStudioPresenterTest >> testEditingAParameterDrawsThePreviewAgain [
 ]
 
 { #category : 'tests' }
-LmLayoutStudioPresenterTest >> testEverySampleCanBeDrawn [
+LmLayoutStudioPresenterTest >> testEveryLayoutDrawsItsSmallSample [
 
-	studio samples do: [ :each |
-		studio selectSample: each.
-		self assert: studio previewElement hasChildren ]
+	LmLayout namedLayoutClasses do: [ :each |
+		studio selectLayoutClass: each.
+		self assert: studio previewElement hasChildren description: each name ]
 ]
 
 { #category : 'tests' }
@@ -108,6 +108,15 @@ LmLayoutStudioPresenterTest >> testSelectingALayoutEditsANewLayoutOfThatClass [
 ]
 
 { #category : 'tests' }
+LmLayoutStudioPresenterTest >> testSelectingALayoutShowsItsSample [
+
+	studio selectLayoutClass: LmTreeMapLayout.
+	self assert: studio sampleGraph nodes size equals: LmTreeMapLayout sampleSmall nodes size.
+	self assert: studio editedLayout identicalTo: studio sampleGraph layout.
+	self assert: studio editedLayout extent equals: LmTreeMapLayout sampleLayout extent
+]
+
+{ #category : 'tests' }
 LmLayoutStudioPresenterTest >> testSelectingALayoutShowsOneEditorPerParameter [
 
 	studio selectLayoutClass: LmGridLayout.
@@ -117,11 +126,12 @@ LmLayoutStudioPresenterTest >> testSelectingALayoutShowsOneEditorPerParameter [
 ]
 
 { #category : 'tests' }
-LmLayoutStudioPresenterTest >> testSelectingASampleDrawsIt [
+LmLayoutStudioPresenterTest >> testSelectingASizeDrawsTheSampleOfThatSize [
 
 	| before |
 	studio selectLayoutClass: LmGridLayout.
 	before := studio previewElement.
-	studio selectSample: studio samples last.
-	self deny: studio previewElement identicalTo: before
+	studio selectSampleSize: #sampleMedium.
+	self deny: studio previewElement identicalTo: before.
+	self assert: studio sampleGraph nodes size equals: LmGridLayout sampleMedium nodes size
 ]

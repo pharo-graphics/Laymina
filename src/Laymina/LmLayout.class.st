@@ -13,6 +13,8 @@ LmTreeLayout exampleCollectionHierarchy
 - A layout only holds parameters; the state of a computation lives in method temporaries or in a run object (`LmTreeLayoutRun`, `LmForceLayoutStepper`). One instance can therefore be shared by many containers, which is what layout inheritance does.
 - Layouts see a single level: nesting, padding and edge routing are done by `LmLayoutEngine` and `LmRouter`, so each algorithm stays small.
 - **Parameters are described to a builder.** A layout class sends one message per parameter to the `LmParameterBuilder` it receives in `parametersOn:` (`number:`, `choice:`, ...) and configures the `LmParameter` answered. `parameters` collects them with a plain builder, and `initialize` applies their defaults, so the description and the defaults cannot drift apart. A tool passes its own builder subclass to get something else from the same description (the layout studio of `Laymina-Spec2` gets editors), and the core does not know that tool.
+- **Most layouts place nodes of a given extent.** A layout that decides the extents itself (`LmTreeMapLayout`) answers true to `sizesNodes`, and `boundsOfDescendantsOf:` and `extent` instead of `place:`; `LmLayoutEngine` then lays out the whole subtree of its container top-down, and the other layouts cannot use it on a level (`LmComponentsLayout`).
+- **Each layout class shows itself.** `sampleSmall`, `sampleMedium` and `sampleLarge` answer graphs of about ten, a hundred and several hundred nodes, laid out with an instance of the class (`sampleLayout`). The graphs are built from data of the image (classes, packages) by the `private - demo` helpers I define once for all layouts. By default they are class hierarchies, or boxes of different heights for layouts that ignore edges (`usesEdges`); a subclass overrides a size when another graph shows it better (`LmTreeMapLayout class>>sampleSmall`: packages holding their classes). Samples need no toolkit.
 - Layouts are tolerant: they make a reasonable choice for graphs that do not fit them (a tree layout on a cyclic graph takes a spanning forest) and document it in their comment.
 
 ## Usage
@@ -20,6 +22,7 @@ LmTreeLayout exampleCollectionHierarchy
 1. A user creates a layout (`LmTreeLayout new`), sets parameters, and gives it to a container with `LmNodeContainer>>layout:`.
 2. `LmLayoutEngine>>layOut:` sends `place:` once per container using it.
 3. Tools read `parameters`, `layoutName` and `description`, or send `parametersOn:` with their own builder.
+4. The layout studio (`LmLayoutStudioPresenter>>showSample`) draws `sampleSmall`, `sampleMedium` or `sampleLarge` of the chosen class and edits its layout.
 
 Layouts are mutable through their parameter setters and are otherwise stateless.
 
@@ -34,6 +37,106 @@ Class {
 	#package : 'Laymina',
 	#tag : 'Layouts'
 }
+
+{ #category : 'private - demo' }
+LmLayout class >> blocClassesByPackage [
+	"Answer the names of the Bloc packages, tests, examples and demos excluded, associated with their classes: more than a thousand classes."
+
+	^ self classesByPackageNamed: self blocPackageNames
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> blocClassesInHierarchies [
+	"Answer the classes of the Bloc package having a superclass or a subclass in it, sorted by name: several hundred."
+
+	| classes inBloc |
+	classes := 'Bloc' asPackage definedClasses asArray.
+	inBloc := classes asIdentitySet.
+	^ (classes select: [ :each |
+		   (inBloc includes: each superclass) or: [ each subclasses anySatisfy: [ :subclass | inBloc includes: subclass ] ] ]) sorted: [
+		  :a
+		  :b | a name <= b name ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> blocPackageNames [
+	"Answer the names of the Bloc packages of the image, tests, examples and demos excluded, sorted."
+
+	^ (PackageOrganizer default packages
+		   select: [ :each |
+			   (each name beginsWith: 'Bloc') and: [
+				   #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ]
+		   thenCollect: [ :each | each name ]) asArray sorted
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> boxExtentOf: aClass [
+	"Answer the extent of a box showing the name of aClass, the higher the more methods it has."
+
+	^ aClass name size * 7 + 12 @ (22 + (aClass methods size sqrt * 6) rounded)
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> classBoxesOf: aCollectionOfClasses [
+	"Answer a graph of the classes without edges, each the higher the more methods it has."
+
+	^ LmGraph new
+		  nodes: aCollectionOfClasses extent: [ :each | self boxExtentOf: each ];
+		  yourself
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> classHierarchyOf: aCollectionOfClasses [
+
+	^ self classHierarchyOf: aCollectionOfClasses sizedBy: [ :each | self labelExtentOf: each ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> classHierarchyOf: aCollectionOfClasses sizedBy: aBlock [
+	"Answer a graph of the classes, of the extents aBlock answers, with an edge from each class to its subclasses."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: aCollectionOfClasses extent: aBlock.
+	graph edgesFrom: #superclass.
+	^ graph
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> classesByPackageNamed: aCollectionOfNames [
+
+	^ aCollectionOfNames asArray collect: [ :each |
+		  each -> (each asPackage definedClasses asArray sorted: [ :a :b | a name <= b name ]) ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> classesReferencingEachOtherIn: aPackage [
+	"Answer the classes of aPackage that reference, or are referenced by, another class of aPackage, sorted by name."
+
+	| classes referenced |
+	classes := aPackage definedClasses asArray sorted: [ :a :b | a name <= b name ].
+	referenced := IdentitySet new.
+	classes do: [ :each | referenced addAll: ((self referencedClassesOf: each) select: [ :other | other package == aPackage ]) ].
+	^ classes select: [ :each |
+		  (referenced includes: each) or: [ (self referencedClassesOf: each) anySatisfy: [ :other | other package == aPackage ] ] ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> collectionClasses [
+	"Answer the classes of the Collection hierarchy defined in the Collections packages, sorted by name: about sixty."
+
+	^ (Collection withAllSubclasses select: [ :each | each package name beginsWith: 'Collections' ]) asArray sorted: [ :a :b |
+		  a name <= b name ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> collectionClassesByPackage [
+	"Answer the names of the Collections packages, tests excluded, associated with their classes, sorted by name."
+
+	^ self classesByPackageNamed: (PackageOrganizer default packages
+		   select: [ :each | (each name beginsWith: 'Collections-') and: [ (each name includesSubstring: 'Test') not ] ]
+		   thenCollect: [ :each | each name ]) asArray sorted
+]
 
 { #category : 'describing' }
 LmLayout class >> description [
@@ -53,6 +156,24 @@ LmLayout class >> exampleCollectionHierarchy [
 	^ graph computeLayout inspect
 ]
 
+{ #category : 'private - demo' }
+LmLayout class >> groupedClasses: aCollectionOfAssociations [
+	"Answer a graph with a node per group (name -> classes) holding a node per class, padded to leave room for its label. Empty groups are left out: they would be leaves that are not classes."
+
+	| graph groups |
+	graph := LmGraph new.
+	groups := (aCollectionOfAssociations reject: [ :each | each value isEmpty ]) asOrderedDictionary.
+	graph
+		nodes: groups keys
+		extent: [ :each |
+			each isString
+				ifTrue: [ 0 @ 0 ]
+				ifFalse: [ self labelExtentOf: each ] ]
+		children: [ :each | groups at: each ifAbsent: [ #(  ) ] ].
+	graph nodes do: [ :each | each isLeaf ifFalse: [ each padding: 18 ] ].
+	^ graph
+]
+
 { #category : 'instances' }
 LmLayout class >> instanceDefault [
 	"A layout with the default parameters; an abstract class answers its first concrete subclass."
@@ -67,6 +188,23 @@ LmLayout class >> instanceDefault [
 LmLayout class >> isAbstract [
 
 	^ self == LmLayout
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> labelExtentOf: aClass [
+	"Answer the extent of a box showing the name of aClass."
+
+	^ aClass name size * 7 + 12 @ 22
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> layminaClassesByTag [
+	"Answer the package tags of Laymina associated with their classes, sorted by name."
+
+	| package |
+	package := 'Laymina' asPackage.
+	^ (package tags collect: [ :each | each name asString -> (each classes asArray sorted: [ :a :b | a name <= b name ]) ] as: Array)
+		  sorted: [ :a :b | a key <= b key ]
 ]
 
 { #category : 'describing' }
@@ -99,11 +237,130 @@ LmLayout class >> notATreeGraph [
 	^ graph
 ]
 
+{ #category : 'private - demo' }
+LmLayout class >> packageDependencies [
+	"Answer a graph of the Bloc packages with an edge from each package to each package it uses."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: self blocPackageNames extent: [ :each | each size * 7 + 12 @ 22 ].
+	graph edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
+	^ graph
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> packageNamesUsedBy: aPackage [
+	"Answer the names of the packages defining a class referenced by a method of aPackage, other than aPackage, sorted."
+
+	^ (((aPackage methods flatCollect: [ :each | each referencedClasses ]) collect: [ :each | each package name ] as: Set)
+		   copyWithout: aPackage name) asArray sorted
+]
+
 { #category : 'describing' }
 LmLayout class >> parametersOn: aBuilder [
 	"Describe to aBuilder what a user can tune on my instances (see LmParameterBuilder): one message per parameter, whose answer is configured with a label, a default, a range or choices and a help. Subclasses send super first, so that inherited parameters come first."
 
 	
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> referenceGraphOf: aCollectionOfClasses sizedBy: aBlock [
+	"Answer a graph of the classes, of the extents aBlock answers, with an edge from each class to each of them it references."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: aCollectionOfClasses extent: aBlock.
+	graph edgesToAll: [ :each | self referencedClassesOf: each ].
+	^ graph
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> referencedClassesOf: aClass [
+	"Answer the classes referenced by the methods of aClass and of its metaclass, other than aClass, sorted by name."
+
+	^ ((aClass methods , aClass class methods flatCollect: [ :each | each referencedClasses ]) asSet reject: [ :each |
+		   each == aClass ]) asArray sorted: [ :a :b | a name <= b name ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> ringOfTwelve [
+	"Answer a ring of the numbers 1 to 12 with two chords."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: (1 to: 12) extent: [ :each | 30 @ 22 ].
+	1 to: 12 do: [ :each | graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
+	#( #( 1 7 ) #( 3 9 ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> sampleGraphOf: aCollectionOfClasses [
+	"Answer the graph my default samples show for aCollectionOfClasses: their hierarchy, each class a box of its name, or, when my instances do not use edges, boxes of different heights."
+
+	^ self usesEdges
+		  ifTrue: [ self classHierarchyOf: aCollectionOfClasses ]
+		  ifFalse: [ self classBoxesOf: aCollectionOfClasses ]
+]
+
+{ #category : 'samples' }
+LmLayout class >> sampleLarge [
+	"Answer a graph of several hundred nodes, laid out with one of my instances."
+
+	^ self sampleOn: (self sampleGraphOf: self blocClassesInHierarchies)
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> sampleLayout [
+	"Answer the layout my samples use: my default instance; subclasses tune it for their samples."
+
+	^ self instanceDefault
+]
+
+{ #category : 'samples' }
+LmLayout class >> sampleMedium [
+	"Answer a graph of about a hundred nodes, laid out with one of my instances."
+
+	^ self sampleOn: (self sampleGraphOf: self collectionClasses)
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> sampleOn: aGraph [
+	"Give aGraph the layout of my samples and answer it."
+
+	aGraph layout: self sampleLayout.
+	^ aGraph
+]
+
+{ #category : 'samples' }
+LmLayout class >> sampleSmall [
+	"Answer a small graph, a dozen nodes, laid out with one of my instances; subclasses answer one that shows them better."
+
+	^ self sampleOn: (self sampleGraphOf: self tenCollectionClasses)
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> tenCollectionClasses [
+	"Answer ten classes of the Collection hierarchy, forming a tree."
+
+	^ {
+		  Collection.
+		  SequenceableCollection.
+		  HashedCollection.
+		  OrderedCollection.
+		  ArrayedCollection.
+		  Array.
+		  String.
+		  Set.
+		  Dictionary.
+		  IdentityDictionary }
+]
+
+{ #category : 'describing' }
+LmLayout class >> usesEdges [
+	"Answer whether my instances use the edges to place the nodes; those that do not only look at their sizes and order."
+
+	^ true
 ]
 
 { #category : 'resolving' }
@@ -134,4 +391,18 @@ LmLayout >> place: aLevel [
 	"Answer an LmPlacement giving a position to each node of aLevel. I never change aLevel nor its nodes."
 
 	^ self subclassResponsibility
+]
+
+{ #category : 'testing' }
+LmLayout >> showsEdges [
+	"Answer whether the edges joining two nodes below the container I lay out are drawn. LmLayoutEngine gives the others no route."
+
+	^ true
+]
+
+{ #category : 'testing' }
+LmLayout >> sizesNodes [
+	"Answer whether I decide the extents of the nodes I place, top-down, instead of placing nodes of a given extent. Such a layout answers boundsOfDescendantsOf: and extent; LmLayoutEngine then gives it the whole subtree of its container."
+
+	^ false
 ]

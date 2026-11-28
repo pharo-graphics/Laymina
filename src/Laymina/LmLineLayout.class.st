@@ -76,6 +76,12 @@ LmLineLayout class >> parametersOn: aBuilder [
 		help: 'How nodes of different sizes line up across the line.'
 ]
 
+{ #category : 'describing' }
+LmLineLayout class >> usesEdges [
+
+	^ false
+]
+
 { #category : 'accessing' }
 LmLineLayout >> alignment [
 

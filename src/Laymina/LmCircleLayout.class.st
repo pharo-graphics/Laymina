@@ -93,6 +93,13 @@ LmCircleLayout class >> parametersOn: aBuilder [
 		help: 'Angle in degrees of the first node; -90 puts it at the top, the next ones follow clockwise.'
 ]
 
+{ #category : 'samples' }
+LmCircleLayout class >> sampleSmall [
+	"Answer a ring of twelve numbers with two chords."
+
+	^ self sampleOn: self ringOfTwelve
+]
+
 { #category : 'private' }
 LmCircleLayout >> angleSumFor: aCollection radius: aNumber [
 	"Answer the total angle taken around a circle of radius aNumber by chords of the lengths of aCollection."

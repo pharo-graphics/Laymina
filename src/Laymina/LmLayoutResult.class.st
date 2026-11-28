@@ -1,7 +1,7 @@
 "
 I am the outcome of laying out an `LmGraph`: the bounds of every node, relative to its parent, the route of every edge, and the extent of the whole graph. Absolute bounds are computed on demand.
 
-Query me by node or by model: `boundsOf:`, `boundsOfModel:`, `absoluteBoundsOf:`, `absoluteBoundsOfModel:`, `routeOf:`, `absolutePointsOf:`.
+Query me by node or by model: `boundsOf:`, `boundsOfModel:`, `absoluteBoundsOf:`, `absoluteBoundsOfModel:`, `routeOf:`, `absolutePointsOf:`. An edge hidden by a layout has no route (`showsEdge:` answers false).
 
 ## Examples
 
@@ -142,8 +142,9 @@ LmLayoutResult >> routeOf: anEdge [
 
 { #category : 'enumerating' }
 LmLayoutResult >> routesDo: aBlock [
+	"Evaluate aBlock with the route of each shown edge, in the order of the edges of the graph."
 
-	graph edges do: [ :each | aBlock value: (routes at: each) ]
+	graph edges do: [ :each | routes at: each ifPresent: aBlock ]
 ]
 
 { #category : 'private - filling' }
@@ -178,4 +179,11 @@ LmLayoutResult >> setRoute: anEdgeRoute [
 LmLayoutResult >> setWaypoints: aSequence of: anEdge [
 
 	aSequence ifNotEmpty: [ waypoints at: anEdge put: aSequence ]
+]
+
+{ #category : 'testing' }
+LmLayoutResult >> showsEdge: anEdge [
+	"Answer whether anEdge is drawn: it has a route unless the layout of a container holding both its ends does not show edges (LmLayout>>showsEdges)."
+
+	^ routes includesKey: anEdge
 ]

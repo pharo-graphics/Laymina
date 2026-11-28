@@ -82,6 +82,13 @@ LmNonLayeredTreeLayout class >> layoutName [
 	^ 'Non-layered tree'
 ]
 
+{ #category : 'private - demo' }
+LmNonLayeredTreeLayout class >> sampleGraphOf: aCollectionOfClasses [
+	"My samples are class hierarchies whose boxes are the higher the more methods they have: the depth of a node follows the height of its parent."
+
+	^ self classHierarchyOf: aCollectionOfClasses sizedBy: [ :each | self boxExtentOf: each ]
+]
+
 { #category : 'private' }
 LmNonLayeredTreeLayout >> runClass [
 
