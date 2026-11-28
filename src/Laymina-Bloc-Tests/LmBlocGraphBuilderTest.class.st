@@ -8,6 +8,35 @@ Class {
 	#package : 'Laymina-Bloc-Tests'
 }
 
+{ #category : 'helpers' }
+LmBlocGraphBuilderTest >> arrowheadOf: aBuilder [
+
+	^ aBuilder arrowheadElementFor: aBuilder graph edges first
+]
+
+{ #category : 'helpers' }
+LmBlocGraphBuilderTest >> boundsOfArrowheadOf: aBuilder [
+	"Answer the bounds of the arrowhead of the first edge, in the coordinates of the graph element."
+
+	| arrowhead |
+	arrowhead := self arrowheadOf: aBuilder.
+	^ arrowhead parent position + arrowhead position extent: arrowhead extent
+]
+
+{ #category : 'helpers' }
+LmBlocGraphBuilderTest >> builderOnLine: aLineLayout [
+	"Answer a builder on two boxes of 20 @ 10, a and b, 30 apart along aLineLayout, with an edge from a to b."
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: (aLineLayout
+		 gap: 30;
+		 yourself).
+	graph nodes: #( #a #b ) extent: [ :each | 20 @ 10 ].
+	graph addEdgeFromModel: #a toModel: #b.
+	^ LmBlocGraphBuilder on: graph
+]
+
 { #category : 'private' }
 LmBlocGraphBuilderTest >> builderWithBoxes [
 	"Leaves are plain 20 @ 10 elements."
@@ -22,6 +51,62 @@ LmBlocGraphBuilderTest >> builderWithBoxes [
 		 gap: 5;
 		 yourself).
 	^ builder
+]
+
+{ #category : 'tests - arrowheads' }
+LmBlocGraphBuilderTest >> testArrowheadExtentGivesItsLengthAndWidth [
+
+	| builder |
+	builder := self builderOnLine: LmVerticalLineLayout new.
+	builder arrowheadExtent: 12 @ 10.
+	builder build forceLayout.
+	self assert: (self arrowheadOf: builder) extent equals: 10 @ 12
+]
+
+{ #category : 'tests - arrowheads' }
+LmBlocGraphBuilderTest >> testArrowheadPointsAlongTheLastSegment [
+
+	| vertical horizontal |
+	vertical := self builderOnLine: LmVerticalLineLayout new.
+	vertical build forceLayout.
+	horizontal := self builderOnLine: LmHorizontalLineLayout new.
+	horizontal build forceLayout.
+	self assert: (self arrowheadOf: vertical) extent equals: 6 @ 8.
+	self assert: (self arrowheadOf: horizontal) extent equals: 8 @ 6.
+	self assert: (self boundsOfArrowheadOf: horizontal) rightCenter equals: 50 @ 5
+]
+
+{ #category : 'tests - arrowheads' }
+LmBlocGraphBuilderTest >> testArrowheadTakesThePaintOfItsEdge [
+
+	| builder |
+	builder := self builderOnLine: LmVerticalLineLayout new.
+	builder edgeShape: [ :edge |
+		BlElement new
+			border: (BlBorder paint: Color red width: 2);
+			yourself ].
+	builder build.
+	self assert: (self arrowheadOf: builder) background paint color equals: Color red
+]
+
+{ #category : 'tests - arrowheads' }
+LmBlocGraphBuilderTest >> testArrowheadTipIsAtTheEndOfTheRoute [
+
+	| builder bounds |
+	builder := self builderOnLine: LmVerticalLineLayout new.
+	builder build forceLayout.
+	bounds := self boundsOfArrowheadOf: builder.
+	self assert: bounds bottomCenter equals: 10 @ 40
+]
+
+{ #category : 'tests - arrowheads' }
+LmBlocGraphBuilderTest >> testArrowheadsCanBeLeftOut [
+
+	| builder |
+	builder := self builderOnLine: LmVerticalLineLayout new.
+	builder arrowheads: false.
+	builder build.
+	self deny: (builder edgeElementFor: builder graph edges first) hasChildren
 ]
 
 { #category : 'tests' }
@@ -169,4 +254,14 @@ LmBlocGraphBuilderTest >> testRelayoutAppliesANewLayout [
 	builder relayout.
 	builder container forceLayout.
 	self assert: (builder elementFor: #b) position equals: 0 @ 15
+]
+
+{ #category : 'tests - arrowheads' }
+LmBlocGraphBuilderTest >> testRelayoutKeepsOneArrowheadPerEdge [
+
+	| builder |
+	builder := self builderOnLine: LmVerticalLineLayout new.
+	builder build.
+	builder relayout.
+	self assert: (builder edgeElementFor: builder graph edges first) childrenCount equals: 1
 ]

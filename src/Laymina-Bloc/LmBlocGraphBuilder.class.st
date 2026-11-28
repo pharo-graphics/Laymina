@@ -30,13 +30,14 @@ LmBlocGraphBuilder exampleNestedLayoutsLarge
 - Layout happens once, when asked (`build`, `relayout`), and not during each Bloc layout pass: visualization layouts are expensive and should not move nodes when a window is resized. Elements are therefore placed in containers using `BlBasicLayout`.
 - The Laymina graph stays free of Bloc: I am the only place where the two meet.
 - Edges are elements with a `BlPolylineGeometry` whose vertices are relative to the element, positioned at the bounds of the route.
+- **Arrowheads are children of their edge element**, so they move, hide and go away with it. Each is a triangle (`BlPolygonGeometry`) whose tip is the end of the route, the target side, pointing along `LmEdgeRoute>>endDirection`; its vertices are computed already turned, so no transformation is needed. It takes the paint of the border of its edge element, so a custom `edgeShape:` keeps a matching arrowhead. `arrowheads: false` leaves them out (undirected graphs); `arrowheadExtent:` sets their length and width (8 @ 6). Edge elements do not clip their children, since an arrowhead may stick out of the bounds of the route.
 
 ## Usage
 
 1. A user creates me, adds models and edges, chooses layouts (`layout:`, or on nodes of `graph`) and shapes.
 2. `build` answers the container element, to add to a space or another element.
 3. After changing layouts or element contents, `relayout` measures and places everything again, and removes the elements of edges the result hides (`LmLayoutResult>>showsEdge:`); nothing is animated in v1.
-4. `elementFor:`, `edgeElementFor:` and `result` give access to what I built.
+4. `elementFor:`, `edgeElementFor:`, `arrowheadElementFor:` and `result` give access to what I built.
 
 ## Implementation Notes
 
@@ -54,7 +55,10 @@ Class {
 		'nodeElements',
 		'edgeElements',
 		'container',
-		'result'
+		'result',
+		'arrowheadElements',
+		'arrowheadExtent',
+		'showsArrowheads'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -735,6 +739,26 @@ LmBlocGraphBuilder class >> open: aBuilder titled: aString [
 	^ space show
 ]
 
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> arrowheadElementFor: anEdge [
+
+	^ arrowheadElements at: anEdge
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> arrowheadExtent: aPoint [
+	"Set the length (x) and the width (y) of the arrowheads; 8 @ 6 by default."
+
+	arrowheadExtent := aPoint
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> arrowheads: aBoolean [
+	"Draw an arrowhead at the target end of each edge (the default), or not."
+
+	showsArrowheads := aBoolean
+]
+
 { #category : 'building' }
 LmBlocGraphBuilder >> build [
 	"Create the elements of the nodes and edges, lay them out and answer the element holding them."
@@ -744,7 +768,7 @@ LmBlocGraphBuilder >> build [
 		layout: BlBasicLayout new;
 		clipChildren: false.
 	self createElementsIn: graph parentElement: container.
-	graph edges do: [ :each | edgeElements at: each put: (edgeShape value: each) ].
+	graph edges do: [ :each | self createElementsOf: each ].
 	self relayout.
 	^ container
 ]
@@ -795,6 +819,20 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 				layout: BlBasicLayout new;
 				clipChildren: false.
 			self createElementsIn: each parentElement: element ] ]
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> createElementsOf: anEdge [
+	"Create the element of anEdge and, unless arrowheads are left out, its arrowhead as a child of it, painted like its border."
+
+	| element |
+	element := edgeShape value: anEdge.
+	element clipChildren: false.
+	edgeElements at: anEdge put: element.
+	showsArrowheads ifTrue: [
+		arrowheadElements at: anEdge put: (BlElement new
+			 background: element border paint;
+			 yourself) ]
 ]
 
 { #category : 'defaults' }
@@ -869,9 +907,12 @@ LmBlocGraphBuilder >> initialize [
 	graph := LmGraph new.
 	nodeElements := IdentityDictionary new.
 	edgeElements := IdentityDictionary new.
+	arrowheadElements := IdentityDictionary new.
 	nodeShape := [ :model | self defaultNodeElementFor: model ].
 	compoundShape := [ :model | self defaultCompoundElementFor: model ].
-	edgeShape := [ :edge | self defaultEdgeElement ]
+	edgeShape := [ :edge | self defaultEdgeElement ].
+	showsArrowheads := true.
+	arrowheadExtent := 8 @ 6
 ]
 
 { #category : 'accessing' }
@@ -949,7 +990,7 @@ LmBlocGraphBuilder >> place: aNode [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
-	"Move anEdgeElement into the element of the container of aRoute and give it a polyline through the points of aRoute."
+	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the points of aRoute, and put its arrowhead at the end."
 
 	| bounds parent |
 	bounds := aRoute bounds.
@@ -962,7 +1003,30 @@ LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
 	anEdgeElement
 		geometry: (BlPolylineGeometry vertices: (aRoute points collect: [ :each | each - bounds origin ]));
 		position: bounds origin;
-		extent: (bounds extent max: 1 @ 1)
+		extent: (bounds extent max: 1 @ 1).
+	arrowheadElements at: aRoute edge ifPresent: [ :arrowhead | self placeArrowhead: arrowhead of: anEdgeElement along: aRoute ]
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> placeArrowhead: anArrowheadElement of: anEdgeElement along: aRoute [
+	"Make anArrowheadElement a triangle whose tip is the end of aRoute and which points along its last segment, in the coordinates of anEdgeElement. A route without length gets no arrowhead."
+
+	| direction tip back side vertices box |
+	direction := aRoute endDirection.
+	direction isZero ifTrue: [ ^ anArrowheadElement removeFromParent ].
+	anArrowheadElement parent == anEdgeElement ifFalse: [ anEdgeElement addChild: anArrowheadElement ].
+	tip := aRoute points last - aRoute bounds origin.
+	back := tip - (direction * arrowheadExtent x).
+	side := direction y negated @ direction x * (arrowheadExtent y / 2).
+	vertices := {
+		            tip.
+		            (back + side).
+		            (back - side) }.
+	box := Rectangle encompassing: vertices.
+	anArrowheadElement
+		geometry: (BlPolygonGeometry vertices: (vertices collect: [ :each | each - box origin ]));
+		position: box origin;
+		extent: box extent
 ]
 
 { #category : 'building' }

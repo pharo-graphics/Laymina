@@ -11,6 +11,7 @@ LmEdgeRoute instanceAcrossPackages
 
 - Using the coordinates of the common container lets a toolkit put the edge element inside that container's element, so it moves with it.
 - v1 routes are polylines; curved segments are planned for a spline router.
+- I answer `endDirection`, the unit vector along my last segment of some length, so that a toolkit can draw an arrowhead at my target without knowing how I was routed (`LmBlocGraphBuilder>>placeArrowhead:of:along:`). A route whose points are all the same answers 0 @ 0, and gets no arrowhead.
 
 ## Usage
 
@@ -63,6 +64,17 @@ LmEdgeRoute >> container [
 LmEdgeRoute >> edge [
 
 	^ edge
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> endDirection [
+	"Answer the direction in which I reach my end point, as a vector of length 1 along my last segment of some length (for an arrowhead); 0 @ 0 when all my points are the same."
+
+	points size to: 2 by: -1 do: [ :index |
+		| vector |
+		vector := (points at: index) - (points at: index - 1).
+		vector isZero ifFalse: [ ^ vector / vector r asFloat ] ].
+	^ 0 @ 0
 ]
 
 { #category : 'accessing' }

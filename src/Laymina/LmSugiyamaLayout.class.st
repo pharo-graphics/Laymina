@@ -20,7 +20,7 @@ LmSugiyamaLayout exampleLayerers
 - **Phases are objects** so that better algorithms can replace the v1 ones without touching me, and so that each phase can be tested alone.
 - **One direction of work.** The phases always lay out top-down. For `#leftRight` and `#rightLeft`, they get a level whose node extents are transposed, and the centers and bends are then mapped back; `#bottomUp` and `#rightLeft` mirror the result. Left to right suits graphs with many nodes on one layer and wide labels.
 - **Deterministic.** Every phase follows the order of the nodes and edges in the graph and breaks ties by keeping the current order: the same graph always gives the same drawing. Changing the insertion order may change the drawing.
-- **Limits of v1.** Compound nodes are opaque boxes: an edge entering a cluster from outside is routed but does not influence the layers. Edges have no arrowheads (direction shows through the layer order). The coordinate assigner aligns nodes with the mean of their neighbors, so long edges may still zigzag. Crossing reduction is a heuristic and leaves some avoidable crossings.
+- **Limits of v1.** Compound nodes are opaque boxes: an edge entering a cluster from outside is routed but does not influence the layers. The coordinate assigner aligns nodes with the mean of their neighbors, so long edges may still zigzag. Crossing reduction is a heuristic and leaves some avoidable crossings.
 
 ## Usage
 
