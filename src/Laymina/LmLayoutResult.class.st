@@ -1,7 +1,7 @@
 "
 I am the outcome of laying out an `LmGraph`: the bounds of every node, relative to its parent, the route of every edge, and the extent of the whole graph. Absolute bounds are computed on demand.
 
-Query me by node or by model: `boundsOf:`, `boundsOfModel:`, `absoluteBoundsOf:`, `absoluteBoundsOfModel:`, `routeOf:`, `absolutePointsOf:`. An edge hidden by a layout has no route (`showsEdge:` answers false).
+Query me by node or by model: `boundsOf:`, `boundsOfModel:`, `absoluteBoundsOf:`, `absoluteBoundsOfModel:`, `routeOf:`, `absolutePointsOf:`. An edge hidden by a layout has no route (`showsEdge:` answers false). `metrics` measures the drawing I describe (`LmLayoutMetrics`: crossings, bends, edge length, area).
 
 ## Examples
 
@@ -123,6 +123,13 @@ LmLayoutResult >> extent [
 LmLayoutResult >> graph [
 
 	^ graph
+]
+
+{ #category : 'measuring' }
+LmLayoutResult >> metrics [
+	"Answer the measures of the drawing I describe (crossings, bends, edge length, area), to compare layouts and their parameters."
+
+	^ LmLayoutMetrics of: self
 ]
 
 { #category : 'accessing' }

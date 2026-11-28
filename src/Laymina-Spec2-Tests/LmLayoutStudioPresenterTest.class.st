@@ -21,7 +21,14 @@ LmLayoutStudioPresenterTest >> setUp [
 { #category : 'tests' }
 LmLayoutStudioPresenterTest >> testDrawingShowsItsTime [
 
-	self assert: (studio drawingTimeText matchesRegex: 'Drawn in \d+ ms')
+	self assert: (studio drawingTimeText matchesRegex: 'Drawn in \d+ ms; .*')
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testDrawingShowsTheMetricsOfTheSample [
+
+	studio selectLayoutClass: LmCircleLayout.
+	self assert: (studio drawingTimeText endsWith: studio sampleGraph computeLayout metrics summary)
 ]
 
 { #category : 'tests' }
@@ -63,6 +70,16 @@ LmLayoutStudioPresenterTest >> testEditingAParameterDrawsThePreviewAgain [
 	before := studio previewElement.
 	(studio editors detect: [ :each | each parameter selector = #columns ]) enter: 2.
 	self deny: studio previewElement extent equals: before extent
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testEditingAParameterUpdatesTheMetrics [
+
+	| before |
+	studio selectLayoutClass: LmCircleLayout.
+	before := studio drawingTimeText copyAfter: $;.
+	(studio editors detect: [ :each | each parameter selector = #minimumRadius ]) enter: 500.
+	self deny: (studio drawingTimeText copyAfter: $;) equals: before
 ]
 
 { #category : 'tests' }

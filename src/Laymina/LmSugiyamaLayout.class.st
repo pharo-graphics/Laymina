@@ -203,6 +203,15 @@ LmSugiyamaLayout class >> sampleMedium [
 	^ self sampleOn: self packageDependencies
 ]
 
+{ #category : 'private - demo' }
+LmSugiyamaLayout class >> sampleOn: aGraph [
+	"My samples route their edges through the bends I give long edges."
+
+	^ (super sampleOn: aGraph)
+		  router: LmPolylineRouter new;
+		  yourself
+]
+
 { #category : 'samples' }
 LmSugiyamaLayout class >> sampleSmall [
 	"Answer a small graph that is not a tree: two roots, a node with two parents, a cycle and a loop."

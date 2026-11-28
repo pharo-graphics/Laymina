@@ -1,0 +1,194 @@
+"
+I check the measures `LmLayoutMetrics` takes of a layout result: crossings, bends, edge length and area. Most tests fill a result by hand with routes of known shape, so the expected numbers are exact.
+"
+Class {
+	#name : 'LmLayoutMetricsTest',
+	#superclass : 'TestCase',
+	#category : 'Laymina-Tests',
+	#package : 'Laymina-Tests'
+}
+
+{ #category : 'helpers' }
+LmLayoutMetricsTest >> metricsOfRoutes: aCollectionOfPointArrays [
+	"Answer the metrics of a result with one edge per point array, routed through its points, in a graph of extent 100 @ 100."
+
+	| graph result |
+	graph := LmGraph new.
+	aCollectionOfPointArrays doWithIndex: [ :points :index |
+		graph addNode: index * 2 - 1 extent: 1 @ 1.
+		graph addNode: index * 2 extent: 1 @ 1.
+		graph addEdgeFromModel: index * 2 - 1 toModel: index * 2 ].
+	result := LmLayoutResult on: graph.
+	result setExtent: 100 @ 100.
+	graph edges
+		with: aCollectionOfPointArrays
+		do: [ :edge :points | result setRoute: (LmEdgeRoute edge: edge points: points container: graph) ].
+	^ result metrics
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testAreaIsTheAreaOfTheExtent [
+
+	self assert: (self metricsOfRoutes: #(  )) area equals: 10000
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testBendsAreTheTurnsOfTheRoutes [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 0).
+				 (10 @ 0).
+				 (10 @ 10).
+				 (20 @ 10) }.
+			 {
+				 (0 @ 20).
+				 (5 @ 20).
+				 (10 @ 20) } }) bends
+		equals: 2
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testCrossingRoutesCountOneCrossing [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 0).
+				 (10 @ 10) }.
+			 {
+				 (0 @ 10).
+				 (10 @ 0) } }) crossings
+		equals: 1
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testDistantRoutesDoNotCross [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 0).
+				 (10 @ 10) }.
+			 {
+				 (20 @ 0).
+				 (30 @ 10) }.
+			 {
+				 (0 @ 20).
+				 (10 @ 20) } }) crossings
+		equals: 0
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testEachCrossingOfTwoRoutesCounts [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 5).
+				 (30 @ 5) }.
+			 {
+				 (5 @ 0).
+				 (10 @ 10).
+				 (15 @ 0).
+				 (20 @ 10) } }) crossings
+		equals: 3
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testEdgeLengthSumsTheLengthsOfTheRoutes [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 0).
+				 (3 @ 4) }.
+			 {
+				 (0 @ 0).
+				 (0 @ 4).
+				 (6 @ 4) } }) edgeLength
+		equals: 15
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testHiddenEdgesAreNotMeasured [
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: #( 1 2 3 4 ) extent: [ :each | 1 @ 1 ].
+	graph addEdgeFromModel: 1 toModel: 2.
+	graph addEdgeFromModel: 3 toModel: 4.
+	result := LmLayoutResult on: graph.
+	result setExtent: 10 @ 10.
+	result setRoute: (LmEdgeRoute
+		 edge: graph edges first
+		 points: {
+			 (0 @ 0).
+			 (10 @ 10) }
+		 container: graph).
+	self assert: result metrics edgeLength equals: 200 sqrt.
+	self assert: result metrics crossings equals: 0
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testRoutesInANodeAreMeasuredInGraphCoordinates [
+
+	| graph box result |
+	graph := LmGraph new.
+	box := graph addNode: #box extent: 20 @ 20.
+	graph addNode: #a extent: 1 @ 1 in: box.
+	graph addNode: #b extent: 1 @ 1 in: box.
+	graph addNode: #c extent: 1 @ 1.
+	graph addNode: #d extent: 1 @ 1.
+	graph addEdgeFromModel: #a toModel: #b.
+	graph addEdgeFromModel: #c toModel: #d.
+	result := LmLayoutResult on: graph.
+	result setExtent: 200 @ 20.
+	result setBounds: (100 @ 0 extent: 20 @ 20) of: box.
+	result setRoute: (LmEdgeRoute
+		 edge: graph edges first
+		 points: {
+			 (0 @ 0).
+			 (10 @ 10) }
+		 container: box).
+	result setRoute: (LmEdgeRoute
+		 edge: graph edges second
+		 points: {
+			 (100 @ 10).
+			 (110 @ 0) }
+		 container: graph).
+	self assert: result metrics crossings equals: 1
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testRoutesTouchingAtAnEndDoNotCross [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 0).
+				 (10 @ 0) }.
+			 {
+				 (10 @ 0).
+				 (10 @ 10) }.
+			 {
+				 (5 @ 0).
+				 (5 @ 10) } }) crossings
+		equals: 0
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testSummaryNamesEachMeasure [
+
+	self
+		assert: (self metricsOfRoutes: {
+			 {
+				 (0 @ 0).
+				 (10 @ 10).
+				 (20 @ 0) }.
+			 {
+				 (0 @ 10).
+				 (10 @ 0) } }) summary
+		equals: '1 crossing, 1 bend, edge length 42, area 10000'
+]

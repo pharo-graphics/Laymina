@@ -1,5 +1,5 @@
 "
-I am the layout studio: I list the layouts a user can choose, show the description of the selected one and a table of its parameters with an editor for each, and draw a sample of the layout, small, medium or large, in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took, so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
+I am the layout studio: I list the layouts a user can choose, show the description of the selected one and a table of its parameters with an editor for each, and draw a sample of the layout, small, medium or large, in a separate Bloc window. Each change of a parameter draws the sample again and tells how long the drawing took and what it measures (`LmLayoutMetrics>>summary`: crossings, bends, edge length, area), so the effect and the cost of a parameter can be seen at once. I am built entirely on the class-side `parametersOn:`, `layoutName` and `description` of the layout classes.
 
 ## Examples
 
@@ -134,14 +134,17 @@ LmLayoutStudioPresenter >> defaultLayout [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> drawPreview [
-	"Lay out the sample with the edited layout, show it in the preview space and tell how long it took."
+	"Lay out the sample with the edited layout, show it in the preview space, and tell how long it took and what the drawing measures."
 
-	| milliseconds |
-	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: (LmBlocGraphBuilder on: sampleGraph) ].
+	| builder milliseconds |
+	builder := LmBlocGraphBuilder on: sampleGraph.
+	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: builder ].
 	previewSpace root
 		removeChildren;
 		addChild: (self fittingElementOn: previewElement).
-	drawingTimeLabel label: ('Drawn in {1} ms' format: { milliseconds })
+	drawingTimeLabel label: ('Drawn in {1} ms; {2}' format: {
+		 milliseconds.
+		 builder result metrics summary })
 ]
 
 { #category : 'accessing' }

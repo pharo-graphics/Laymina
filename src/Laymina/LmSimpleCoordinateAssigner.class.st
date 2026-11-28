@@ -41,7 +41,7 @@ LmSimpleCoordinateAssigner class >> instanceDefault [
 
 { #category : 'private' }
 LmSimpleCoordinateAssigner >> align: aLayer toward: aBlock separation: aSeparationBlock in: aDictionary [
-	"Move each vertex of aLayer toward the mean center of its neighbors (answered by aBlock), keeping the order and the smallest distance between neighbor centers (answered by aSeparationBlock): the result is the mean of a left-to-right and a right-to-left greedy placement, which both respect the distances."
+	"Move each vertex of aLayer toward the mean center of its neighbors (answered by aBlock), keeping the order and the smallest distance between neighbor centers (answered by aSeparationBlock): the result is the mean of a left-to-right and a right-to-left greedy placement, which both respect the distances. Means are floats: exact fractions would grow at each pass."
 
 	| wanted fromLeft fromRight |
 	aLayer ifEmpty: [ ^ self ].
@@ -50,7 +50,8 @@ LmSimpleCoordinateAssigner >> align: aLayer toward: aBlock separation: aSeparati
 		          neighbors := aBlock value: each.
 		          neighbors
 			          ifEmpty: [ aDictionary at: each ]
-			          ifNotEmpty: [ (neighbors inject: 0 into: [ :sum :neighbor | sum + (aDictionary at: neighbor) ]) / neighbors size ] ].
+			          ifNotEmpty: [
+			          (neighbors inject: 0 into: [ :sum :neighbor | sum + (aDictionary at: neighbor) ]) / neighbors size asFloat ] ].
 	fromLeft := wanted copy.
 	2 to: aLayer size do: [ :index |
 		fromLeft
@@ -65,7 +66,7 @@ LmSimpleCoordinateAssigner >> align: aLayer toward: aBlock separation: aSeparati
 			put:
 			((fromRight at: index) min:
 				 (fromRight at: index + 1) - (aSeparationBlock value: (aLayer at: index) value: (aLayer at: index + 1))) ].
-	aLayer doWithIndex: [ :each :index | aDictionary at: each put: (fromLeft at: index) + (fromRight at: index) / 2 ]
+	aLayer doWithIndex: [ :each :index | aDictionary at: each put: (fromLeft at: index) + (fromRight at: index) / 2.0 ]
 ]
 
 { #category : 'private' }
@@ -78,7 +79,7 @@ LmSimpleCoordinateAssigner >> centersFrom: aDictionary of: aLayering layerGap: a
 	aLayering layers do: [ :layer |
 		| height |
 		height := layer inject: 0 into: [ :max :each | max max: (aLayering extentOf: each) y ].
-		layer do: [ :each | centers at: each put: (aDictionary at: each) @ (top + (height / 2)) ].
+		layer do: [ :each | centers at: each put: (aDictionary at: each) @ (top + (height / 2.0)) ].
 		top := top + height + aLayerGap ].
 	^ centers
 ]
@@ -95,7 +96,7 @@ LmSimpleCoordinateAssigner >> centersOf: aLayering nodeGap: aGap layerGap: aLaye
 			of: aLayering
 			gap: aGap
 			into: xs ].
-	separation := [ :left :right | (aLayering extentOf: left) x + (aLayering extentOf: right) x / 2 + aGap ].
+	separation := [ :left :right | (aLayering extentOf: left) x + (aLayering extentOf: right) x / 2.0 + aGap ].
 	4 timesRepeat: [
 		2 to: aLayering layers size do: [ :each |
 			self
@@ -121,6 +122,6 @@ LmSimpleCoordinateAssigner >> pack: aLayer of: aLayering gap: aGap into: aDictio
 	aLayer do: [ :each |
 		| width |
 		width := (aLayering extentOf: each) x.
-		aDictionary at: each put: x + (width / 2).
+		aDictionary at: each put: x + (width / 2.0).
 		x := x + width + aGap ]
 ]

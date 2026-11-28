@@ -47,6 +47,17 @@ LmSugiyamaLayoutTest >> testBottomUpOrientationPutsTargetsAbove [
 ]
 
 { #category : 'tests' }
+LmSugiyamaLayoutTest >> testCoordinatesAreNotFractions [
+
+	| result |
+	result := LmSugiyamaLayout sampleMedium computeLayout.
+	result graph nodes do: [ :each |
+		| origin |
+		origin := (result absoluteBoundsOf: each) origin.
+		self deny: (origin x isFraction or: [ origin y isFraction ]) description: each model ]
+]
+
+{ #category : 'tests' }
 LmSugiyamaLayoutTest >> testCrossingsAreRemovedWhenPossible [
 
 	| result |

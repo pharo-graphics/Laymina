@@ -56,3 +56,9 @@ LmLayoutSamplesTest >> testSmallSamplesCanBeLaidOut [
 
 	LmLayout namedLayoutClasses do: [ :layoutClass | self assert: layoutClass sampleSmall computeLayout extent > (0 @ 0) ]
 ]
+
+{ #category : 'tests' }
+LmLayoutSamplesTest >> testSugiyamaSamplesFollowTheBendsOfLongEdges [
+
+	self assert: LmSugiyamaLayout sampleMedium router class identicalTo: LmPolylineRouter
+]
