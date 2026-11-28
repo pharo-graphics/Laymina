@@ -146,6 +146,14 @@ LmBlocGraphBuilder class >> exampleForce [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleForceFromCircle [
+	"Force layout refining a circle: the ring of twelve numbers starts on a circle and its two chords pull it a little."
+
+	<example>
+	^ self open: self instanceForceFromCircle titled: 'Laymina: force from a circle'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForceLarge [
 	"Force layout on hundreds of nodes: the Bloc classes that reference each other, drawn as dots."
 
@@ -465,6 +473,16 @@ LmBlocGraphBuilder class >> instanceForce [
 	1 to: 12 do: [ :each | builder graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
 	#( #( 1 7 ) #( 3 9 ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceForceFromCircle [
+	"A builder with a force layout starting from a circle at a low temperature: the ring of twelve numbers of instanceForce, its two chords pulling the circle a little."
+
+	<sampleInstance>
+	^ self instanceForce
+		  layout: LmForceLayout instanceFromCircle;
+		  yourself
 ]
 
 { #category : 'instances' }

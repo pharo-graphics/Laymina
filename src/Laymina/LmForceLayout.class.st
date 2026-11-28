@@ -13,7 +13,8 @@ LmForceLayoutStepper exampleTenSteps
 ## Design Rationale
 
 - **Components apart.** Each connected component is simulated alone and the results are put side by side by an `LmComponentPacker`, so unrelated parts neither push each other away nor drift to the border.
-- **Deterministic.** Start positions come from a generator seeded with `seed`: the same graph and parameters always give the same drawing. `random:` gives another generator.
+- **Deterministic.** Start positions come from `initialLayout`, by default an `LmRandomLayout` seeded with its own `seed`: the same graph and parameters always give the same drawing.
+- **The start is a layout.** Any layout can give the start positions (Roassal's initial layout): starting from a circle or a tree with a low `alpha` refines that drawing instead of making a new one.
 - **A fixed number of steps.** The simulation stops after `iterations` steps instead of waiting for a stable state, so its cost is known in advance.
 - **Hubs stay stable.** As in d3-force, a spring is weakened by the degree of its least connected end, and its pull is shared so that the more connected end moves less: a node with a hundred springs does not get a hundred full pulls per step.
 - **Stepping.** `stepperOn:` answers an `LmForceLayoutStepper` that advances one step at a time and answers a placement after each one, the basis for showing the simulation live; `place:` runs it to the end.
@@ -23,21 +24,22 @@ LmForceLayoutStepper exampleTenSteps
 
 1. Users create me (`LmForceLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`.
 2. My parameters, described by `parameters`:
+	- `initialLayout` (an `LmRandomLayout`): places the nodes before the first step.
 	- `iterations` (300): number of steps.
+	- `alpha` (1): starting temperature, how far nodes may move at first.
 	- `springLength` (40): rest distance between the borders of two connected nodes.
 	- `springStrength` (0.5): how strongly a spring pulls back to its rest length.
 	- `charge` (100): strength of the repulsion between two nodes.
 	- `gravity` (0.05): pull of every node toward the mean position of its component.
 	- `friction` (0.6): part of the velocity kept from one step to the next.
 	- `theta` (0.8): accuracy of the repulsion; 0 computes every pair exactly, larger values approximate distant groups more.
-	- `seed` (42): seed of the start positions.
-3. I keep no state between two calls of `place:`: the simulation state lives in the stepper.
+3. I keep no state between two calls of `place:`: the simulation state lives in the stepper. `seed:` and `random:` are deprecated: they configure a random `initialLayout`.
 
 ## Implementation Notes
 
 The computation of `LmForceLayoutStepper`, for one component of n nodes:
 
-1. **Start**: nodes get random centers in a square whose side is √n × (`springLength` + twice the mean node diagonal). The temperature `alpha` starts at 1 and is multiplied at each step by a decay chosen so that it reaches 0.001 after `iterations` steps.
+1. **Start**: `initialLayout` places the component, and its centers are the start positions (by default random centers in a square, see `LmRandomLayout`). The temperature starts at `alpha` and is multiplied at each step by a decay chosen so that it reaches a thousandth of it after `iterations` steps.
 2. **Each step** sums three forces on every node:
 	- *Repulsion* (`addRepulsionTo:`): a fresh `LmPointQuadTree` of the current centers is built, each cell knowing its mass and center of mass. Seen from a node, a cell whose size divided by its distance is below `theta` acts as one body; otherwise its sub-cells are opened (Barnes-Hut). A body of mass m at offset d pushes with `charge` × m × d / |d|², so the force decreases as 1/distance; distances under 1 count as 1.
 	- *Springs* (`addSpringsTo:`): each connection pulls or pushes its ends toward a rest length of `springLength` plus half the diagonal of each node, with Hooke's law scaled by `springStrength`, divided by the smaller degree of its ends and shared in proportion to the degrees.
@@ -52,7 +54,7 @@ References: P. Eades, A heuristic for graph drawing, 1984 (springs); T. Fruchter
 ## Invariants and Assumptions
 
 - Every node of the level gets a center; components never overlap after packing.
-- Two runs with the same graph, parameters and seed give the same positions.
+- Two runs with the same graph and parameters give the same positions, as long as the initial layout does.
 "
 Class {
 	#name : 'LmForceLayout',
@@ -65,8 +67,8 @@ Class {
 		'gravity',
 		'friction',
 		'theta',
-		'seed',
-		'randomSource'
+		'initialLayout',
+		'alpha'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -77,6 +79,17 @@ Class {
 LmForceLayout class >> description [
 
 	^ 'Simulates a physical system for a fixed number of steps: nodes repel each other, each edge is a spring with a rest length, a weak gravity pulls toward the middle, and the motion is damped and cools down. Each connected component is simulated alone, then the components are put side by side. The same seed gives the same drawing.'
+]
+
+{ #category : 'instances' }
+LmForceLayout class >> instanceFromCircle [
+	"A force layout refining a circle: it starts from the nodes on a circle, at a low temperature, so that the drawing stays close to it."
+
+	<sampleInstance>
+	^ self new
+		  initialLayout: LmCircleLayout new;
+		  alpha: 0.2;
+		  yourself
 ]
 
 { #category : 'instances' }
@@ -100,11 +113,21 @@ LmForceLayout class >> layoutName [
 LmForceLayout class >> parametersOn: aBuilder [
 
 	super parametersOn: aBuilder.
+	(aBuilder layout: #initialLayout)
+		label: 'Initial layout';
+		default: LmRandomLayout new;
+		help: 'Gives the start positions of the simulation: random by default, or another layout to start from and refine.'.
 	(aBuilder number: #iterations)
 		label: 'Iterations';
 		default: 300;
 		minimum: 0;
 		help: 'Number of simulation steps; the motion cools down to almost nothing at the last one.'.
+	(aBuilder number: #alpha)
+		label: 'Alpha';
+		default: 1;
+		minimum: 0;
+		maximum: 1;
+		help: 'Starting temperature: how far nodes may move at first. A low alpha keeps the drawing close to the initial layout.'.
 	(aBuilder number: #springLength)
 		label: 'Spring length';
 		default: 40;
@@ -138,12 +161,7 @@ LmForceLayout class >> parametersOn: aBuilder [
 		default: 0.8;
 		minimum: 0;
 		help:
-			'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.'.
-	(aBuilder number: #seed)
-		label: 'Seed';
-		default: 42;
-		minimum: 0;
-		help: 'Seed of the random start positions: the same seed gives the same layout.'
+			'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.'
 ]
 
 { #category : 'samples' }
@@ -168,6 +186,18 @@ LmForceLayout class >> sampleSmall [
 	"Answer a ring of twelve numbers with two chords."
 
 	^ self sampleOn: self ringOfTwelve
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> alpha [
+
+	^ alpha
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> alpha: aNumber [
+
+	alpha := aNumber
 ]
 
 { #category : 'accessing' }
@@ -206,11 +236,16 @@ LmForceLayout >> gravity: aNumber [
 	gravity := aNumber
 ]
 
-{ #category : 'initialization' }
-LmForceLayout >> initialize [
+{ #category : 'accessing' }
+LmForceLayout >> initialLayout [
 
-	super initialize.
-	randomSource := [ Random seed: seed ]
+	^ initialLayout
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> initialLayout: aLayout [
+
+	initialLayout := aLayout
 ]
 
 { #category : 'accessing' }
@@ -225,13 +260,6 @@ LmForceLayout >> iterations: anInteger [
 	iterations := anInteger
 ]
 
-{ #category : 'accessing' }
-LmForceLayout >> newRandom [
-	"Answer the generator of the start positions of one simulation."
-
-	^ randomSource value
-]
-
 { #category : 'placing' }
 LmForceLayout >> place: aLevel [
 
@@ -241,23 +269,25 @@ LmForceLayout >> place: aLevel [
 			  placement ]
 ]
 
-{ #category : 'accessing' }
+{ #category : 'deprecated' }
 LmForceLayout >> random: aRandom [
-	"Use aRandom for the start positions instead of a generator seeded with my seed; layouts then differ from one run to the next."
 
-	randomSource := [ aRandom ]
+	self
+		deprecated:
+		'The start positions come from the initial layout: give the generator to an LmRandomLayout given with #initialLayout:.'
+		on: '2026-11-28'
+		in: #Pharo15.
+	initialLayout random: aRandom
 ]
 
-{ #category : 'accessing' }
-LmForceLayout >> seed [
-
-	^ seed
-]
-
-{ #category : 'accessing' }
+{ #category : 'deprecated' }
 LmForceLayout >> seed: anInteger [
 
-	seed := anInteger
+	self
+		deprecated: 'The start positions come from the initial layout: set the seed of an LmRandomLayout given with #initialLayout:.'
+		on: '2026-11-28'
+		in: #Pharo15.
+	initialLayout seed: anInteger
 ]
 
 { #category : 'accessing' }

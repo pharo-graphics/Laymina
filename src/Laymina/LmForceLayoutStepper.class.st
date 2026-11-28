@@ -14,7 +14,7 @@ LmForceLayoutStepper exampleTenSteps
 
 ## Usage
 
-1. `LmForceLayout>>stepperOn:` creates me at the random start positions.
+1. `LmForceLayout>>stepperOn:` creates me at the start positions its initial layout gives.
 2. `LmForceLayout>>place:` sends `run` then `placement`; a client may instead send `step` repeatedly and read `placement`.
 3. Once `isDone`, `step` does nothing.
 "
@@ -105,13 +105,6 @@ LmForceLayoutStepper >> addSpringsTo: aDictionary [
 		aDictionary at: target put: (aDictionary at: target) - (force * bias * 2) ]
 ]
 
-{ #category : 'initialization' }
-LmForceLayoutStepper >> averageDiameter [
-
-	level isEmpty ifTrue: [ ^ 0 ].
-	^ (level nodes inject: 0 into: [ :sum :each | sum + (level extentOf: each) r ]) / level size
-]
-
 { #category : 'stepping' }
 LmForceLayoutStepper >> isDone [
 
@@ -138,22 +131,21 @@ LmForceLayoutStepper >> run [
 { #category : 'initialization' }
 LmForceLayoutStepper >> setLayout: aForceLayout level: aLevel [
 
-	| random side |
+	| start |
 	layout := aForceLayout.
 	level := aLevel.
-	random := layout newRandom.
-	side := aLevel size sqrt * (layout springLength + (self averageDiameter * 2)) max: 1.
+	start := layout initialLayout place: aLevel.
 	positions := IdentityDictionary new.
 	velocities := IdentityDictionary new.
 	degrees := IdentityDictionary new.
 	aLevel nodes do: [ :each |
-		positions at: each put: random next * side @ (random next * side).
+		positions at: each put: (start centerOf: each).
 		velocities at: each put: 0 @ 0.
 		degrees at: each put: 0 ].
 	aLevel connections do: [ :each |
 		degrees at: each key put: (degrees at: each key) + 1.
 		degrees at: each value put: (degrees at: each value) + 1 ].
-	alpha := 1.
+	alpha := layout alpha.
 	decay := layout iterations isZero
 		         ifTrue: [ 1 ]
 		         ifFalse: [ 1 - (0.001 raisedTo: 1 / layout iterations) ].

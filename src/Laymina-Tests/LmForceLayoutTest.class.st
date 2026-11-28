@@ -25,6 +25,21 @@ LmForceLayoutTest >> chainGraph: aCount [
 	^ graph
 ]
 
+{ #category : 'private' }
+LmForceLayoutTest >> largestMoveFrom: aPlacement in: aLevel alpha: aNumber [
+	"Run a force layout starting from aPlacement on aLevel with aNumber as starting temperature; answer how far the node moving most went."
+
+	| stepper |
+	stepper := (LmForceLayout new
+		            initialLayout: LmHorizontalLineLayout new;
+		            alpha: aNumber;
+		            yourself) stepperOn: aLevel.
+	stepper run.
+	^ aLevel nodes
+		  inject: 0
+		  into: [ :max :each | max max: ((stepper placement positionOf: each) distanceTo: (aPlacement positionOf: each)) ]
+]
+
 { #category : 'tests' }
 LmForceLayoutTest >> testComponentsAreSimulatedApartAndPacked [
 
@@ -60,6 +75,31 @@ LmForceLayoutTest >> testHubWithManyLeavesStaysBounded [
 ]
 
 { #category : 'tests' }
+LmForceLayoutTest >> testInitialLayoutGivesTheStartPositions [
+
+	| graph level line stepper |
+	graph := self chainGraph: 4.
+	level := LmLevel childrenOf: graph.
+	line := LmHorizontalLineLayout new place: level.
+	stepper := (LmForceLayout new
+		            initialLayout: LmHorizontalLineLayout new;
+		            yourself) stepperOn: level.
+	self
+		assert: (level nodes collect: [ :each | stepper placement positionOf: each ])
+		equals: (level nodes collect: [ :each | line positionOf: each ])
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testLowAlphaKeepsNodesNearTheirStart [
+
+	| graph level line |
+	graph := self chainGraph: 6.
+	level := LmLevel childrenOf: graph.
+	line := LmHorizontalLineLayout new place: level.
+	self assert: (self largestMoveFrom: line in: level alpha: 0.01) * 3 < (self largestMoveFrom: line in: level alpha: 1)
+]
+
+{ #category : 'tests' }
 LmForceLayoutTest >> testNodesDoNotOverlap [
 
 	| result |
@@ -74,17 +114,16 @@ LmForceLayoutTest >> testOtherSeedGivesAnotherLayout [
 	| graph first |
 	graph := self chainGraph: 10.
 	first := graph computeLayout boundsOfModel: 5.
-	graph layout seed: 7.
+	graph layout initialLayout seed: 7.
 	self deny: (graph computeLayout boundsOfModel: 5) equals: first
 ]
 
 { #category : 'tests' }
-LmForceLayoutTest >> testRandomReplacesTheSeededGenerator [
+LmForceLayoutTest >> testRandomInitialLayoutWithAGeneratorChangesFromRunToRun [
 
-	| graph layout first |
+	| graph first |
 	graph := self chainGraph: 5.
-	layout := graph layout.
-	layout random: (Random seed: 7).
+	graph layout initialLayout random: (Random seed: 7).
 	first := graph computeLayout boundsOfModel: 3.
 	self deny: (graph computeLayout boundsOfModel: 3) equals: first
 ]
@@ -95,6 +134,12 @@ LmForceLayoutTest >> testSameSeedGivesTheSameLayout [
 	| graph |
 	graph := self chainGraph: 10.
 	self assert: (graph computeLayout boundsOfModel: 5) equals: (graph computeLayout boundsOfModel: 5)
+]
+
+{ #category : 'tests' }
+LmForceLayoutTest >> testStartsAtRandomByDefault [
+
+	self assert: LmForceLayout new initialLayout class equals: LmRandomLayout
 ]
 
 { #category : 'tests' }
