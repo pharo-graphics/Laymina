@@ -114,6 +114,14 @@ LmBlocGraphBuilder class >> exampleCircle [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleCircleFewerCrossings [
+	"Circle layout ordering its nodes to cross fewer edges: the classes of Monticello that reference each other, neighbors next to each other."
+
+	<example>
+	^ self open: self instanceCircleFewerCrossings titled: 'Laymina: circle with fewer crossings'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleClusterTree [
 	"Cluster tree layout (dendrogram): a small class hierarchy, every leaf on the last level."
 
@@ -442,6 +450,17 @@ LmBlocGraphBuilder class >> instanceCircle [
 	^ self instanceForce
 		  layout: LmCircleLayout new;
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceCircleFewerCrossings [
+	"A builder with a circle whose nodes are ordered to cross fewer edges: the classes of Monticello that reference each other (about 800 crossings in their own order, about 80 in this one)."
+
+	<sampleInstance>
+	| graph |
+	graph := LmLayout monticelloReferences.
+	graph layout: LmCircleLayout instanceFewerCrossings.
+	^ self on: graph
 ]
 
 { #category : 'instances' }

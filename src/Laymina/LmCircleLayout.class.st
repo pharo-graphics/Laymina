@@ -1,5 +1,5 @@
 "
-I put the nodes of a level on one circle, or on an arc of it, in level order, clockwise from `startAngle`. Neighbors are spaced by their sizes, so a large node gets more of the circle than a small one. See `LmLayout` for what all layouts share.
+I put the nodes of a level on one circle, or on an arc of it, in level order or in an order crossing fewer edges (`nodeOrder`), clockwise from `startAngle`. Neighbors are spaced by their sizes, so a large node gets more of the circle than a small one. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -7,12 +7,13 @@ I put the nodes of a level on one circle, or on an arc of it, in level order, cl
 LmCircleLayout exampleCollectionHierarchy
 ```
 
-`LmBlocGraphBuilder exampleCircle` and `LmBlocGraphBuilder exampleHalfCircle` (package `Laymina-Bloc`) show the drawings. `LmCenteredCircleLayout` puts a node in the middle; `LmOvalLayout` stretches the circle.
+`LmBlocGraphBuilder exampleCircle`, `LmBlocGraphBuilder exampleHalfCircle` and `LmBlocGraphBuilder exampleCircleFewerCrossings` (package `Laymina-Bloc`) show the drawings. `LmCenteredCircleLayout` puts a node in the middle; `LmOvalLayout` stretches the circle.
 
 ## Design Rationale
 
 - **No overlap, whatever the sizes.** The distance between two neighbors is measured in a straight line (a chord), not along the circle: a chord is shorter than its arc, so spacing by arcs lets neighbors touch when there are few nodes. Diagonals are used so that nodes stay apart whatever their angle on the circle.
-- **One circle per level.** All nodes share the circle, whatever their connected components; edges do not change the order, which is the order of the level. Edges are drawn by the router, across the circle.
+- **One circle per level.** All nodes share the circle, whatever their connected components. Edges are drawn by the router, across the circle.
+- **The order is the user's unless asked.** By default edges do not change the order, which is the order of the level: a user who sorted the nodes keeps that order. With `nodeOrder` `#fewerCrossings`, an `LmCircularCrossingReducer` looks for an order whose chords cross less (GraphDrawing's crossing optimization); it never gives more crossings than the level order.
 
 ## Usage
 
@@ -22,6 +23,7 @@ LmCircleLayout exampleCollectionHierarchy
 	- `minimumRadius` (0): the radius never gets smaller; extra room is spread evenly between all neighbors.
 	- `startAngle` (-90): angle of the first node, in degrees, clockwise from the right; -90 is the top.
 	- `sweepAngle` (360): angle the nodes are spread over, in degrees, from `startAngle`. Below 360 the nodes are on an arc: the last one is not followed by the first one, so with 180 they face each other across the circle (`instanceHalfCircle`).
+	- `nodeOrder` (`#given`): `#given` keeps the level order, `#fewerCrossings` reorders the nodes to cross fewer edges.
 3. I keep no state between two calls of `place:`.
 
 ## Implementation Notes
@@ -29,9 +31,9 @@ LmCircleLayout exampleCollectionHierarchy
 1. **Spacings** (`spacingsOf:`, `stepSpacingsOf:`): each node must keep its center at s = (its diagonal + the diagonal of the next node) / 2 + `gap` from the next one; on a whole circle the last node wraps to the first, on an arc it does not.
 2. **Radius** (`radiusFor:atLeast:`, `radiusFitting:from:`): on a circle of radius R, a chord of length s spans the angle 2 arcsin(s / 2R). These angles shrink as R grows, so the smallest R whose angles add up to at most the sweep angle (2π for a whole circle) is found by bisection, starting from half of the largest spacing (the smallest radius any chord fits in) and doubling until the angles fit. It is then raised to `minimumRadius`.
 3. **Angles** (`anglesFor:radius:`): each step between two neighbors is its chord angle, scaled so that all steps add up to exactly the sweep angle.
-4. **Placement** (`placeRingOf:in:atLeast:`, used by `place:` and by `LmCenteredCircleLayout`): centers are put at R (cos a, sin a), starting at `startAngle` and advancing by each step.
+4. **Placement** (`placeRingOf:in:atLeast:`, used by `place:` and by `LmCenteredCircleLayout`): the level is first reordered as `nodeOrder` says (`orderedLevelOf:`), since spacings depend on the order; centers are put at R (cos a, sin a), starting at `startAngle` and advancing by each step.
 
-Costs: linear in the number of nodes, times the 60 steps of the bisection.
+Costs: linear in the number of nodes, times the 60 steps of the bisection; reordering costs more (see `LmCircularCrossingReducer`).
 
 ## Invariants and Assumptions
 
@@ -45,7 +47,8 @@ Class {
 		'gap',
 		'minimumRadius',
 		'startAngle',
-		'sweepAngle'
+		'sweepAngle',
+		'nodeOrder'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -56,6 +59,16 @@ Class {
 LmCircleLayout class >> description [
 
 	^ 'Puts the nodes on one circle, in their order, clockwise from the start angle. Each node is as far from the next one as half of their two diagonals plus the gap, in a straight line, so nodes of different sizes do not overlap; the radius is the smallest that closes the circle.'
+]
+
+{ #category : 'instances' }
+LmCircleLayout class >> instanceFewerCrossings [
+	"A circle whose nodes are ordered to cross fewer edges."
+
+	<sampleInstance>
+	^ self new
+		  nodeOrder: #fewerCrossings;
+		  yourself
 ]
 
 { #category : 'instances' }
@@ -110,7 +123,13 @@ LmCircleLayout class >> parametersOn: aBuilder [
 		minimum: 1;
 		maximum: 360;
 		help:
-			'Angle in degrees the nodes are spread over from the start angle: 360 for a whole circle, 180 for a half circle (the first and the last node then face each other).'
+			'Angle in degrees the nodes are spread over from the start angle: 360 for a whole circle, 180 for a half circle (the first and the last node then face each other).'.
+	(aBuilder choice: #nodeOrder)
+		label: 'Node order';
+		choices: #( #given #fewerCrossings );
+		default: #given;
+		help:
+			'Order of the nodes around the circle: their own order, or an order found to cross fewer edges (neighbors next to each other, then each node moved to its best place).'
 ]
 
 { #category : 'samples' }
@@ -173,6 +192,29 @@ LmCircleLayout >> minimumRadius: aNumber [
 	minimumRadius := aNumber
 ]
 
+{ #category : 'accessing' }
+LmCircleLayout >> nodeOrder [
+
+	^ nodeOrder
+]
+
+{ #category : 'accessing' }
+LmCircleLayout >> nodeOrder: aSymbol [
+
+	nodeOrder := aSymbol
+]
+
+{ #category : 'private' }
+LmCircleLayout >> orderedLevelOf: aLevel [
+	"Answer aLevel with its nodes in the order they go around the circle: their own order, or one with fewer edge crossings (LmCircularCrossingReducer)."
+
+	| reducer |
+	nodeOrder = #fewerCrossings ifFalse: [ ^ aLevel ].
+	reducer := LmCircularCrossingReducer on: aLevel.
+	reducer reduce.
+	^ aLevel reorderedAs: reducer order
+]
+
 { #category : 'placing' }
 LmCircleLayout >> place: aLevel [
 	"All nodes share one circle, or an arc of sweepAngle degrees, whatever their components; each node is one chord angle after the previous one."
@@ -185,15 +227,16 @@ LmCircleLayout >> place: aLevel [
 
 { #category : 'placing' }
 LmCircleLayout >> placeRingOf: aLevel in: aPlacement atLeast: aRadius [
-	"Put the centers of the nodes of aLevel in aPlacement around 0 @ 0, on the smallest circle of radius aRadius at least that keeps them apart, from the start angle."
+	"Put the centers of the nodes of aLevel in aPlacement around 0 @ 0, in the order nodeOrder says, on the smallest circle of radius aRadius at least that keeps them apart, from the start angle."
 
-	| radius angles angle |
-	radius := self radiusFor: aLevel atLeast: aRadius.
-	angles := aLevel size < 2
+	| ring radius angles angle |
+	ring := self orderedLevelOf: aLevel.
+	radius := self radiusFor: ring atLeast: aRadius.
+	angles := ring size < 2
 		          ifTrue: [ #( 0 ) ]
-		          ifFalse: [ self anglesFor: aLevel radius: radius ].
+		          ifFalse: [ self anglesFor: ring radius: radius ].
 	angle := startAngle degreesToRadians.
-	aLevel nodes with: angles do: [ :each :step |
+	ring nodes with: angles do: [ :each :step |
 		aPlacement centerAt: each put: angle cos @ angle sin * radius.
 		angle := angle + step ]
 ]

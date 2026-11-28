@@ -102,13 +102,9 @@ LmCenteredCircleLayout >> centerNodeOf: aLevel [
 
 { #category : 'placing' }
 LmCenteredCircleLayout >> levelOf: aLevel without: aNode [
-	"Answer a level of the other nodes of aLevel, without edges: the ring only needs their extents."
+	"Answer a level of the other nodes of aLevel with the edges between them, which the order of the ring may take into account."
 
-	| extents others |
-	others := aLevel nodes copyWithout: aNode.
-	extents := IdentityDictionary new.
-	others do: [ :each | extents at: each put: (aLevel extentOf: each) ].
-	^ LmLevel nodes: others extents: extents edges: #(  )
+	^ aLevel restrictedTo: (aLevel nodes copyWithout: aNode)
 ]
 
 { #category : 'placing' }

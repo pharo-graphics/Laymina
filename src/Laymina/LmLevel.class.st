@@ -199,6 +199,13 @@ LmLevel >> predecessorsOf: aNode [
 	^ predecessors at: aNode
 ]
 
+{ #category : 'converting' }
+LmLevel >> reorderedAs: aSequence [
+	"Answer a level with my nodes in the order of aSequence, which holds each of them once, and my extents and edges."
+
+	^ self class nodes: aSequence extents: extents edges: edges
+]
+
 { #category : 'components' }
 LmLevel >> restrictedTo: aCollectionOfNodes [
 	"Answer the level of those of my nodes in aCollectionOfNodes, in my order, with the edges joining two of them."

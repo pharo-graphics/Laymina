@@ -19,6 +19,18 @@ LmCircleLayoutTest >> resultFor: aCount layout: aLayout [
 ]
 
 { #category : 'tests' }
+LmCircleLayoutTest >> scrambledRingWith: aLayout [
+	"Answer the result of aLayout on a ring of twelve numbers whose nodes come in a scrambled order, edges drawn straight."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: #( 1 7 3 9 5 11 2 8 4 10 6 12 ) extent: [ :each | 10 @ 10 ].
+	1 to: 12 do: [ :each | graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
+	graph layout: aLayout.
+	^ graph computeLayout
+]
+
+{ #category : 'tests' }
 LmCircleLayoutTest >> testArcIsAsSmallAsTheGapsAllow [
 	"On a half circle, three nodes are a quarter turn apart: their chords are the radius times the square root of two, which must be the diagonal of a node."
 
@@ -47,6 +59,22 @@ LmCircleLayoutTest >> testBigNeighborsAmongSmallNodesDoNotOverlap [
 ]
 
 { #category : 'tests' }
+LmCircleLayoutTest >> testCenteredCircleReducesTheCrossingsOfItsRing [
+
+	| graph |
+	graph := LmGraph new.
+	graph addNode: 0 extent: 10 @ 10.
+	graph nodes: #( 1 7 3 9 5 11 2 8 4 10 6 12 ) extent: [ :each | 10 @ 10 ].
+	1 to: 12 do: [ :each |
+		graph addEdgeFromModel: each toModel: each \\ 12 + 1.
+		graph addEdgeFromModel: 0 toModel: each ].
+	graph layout: (LmCenteredCircleLayout new
+		 nodeOrder: #fewerCrossings;
+		 yourself).
+	self assert: graph computeLayout metrics crossings equals: 0
+]
+
+{ #category : 'tests' }
 LmCircleLayoutTest >> testFewNodesDoNotOverlap [
 
 	| graph result |
@@ -60,11 +88,27 @@ LmCircleLayoutTest >> testFewNodesDoNotOverlap [
 ]
 
 { #category : 'tests' }
+LmCircleLayoutTest >> testFewerCrossingsOrderUntanglesAScrambledRing [
+
+	self
+		assert: (self scrambledRingWith: (LmCircleLayout new
+			  nodeOrder: #fewerCrossings;
+			  yourself)) metrics crossings
+		equals: 0
+]
+
+{ #category : 'tests' }
 LmCircleLayoutTest >> testFirstNodeIsAtTheTopByDefault [
 
 	| result |
 	result := self resultFor: 4 layout: LmCircleLayout new.
 	self assert: (result boundsOfModel: 1) top equals: 0
+]
+
+{ #category : 'tests' }
+LmCircleLayoutTest >> testGivenOrderKeepsTheOrderOfTheNodes [
+
+	self assert: (self scrambledRingWith: LmCircleLayout new) metrics crossings > 0
 ]
 
 { #category : 'tests' }
