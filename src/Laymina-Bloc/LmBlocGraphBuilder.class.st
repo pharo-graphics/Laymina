@@ -17,6 +17,7 @@ LmBlocGraphBuilder exampleRadialTreeLarge.
 LmBlocGraphBuilder exampleRadialTreeAlignedLeavesLarge.
 LmBlocGraphBuilder exampleSugiyama.
 LmBlocGraphBuilder exampleSugiyamaOrientations.
+LmBlocGraphBuilder exampleSugiyamaBeforeAndAfter.
 LmBlocGraphBuilder exampleSugiyamaLeftRightLarge.
 LmBlocGraphBuilder exampleForce.
 LmBlocGraphBuilder exampleForceLarge.
@@ -192,6 +193,24 @@ LmBlocGraphBuilder class >> exampleSugiyama [
 
 	<example>
 	^ self open: self instanceSugiyama titled: 'Laymina: Sugiyama'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSugiyamaBeforeAndAfter [
+	"The classes of Monticello laid out in layers twice, with the measures of each drawing: above with the phases of the first version and no arrowheads, below with the default phases (median crossing reduction, Brandes and Koepf coordinates) and arrowheads."
+
+	<example>
+	^ self
+		  openPanels: {
+			  (self
+				   panelOf: self instanceSugiyamaMonticelloVersion1
+				   titled: 'Before: barycenter ordering, mean-of-neighbors coordinates, no arrowheads'
+				   extent: 1600 @ 460).
+			  (self
+				   panelOf: self instanceSugiyamaMonticello
+				   titled: 'Now: median + transpose ordering, Brandes-Koepf coordinates, arrowheads'
+				   extent: 1600 @ 460) }
+		  titled: 'Laymina: Sugiyama before and after (Monticello classes)'
 ]
 
 { #category : 'examples' }
@@ -566,6 +585,32 @@ LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaMonticello [
+	"A builder with the default Sugiyama (layered) layout on the classes of Monticello referencing each other: median crossing reduction, Brandes and Koepf coordinates, edges through their bends, arrowheads."
+
+	<sampleInstance>
+	| graph |
+	graph := LmLayout monticelloReferences.
+	graph layout: LmSugiyamaLayout new.
+	graph router: LmPolylineRouter new.
+	^ self on: graph
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaMonticelloVersion1 [
+	"A builder on the same graph as instanceSugiyamaMonticello, with the Sugiyama phases of the first version and without arrowheads, as drawn before."
+
+	<sampleInstance>
+	| graph |
+	graph := LmLayout monticelloReferences.
+	graph layout: LmSugiyamaLayout instanceVersion1Phases.
+	graph router: LmPolylineRouter new.
+	^ (self on: graph)
+		  arrowheads: false;
+		  yourself
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaOrientations [
 	"A builder with a Sugiyama (layered) layout in each of its four orientations: four boxes in a grid, each holding the same small compiler pipeline."
 
@@ -737,6 +782,59 @@ LmBlocGraphBuilder class >> open: aBuilder titled: aString [
 	space extent: (frame extent + 80 max: 800 @ 600).
 	space root addChild: root.
 	^ space show
+]
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> openPanels: aCollectionOfPanels titled: aString [
+	"Open a space titled aString showing the panels one below the other, 10 apart."
+
+	| root top space |
+	root := BlElement new
+		        background: Color veryVeryLightGray;
+		        yourself.
+	top := 0.
+	aCollectionOfPanels do: [ :each |
+		root addChild: (each
+			 position: 0 @ top;
+			 yourself).
+		top := top + each extent y + 10 ].
+	root extent: (aCollectionOfPanels inject: 0 into: [ :max :each | max max: each extent x ]) @ (top - 10).
+	space := BlSpace new.
+	space title: aString.
+	space extent: root extent.
+	space root addChild: root.
+	^ space show
+]
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> panelOf: aBuilder titled: aString extent: aPoint [
+	"Build aBuilder and answer an element of extent aPoint showing aString, the measures of the drawing (LmLayoutMetrics>>summary) and the drawing below them, scaled down to fit, never enlarged."
+
+	| graphElement panel |
+	graphElement := aBuilder build.
+	panel := BlElement new
+		         extent: aPoint;
+		         background: Color white;
+		         yourself.
+	panel addChild: (BlTextElement new
+		 text: (aString asRopedText
+			  fontSize: 15;
+			  bold);
+		 position: 12 @ 6;
+		 yourself).
+	panel addChild: (BlTextElement new
+		 text: (aBuilder result metrics summary asRopedText
+			  fontSize: 14;
+			  foreground: Color darkGray);
+		 position: 12 @ 28;
+		 yourself).
+	panel addChild: (BlScalableElement new
+		 maxScale: 1;
+		 contentElement: graphElement;
+		 position: 10 @ 52;
+		 extent: aPoint - (20 @ 60);
+		 yourself).
+	^ panel
 ]
 
 { #category : 'accessing' }

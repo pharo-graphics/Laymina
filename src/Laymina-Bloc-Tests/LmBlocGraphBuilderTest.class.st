@@ -242,6 +242,18 @@ LmBlocGraphBuilderTest >> testLeafExtentIsMeasuredFromItsElement [
 ]
 
 { #category : 'tests' }
+LmBlocGraphBuilderTest >> testPanelShowsItsTitleAndTheMetricsOfItsGraph [
+
+	| builder panel texts |
+	builder := self builderOnLine: LmVerticalLineLayout new.
+	panel := LmBlocGraphBuilder panelOf: builder titled: 'Line' extent: 400 @ 300.
+	texts := panel children select: [ :each | each isKindOf: BlTextElement ] thenCollect: [ :each | each text asString ].
+	self assert: texts asArray equals: {
+		'Line'.
+		builder result metrics summary }
+]
+
+{ #category : 'tests' }
 LmBlocGraphBuilderTest >> testRelayoutAppliesANewLayout [
 
 	| builder |

@@ -214,6 +214,15 @@ LmLayout class >> layoutName [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'private - demo' }
+LmLayout class >> monticelloReferences [
+	"Answer a graph of the classes of Monticello that reference each other, each a box of its name, with an edge from each class to each of them it references: about forty classes, with cycles and long edges."
+
+	^ self
+		  referenceGraphOf: (self classesReferencingEachOtherIn: 'Monticello' asPackage)
+		  sizedBy: [ :each | self labelExtentOf: each ]
+]
+
 { #category : 'describing' }
 LmLayout class >> namedLayoutClasses [
 	"Answer the layout classes a user can choose, those answering a layoutName, sorted by that name."

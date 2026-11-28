@@ -225,6 +225,17 @@ LmSugiyamaLayout class >> instanceSimpleCoordinates [
 		  yourself
 ]
 
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceVersion1Phases [
+	"A layered layout with the phases of the first version: barycenter crossing reduction and simple coordinates (more crossings and bends, long edges zigzag)."
+
+	<sampleInstance>
+	^ self new
+		  crossingReducer: LmBarycenterCrossingReducer new;
+		  coordinateAssigner: LmSimpleCoordinateAssigner new;
+		  yourself
+]
+
 { #category : 'describing' }
 LmSugiyamaLayout class >> layoutName [
 
