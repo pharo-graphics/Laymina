@@ -74,6 +74,22 @@ LmBlocGraphBuilder class >> exampleAngledLine [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleBalloonTree [
+	"Balloon tree layout: a small class hierarchy, the subclasses of each class on a ring around it."
+
+	<example>
+	^ self open: self instanceBalloonTree titled: 'Laymina: balloon tree'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleBalloonTreeLarge [
+	"Balloon tree layout on a larger graph: every collection class of the image, each subtree in its own circle."
+
+	<example>
+	^ self open: self instanceBalloonTreeLarge titled: 'Laymina: balloon tree, large (collection classes)'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleCells [
 	"Flow of cells: the classes of Laymina, six per row whatever their widths, centered in their row."
 
@@ -350,6 +366,34 @@ LmBlocGraphBuilder class >> instanceAngledLine [
 		  layout: (LmAngledLineLayout new
 			   angle: 30;
 			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceBalloonTree [
+	"A builder with a balloon tree layout: the small class hierarchy of instanceTree, each subtree in a circle around its parent."
+
+	<sampleInstance>
+	^ self instanceTree
+		  layout: LmBalloonTreeLayout new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceBalloonTreeLarge [
+	"A builder with a balloon tree layout on every collection class of the image, drawn as dots so that the balloons show."
+
+	<sampleInstance>
+	^ self instanceTreeLeftRightLarge
+		  layout: (LmBalloonTreeLayout new
+			   nodeGap: 4;
+			   yourself);
+		  nodeShape: [ :each |
+			  BlElement new
+				  extent: 8 @ 8;
+				  geometry: BlCircleGeometry new;
+				  background: Color blue;
+				  yourself ];
 		  yourself
 ]
 
