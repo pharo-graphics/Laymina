@@ -1,5 +1,5 @@
 "
-I lay out each connected component of a level with one layout (`componentLayout`), then place the components with another layout (`arrangementLayout`), each component seen as one box enclosing its nodes. A graph made of several unrelated parts can so get, for instance, a tree per part and a flow of trees. See `LmLayout` for what all layouts share.
+I lay out each connected component of a level with one layout (`componentLayout`), then place the components with another layout (`arrangementLayout`), each component seen as one box enclosing its nodes. A graph made of several unrelated parts can so get, for instance, a tree per part and a flow of trees. See `LmGroupingLayout` for how the components are arranged.
 
 ## Examples
 
@@ -13,8 +13,6 @@ LmBlocGraphBuilder exampleComponentsLarge
 
 - **A combinator of layouts.** I place nothing myself: any layout can place the nodes of a component, and any layout can place the boxes. I am the first layout whose parameters are layouts; tools edit them through `LmParameterBuilder>>layout:`.
 - **Components are connected components** (`LmLevel>>components`, edges taken in both directions), in the order of their first node. Unlike `LmComponentPacker`, which the force and layered layouts use inside themselves with a fixed left-to-right packing, I let the user choose how the components are arranged.
-- **The arrangement layout sees one node per component: the `LmLevel` of that component**, with the extent of its placement bounds and no edge. Layouts use their nodes as keys only, so a level serves as a node; a layout that would send node messages (`model`) to them does not fit as arrangement layout.
-- Waypoints given by the component layout (bends of a layered layout) move with their component.
 
 ## Usage
 
@@ -27,8 +25,7 @@ LmBlocGraphBuilder exampleComponentsLarge
 ## Implementation Notes
 
 1. **Components** (`place:`): `LmLevel>>components` splits the level; `componentLayout` places each one alone, in its own coordinates.
-2. **Boxes** (`boxLevelOf:`): one node per component, its level, as large as the bounds of its placement.
-3. **Arrangement**: `arrangementLayout` places the boxes; each component placement is translated so that its bounds start where its box is, then copied into the result.
+2. **Arrangement**: `LmGroupingLayout>>arrange:on:` places one box per component and moves each component to its box.
 
 Costs: the component layout on each component, plus the arrangement layout on as many nodes as components.
 
@@ -38,10 +35,9 @@ Costs: the component layout on each component, plus the arrangement layout on as
 "
 Class {
 	#name : 'LmComponentsLayout',
-	#superclass : 'LmLayout',
+	#superclass : 'LmGroupingLayout',
 	#instVars : [
-		'componentLayout',
-		'arrangementLayout'
+		'componentLayout'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -137,28 +133,6 @@ LmComponentsLayout class >> sampleSmall [
 ]
 
 { #category : 'accessing' }
-LmComponentsLayout >> arrangementLayout [
-
-	^ arrangementLayout
-]
-
-{ #category : 'accessing' }
-LmComponentsLayout >> arrangementLayout: aLayout [
-
-	arrangementLayout := aLayout
-]
-
-{ #category : 'private' }
-LmComponentsLayout >> boxLevelOf: aCollectionOfPlacements [
-	"Answer a level with one node per placement, the level of its component, as large as the placement bounds and without edges."
-
-	| extents |
-	extents := IdentityDictionary new.
-	aCollectionOfPlacements do: [ :each | extents at: each level put: each bounds extent ].
-	^ LmLevel nodes: (aCollectionOfPlacements collect: [ :each | each level ]) extents: extents edges: #(  )
-]
-
-{ #category : 'accessing' }
 LmComponentsLayout >> componentLayout [
 
 	^ componentLayout
@@ -174,13 +148,5 @@ LmComponentsLayout >> componentLayout: aLayout [
 LmComponentsLayout >> place: aLevel [
 	"Place each connected component of aLevel with the component layout, then move each one where the arrangement layout puts its box."
 
-	| placements boxes arrangement result |
-	placements := aLevel components collect: [ :each | componentLayout place: each ].
-	boxes := self boxLevelOf: placements.
-	arrangement := arrangementLayout place: boxes.
-	result := LmPlacement on: aLevel.
-	placements do: [ :each |
-		each translateBy: (arrangement positionOf: each level) - each bounds origin.
-		result addAll: each ].
-	^ result
+	^ self arrange: (aLevel components collect: [ :each | componentLayout place: each ]) on: aLevel
 ]

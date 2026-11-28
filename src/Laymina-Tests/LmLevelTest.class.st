@@ -82,6 +82,24 @@ LmLevelTest >> testNeighborsCombineSuccessorsAndPredecessors [
 ]
 
 { #category : 'tests' }
+LmLevelTest >> testRestrictedToKeepsTheNodesInOrderAndTheEdgesBetweenThem [
+
+	| graph level part |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c #d ) extent: [ :each | 10 @ 10 ].
+	graph addEdgeFromModel: #a toModel: #c.
+	graph addEdgeFromModel: #a toModel: #b.
+	graph addEdgeFromModel: #c toModel: #d.
+	level := LmLevel childrenOf: graph.
+	part := level restrictedTo: {
+		        (graph nodeFor: #c).
+		        (graph nodeFor: #a) }.
+	self assert: (part nodes collect: [ :each | each model ]) equals: #( #a #c ).
+	self assert: (part edges collect: [ :each | each target model ]) equals: #( #c ).
+	self assert: (part extentOf: (graph nodeFor: #a)) equals: 10 @ 10
+]
+
+{ #category : 'tests' }
 LmLevelTest >> testTransposedSwapsExtentsAndKeepsNodesAndEdges [
 
 	| graph level transposed |

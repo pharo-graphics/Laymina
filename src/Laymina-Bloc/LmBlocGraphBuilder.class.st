@@ -138,6 +138,14 @@ LmBlocGraphBuilder class >> exampleComponentsLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleConditional [
+	"Conditional layout: the class hierarchies of Laymina as a tree, the classes alone in a grid beside it."
+
+	<example>
+	^ self open: self instanceConditional titled: 'Laymina: conditional'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForce [
 	"Force layout: a ring of twelve numbers with two chords."
 
@@ -457,6 +465,35 @@ LmBlocGraphBuilder class >> instanceComponentsLarge [
 	builder nodes: ((classes select: [ :each |
 		  (classes includes: each superclass) or: [ each subclasses anySatisfy: [ :subclass | classes includes: subclass ] ] ])
 			 asSortedCollection: [ :a :b | a name <= b name ]).
+	builder edgesFrom: #superclass.
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceConditional [
+	"A builder with a conditional layout: the classes of Laymina with their superclass edges, the classes in a hierarchy of Laymina laid out as a tree from left to right, the classes alone in a grid on its right."
+
+	<sampleInstance>
+	| builder classes |
+	builder := self new.
+	classes := 'Laymina' asPackage definedClasses asSortedCollection: [ :a :b | a name <= b name ].
+	builder layout: (LmConditionalLayout new
+		 condition: [ :each |
+			 (classes includes: each superclass) or: [ each subclasses anySatisfy: [ :subclass | classes includes: subclass ] ] ];
+		 thenLayout: (LmTreeLayout new
+			  orientation: #leftRight;
+			  horizontalGap: 6;
+			  verticalGap: 40;
+			  yourself);
+		 elseLayout: (LmGridLayout new
+			  columns: 3;
+			  yourself);
+		 arrangementLayout: (LmHorizontalLineLayout new
+			  gap: 60;
+			  alignment: #start;
+			  yourself);
+		 yourself).
+	builder nodes: classes.
 	builder edgesFrom: #superclass.
 	^ builder
 ]

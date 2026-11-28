@@ -115,8 +115,9 @@ LmLevel >> buildAdjacency [
 
 { #category : 'components' }
 LmLevel >> componentFrom: aNode visited: aSet [
+	"Answer the level of the connected component of aNode, adding its nodes to aSet."
 
-	| members memberSet todo |
+	| members todo |
 	members := OrderedCollection new.
 	todo := OrderedCollection with: aNode.
 	aSet add: aNode.
@@ -128,11 +129,7 @@ LmLevel >> componentFrom: aNode visited: aSet [
 			(aSet includes: each) ifFalse: [
 				aSet add: each.
 				todo add: each ] ] ].
-	memberSet := IdentitySet withAll: members.
-	^ self class
-		  nodes: (nodes select: [ :each | memberSet includes: each ])
-		  extents: extents
-		  edges: (edges select: [ :each | memberSet includes: each source ])
+	^ self restrictedTo: members
 ]
 
 { #category : 'components' }
@@ -200,6 +197,18 @@ LmLevel >> predecessorsOf: aNode [
 	"Answer the distinct nodes having an edge to aNode, in edge order, loops excluded."
 
 	^ predecessors at: aNode
+]
+
+{ #category : 'components' }
+LmLevel >> restrictedTo: aCollectionOfNodes [
+	"Answer the level of those of my nodes in aCollectionOfNodes, in my order, with the edges joining two of them."
+
+	| members |
+	members := IdentitySet withAll: aCollectionOfNodes.
+	^ self class
+		  nodes: (nodes select: [ :each | members includes: each ])
+		  extents: extents
+		  edges: (edges select: [ :each | (members includes: each source) and: [ members includes: each target ] ])
 ]
 
 { #category : 'initialization' }
