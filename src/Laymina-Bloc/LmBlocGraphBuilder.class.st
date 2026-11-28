@@ -74,6 +74,14 @@ LmBlocGraphBuilder class >> exampleAngledLine [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleAutomatic [
+	"Automatic layout: six small graphs of different shapes, each laid out with the layout chosen for its shape, named in its label."
+
+	<example>
+	^ self open: self instanceAutomatic titled: 'Laymina: automatic layout'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleBalloonTree [
 	"Balloon tree layout: a small class hierarchy, the subclasses of each class on a ring around it."
 
@@ -391,6 +399,28 @@ LmBlocGraphBuilder class >> instanceAngledLine [
 			   angle: 30;
 			   yourself);
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceAutomatic [
+	"A builder with automatic layouts: six small graphs of different shapes (LmAutomaticLayout class>>sampleSmall), drawn as dots, each in a box labeled by its shape and the layout chosen for it."
+
+	<sampleInstance>
+	| builder automatic |
+	builder := self on: LmAutomaticLayout sampleSmall.
+	builder router: LmPolylineRouter new.
+	automatic := LmAutomaticLayout new.
+	builder nodeShape: [ :each |
+		BlElement new
+			extent: 12 @ 12;
+			geometry: BlCircleGeometry new;
+			background: Color blue;
+			yourself ].
+	builder compoundShape: [ :each |
+		builder compoundElementLabeled: ('{1}: {2}' format: {
+			 each.
+			 (automatic choiceFor: (LmLevel childrenOf: (builder graph nodeFor: each))) }) ].
+	^ builder
 ]
 
 { #category : 'instances' }
