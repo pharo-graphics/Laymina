@@ -1,48 +1,55 @@
 "
-I put the nodes of a level from left to right, in level order, starting a new row when the next node would make the current row wider than `maximumWidth`. Nodes of a row are aligned on their top, center or bottom (`alignment`). See `LmLayout` for what all layouts share.
+I put the nodes of a level in lines, in level order: rows filled from left to right and stacked downward, or columns filled from top to bottom and stacked rightward (`direction`). A line is wrapped after `nodesPerLine` nodes when it is positive (cells), otherwise before the next node would make it longer than `maximumLength`. Nodes are aligned across their line (`alignment`). See `LmLayout` for what all layouts share.
 
 ## Examples
 
 ```
-LmFlowLayout exampleCollectionHierarchy
+LmFlowLayout exampleCollectionHierarchy.
+LmBlocGraphBuilder exampleCells.
+LmBlocGraphBuilder exampleColumns
 ```
 
 ## Design Rationale
 
-- **Rows are independent.** Unlike `LmGridLayout`, rows do not share column widths: nodes are packed the way words are in a paragraph, and a row is as tall as its tallest node.
-- **A too wide node is not split nor shrunk:** it starts a row of its own, which is then wider than `maximumWidth`.
+- **Lines are independent.** Unlike `LmGridLayout`, lines do not share cell sizes: nodes are packed the way words are in a paragraph, and a line is as thick as its thickest node.
+- **One layout for Roassal's four.** Roassal has a flow (rows wrapped at a width), a horizontal flow (columns wrapped at a height), a cell layout (rows of a fixed count) and a vertical cell layout (columns of a fixed count). They differ only by the axis and by the wrapping rule, so I take both as parameters: `direction` and `nodesPerLine`. The placement is written once along and across a line (`lengthOf:`, `thicknessOf:`, `pointAlong:across:`).
+- **Gaps keep their screen meaning.** `horizontalGap` is always horizontal: between two nodes of a row, or between two columns; `verticalGap` likewise. Turning rows into columns therefore does not swap the gaps a user set.
+- **A too long node is not split nor shrunk:** it starts a line of its own, which is then longer than `maximumLength`.
 - Edges are ignored by the placement and drawn by the router.
 
 ## Usage
 
-1. Users create me (`LmFlowLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`.
+1. Users create me (`LmFlowLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`; `LmComponentsLayout` uses me by default to arrange its components.
 2. My parameters, described by `parameters`:
-	- `horizontalGap` (10): space between two nodes of a row.
-	- `verticalGap` (10): space between two rows.
-	`gap:` sets both.
-	- `maximumWidth` (400): width a row may not exceed, unless it holds a single node.
-	- `alignment` (`#start`): where a node lower than its row goes, `#start` (top), `#center` or `#end` (bottom).
-3. I keep no state between two calls of `place:`.
+	- `direction` (`#rows`): `#rows` or `#columns`.
+	- `horizontalGap` (10) and `verticalGap` (10): space between nodes and lines, in screen directions. `gap:` sets both.
+	- `maximumLength` (400): width of a row or height of a column a line may not exceed, unless it holds a single node. Unused when `nodesPerLine` is positive.
+	- `nodesPerLine` (0): when positive, the number of nodes of every line but the last.
+	- `alignment` (`#start`): where a node thinner than its line goes, `#start` (top of a row, left of a column), `#center` or `#end`.
+3. I keep no state between two calls of `place:`. `maximumWidth:` is the deprecated name of `maximumLength:`.
 
 ## Implementation Notes
 
-1. **Rows** (`rowsOf:`): a pass keeps the position x of the next node. A node that is not first in its row and whose right side would pass `maximumWidth` starts a new row, and x goes back to 0; x then advances by the node width plus `horizontalGap`. The pass is greedy: rows are filled as much as possible and never balanced afterwards.
-2. **Placement** (`place:`): each row is as tall as its tallest node and starts `verticalGap` below the previous one; a node is at its x, moved down in its row as `alignment` says (`LmLayout>>offsetOf:in:aligned:`).
+1. **Lines** (`linesOf:`): a pass keeps the length of the current line. A node that is not first in its line starts a new one when `wraps:before:` says so: the line holds `nodesPerLine` nodes already, or the node would end past `maximumLength`. The pass is greedy: lines are filled as much as possible and never balanced afterwards.
+2. **Placement** (`place:`): each line is as thick as its thickest node and starts one gap after the previous one; a node is moved across its line as `alignment` says (`LmLayout>>offsetOf:in:aligned:`).
 
 Costs: two passes over the nodes, linear.
 
 ## Invariants and Assumptions
 
-- Nodes never overlap; every row but a row holding a single node fits in `maximumWidth`.
+- Nodes never overlap; every line but a line holding a single node fits in `maximumLength`, unless `nodesPerLine` is positive.
+- `direction` is `#rows` or `#columns`; any other value is taken as `#columns`.
 "
 Class {
 	#name : 'LmFlowLayout',
 	#superclass : 'LmLayout',
 	#instVars : [
-		'maximumWidth',
 		'alignment',
 		'horizontalGap',
-		'verticalGap'
+		'verticalGap',
+		'direction',
+		'nodesPerLine',
+		'maximumLength'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -56,12 +63,45 @@ LmFlowLayout class >> description [
 ]
 
 { #category : 'instances' }
+LmFlowLayout class >> instanceCells [
+	"Rows of four nodes each, whatever their widths, nodes centered in their row (Roassal's cell layout)."
+
+	<sampleInstance>
+	^ self new
+		  nodesPerLine: 4;
+		  alignment: #center;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmFlowLayout class >> instanceColumnCells [
+	"Columns of five nodes each, nodes left aligned in their column (Roassal's vertical cell layout)."
+
+	<sampleInstance>
+	^ self new
+		  direction: #columns;
+		  nodesPerLine: 5;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmFlowLayout class >> instanceColumns [
+	"A flow filling columns of at most 300 high, from top to bottom, then rightward (Roassal's horizontal flow)."
+
+	<sampleInstance>
+	^ self new
+		  direction: #columns;
+		  maximumLength: 300;
+		  yourself
+]
+
+{ #category : 'instances' }
 LmFlowLayout class >> instanceNarrow [
 	"A flow wrapping rows at 200."
 
 	<sampleInstance>
 	^ self new
-		  maximumWidth: 200;
+		  maximumLength: 200;
 		  yourself
 ]
 
@@ -71,7 +111,7 @@ LmFlowLayout class >> instanceSpacedRows [
 
 	<sampleInstance>
 	^ self new
-		  maximumWidth: 300;
+		  maximumLength: 300;
 		  horizontalGap: 4;
 		  verticalGap: 30;
 		  yourself
@@ -87,26 +127,37 @@ LmFlowLayout class >> layoutName [
 LmFlowLayout class >> parametersOn: aBuilder [
 
 	super parametersOn: aBuilder.
+	(aBuilder choice: #direction)
+		label: 'Direction';
+		choices: #( #rows #columns );
+		default: #rows;
+		help: 'Rows are filled from left to right and stacked downward; columns are filled from top to bottom and stacked rightward.'.
 	(aBuilder number: #horizontalGap)
 		label: 'Horizontal gap';
 		default: 10;
 		minimum: 0;
-		help: 'Space between two nodes of a row.'.
+		help: 'Space between two nodes of a row, or between two columns.'.
 	(aBuilder number: #verticalGap)
 		label: 'Vertical gap';
 		default: 10;
 		minimum: 0;
-		help: 'Space between two rows.'.
-	(aBuilder number: #maximumWidth)
-		label: 'Maximum width';
+		help: 'Space between two rows, or between two nodes of a column.'.
+	(aBuilder number: #maximumLength)
+		label: 'Maximum length';
 		default: 400;
 		minimum: 0;
-		help: 'A row is wrapped before it gets wider than this; a node wider than this gets a row of its own.'.
+		help:
+			'A line (a row''s width, a column''s height) is wrapped before it gets longer than this; a node longer than this gets a line of its own. Unused when nodes per line is positive.'.
+	(aBuilder number: #nodesPerLine)
+		label: 'Nodes per line';
+		default: 0;
+		minimum: 0;
+		help: 'When positive, a line is wrapped after this many nodes, whatever its length (cells); 0 wraps at the maximum length.'.
 	(aBuilder choice: #alignment)
 		label: 'Alignment';
 		choices: #( #start #center #end );
 		default: #start;
-		help: 'Where a node lower than its row goes: top, center or bottom.'
+		help: 'Where a node thinner than its line goes: top, center or bottom of a row; left, center or right of a column.'
 ]
 
 { #category : 'describing' }
@@ -128,11 +179,40 @@ LmFlowLayout >> alignment: aSymbol [
 ]
 
 { #category : 'accessing' }
+LmFlowLayout >> direction [
+
+	^ direction
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> direction: aSymbol [
+
+	direction := aSymbol
+]
+
+{ #category : 'accessing' }
 LmFlowLayout >> gap: aNumber [
 	"Use aNumber as the space between two nodes of a row and between two rows."
 
 	horizontalGap := aNumber.
 	verticalGap := aNumber
+]
+
+{ #category : 'private' }
+LmFlowLayout >> gapBetweenLines [
+
+	^ self isRows
+		  ifTrue: [ verticalGap ]
+		  ifFalse: [ horizontalGap ]
+]
+
+{ #category : 'private' }
+LmFlowLayout >> gapInLine [
+	"Answer the space between two nodes of a line."
+
+	^ self isRows
+		  ifTrue: [ horizontalGap ]
+		  ifFalse: [ verticalGap ]
 ]
 
 { #category : 'accessing' }
@@ -147,57 +227,126 @@ LmFlowLayout >> horizontalGap: aNumber [
 	horizontalGap := aNumber
 ]
 
-{ #category : 'accessing' }
-LmFlowLayout >> maximumWidth [
+{ #category : 'private' }
+LmFlowLayout >> isRows [
 
-	^ maximumWidth
+	^ direction = #rows
+]
+
+{ #category : 'private' }
+LmFlowLayout >> lengthOf: anExtent [
+	"Answer the size of anExtent along a line."
+
+	^ self isRows
+		  ifTrue: [ anExtent x ]
+		  ifFalse: [ anExtent y ]
+]
+
+{ #category : 'private' }
+LmFlowLayout >> linesOf: aLevel [
+	"Answer the nodes of aLevel cut into lines, each holding at least one node: a line ends after nodesPerLine nodes when it is positive, otherwise before a node that would make it longer than maximumLength."
+
+	| lines line length |
+	lines := OrderedCollection new.
+	line := OrderedCollection new.
+	length := 0.
+	aLevel nodes do: [ :each |
+		| size |
+		size := self lengthOf: (aLevel extentOf: each).
+		(line isNotEmpty and: [ self wraps: line before: length + size ]) ifTrue: [
+			lines add: line.
+			line := OrderedCollection new.
+			length := 0 ].
+		line add: each.
+		length := length + size + self gapInLine ].
+	line ifNotEmpty: [ lines add: line ].
+	^ lines
 ]
 
 { #category : 'accessing' }
+LmFlowLayout >> maximumLength [
+
+	^ maximumLength
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> maximumLength: aNumber [
+
+	maximumLength := aNumber
+]
+
+{ #category : 'deprecated' }
+LmFlowLayout >> maximumWidth [
+
+	self
+		deprecated: 'Use #maximumLength instead.'
+		on: '2026-11-28'
+		in: #Pharo15
+		transformWith: '`@receiver maximumWidth' -> '`@receiver maximumLength'.
+	^ self maximumLength
+]
+
+{ #category : 'deprecated' }
 LmFlowLayout >> maximumWidth: aNumber [
 
-	maximumWidth := aNumber
+	self
+		deprecated: 'Use #maximumLength: instead.'
+		on: '2026-11-28'
+		in: #Pharo15
+		transformWith: '`@receiver maximumWidth: `@argument' -> '`@receiver maximumLength: `@argument'.
+	^ self maximumLength: aNumber
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> nodesPerLine [
+
+	^ nodesPerLine
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> nodesPerLine: anInteger [
+
+	nodesPerLine := anInteger
 ]
 
 { #category : 'placing' }
 LmFlowLayout >> place: aLevel [
-	"Fill rows from left to right, wrapping before maximumWidth; nodes are aligned in their row as alignment says."
+	"Fill lines (rows or columns, as direction says) one after the other, wrapping them as nodesPerLine or maximumLength says; nodes are aligned across their line as alignment says."
 
-	| placement y |
+	| placement across |
 	placement := LmPlacement on: aLevel.
-	y := 0.
-	(self rowsOf: aLevel) do: [ :row |
-		| x height |
-		x := 0.
-		height := row inject: 0 into: [ :max :each | max max: (aLevel extentOf: each) y ].
-		row do: [ :each |
+	across := 0.
+	(self linesOf: aLevel) do: [ :line |
+		| along thickness |
+		along := 0.
+		thickness := line inject: 0 into: [ :max :each | max max: (self thicknessOf: (aLevel extentOf: each)) ].
+		line do: [ :each |
 			| extent |
 			extent := aLevel extentOf: each.
-			placement at: each put: x @ (y + (self offsetOf: extent y in: height aligned: alignment)).
-			x := x + extent x + horizontalGap ].
-		y := y + height + verticalGap ].
+			placement
+				at: each
+				put: (self pointAlong: along across: across + (self offsetOf: (self thicknessOf: extent) in: thickness aligned: alignment)).
+			along := along + (self lengthOf: extent) + self gapInLine ].
+		across := across + thickness + self gapBetweenLines ].
 	^ placement
 ]
 
 { #category : 'private' }
-LmFlowLayout >> rowsOf: aLevel [
-	"Answer the nodes of aLevel cut into rows: a row ends before a node that would make it wider than maximumWidth, and holds at least one node."
+LmFlowLayout >> pointAlong: aLength across: aThickness [
+	"Answer the point at aLength along the lines and aThickness across them."
 
-	| rows row x |
-	rows := OrderedCollection new.
-	row := OrderedCollection new.
-	x := 0.
-	aLevel nodes do: [ :each |
-		| width |
-		width := (aLevel extentOf: each) x.
-		(row isNotEmpty and: [ x + width > maximumWidth ]) ifTrue: [
-			rows add: row.
-			row := OrderedCollection new.
-			x := 0 ].
-		row add: each.
-		x := x + width + horizontalGap ].
-	row ifNotEmpty: [ rows add: row ].
-	^ rows
+	^ self isRows
+		  ifTrue: [ aLength @ aThickness ]
+		  ifFalse: [ aThickness @ aLength ]
+]
+
+{ #category : 'private' }
+LmFlowLayout >> thicknessOf: anExtent [
+	"Answer the size of anExtent across a line."
+
+	^ self isRows
+		  ifTrue: [ anExtent y ]
+		  ifFalse: [ anExtent x ]
 ]
 
 { #category : 'accessing' }
@@ -210,4 +359,13 @@ LmFlowLayout >> verticalGap [
 LmFlowLayout >> verticalGap: aNumber [
 
 	verticalGap := aNumber
+]
+
+{ #category : 'private' }
+LmFlowLayout >> wraps: aLine before: aLength [
+	"Answer whether aLine is full, so that the next node, which would end at aLength, starts a new line."
+
+	^ nodesPerLine > 0
+		  ifTrue: [ aLine size >= nodesPerLine ]
+		  ifFalse: [ aLength > maximumLength ]
 ]

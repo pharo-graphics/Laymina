@@ -19,6 +19,58 @@ LmFlowLayoutTest >> testCenterAlignmentCentersNodesInTheirRow [
 ]
 
 { #category : 'tests' }
+LmFlowLayoutTest >> testColumnAlignmentMovesNodesAcrossTheirColumn [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 direction: #columns;
+		 alignment: #end;
+		 gap: 0;
+		 yourself).
+	graph addNode: #wide extent: 40 @ 10.
+	graph addNode: #narrow extent: 10 @ 10.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #narrow) origin equals: 30 @ 10
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testColumnsFillFromTopToBottom [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 direction: #columns;
+		 maximumLength: 50;
+		 gap: 5;
+		 yourself).
+	graph nodes: (1 to: 4) extent: [ :each | 10 @ 20 ].
+	result := graph computeLayout.
+	self assert: (#( 1 2 3 4 ) collect: [ :each | (result boundsOfModel: each) origin ]) equals: {
+		(0 @ 0).
+		(0 @ 25).
+		(15 @ 0).
+		(15 @ 25) }
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testColumnsKeepTheirGaps [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 direction: #columns;
+		 maximumLength: 25;
+		 horizontalGap: 20;
+		 verticalGap: 5;
+		 yourself).
+	graph nodes: (1 to: 3) extent: [ :each | 10 @ 10 ].
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: 2) origin equals: 0 @ 15.
+	self assert: (result boundsOfModel: 3) origin equals: 30 @ 0
+]
+
+{ #category : 'tests' }
 LmFlowLayoutTest >> testEndAlignmentPutsNodesAtTheBottomOfTheirRow [
 
 	self
@@ -29,12 +81,12 @@ LmFlowLayoutTest >> testEndAlignmentPutsNodesAtTheBottomOfTheirRow [
 ]
 
 { #category : 'tests' }
-LmFlowLayoutTest >> testFlowWrapsBeforeTheMaximumWidth [
+LmFlowLayoutTest >> testFlowWrapsBeforeTheMaximumLength [
 
 	| graph result |
 	graph := LmGraph new.
 	graph layout: (LmFlowLayout new
-		 maximumWidth: 50;
+		 maximumLength: 50;
 		 gap: 5;
 		 yourself).
 	graph nodes: (1 to: 4) extent: [ :each | 20 @ 10 ].
@@ -61,7 +113,7 @@ LmFlowLayoutTest >> testHorizontalAndVerticalGapsAreSeparate [
 	| graph result |
 	graph := LmGraph new.
 	graph layout: (LmFlowLayout new
-		 maximumWidth: 25;
+		 maximumLength: 25;
 		 horizontalGap: 5;
 		 verticalGap: 20;
 		 yourself).
@@ -72,12 +124,12 @@ LmFlowLayoutTest >> testHorizontalAndVerticalGapsAreSeparate [
 ]
 
 { #category : 'tests' }
-LmFlowLayoutTest >> testNodeWiderThanTheMaximumGetsItsOwnRow [
+LmFlowLayoutTest >> testNodeLongerThanTheMaximumGetsItsOwnLine [
 
 	| graph result |
 	graph := LmGraph new.
 	graph layout: (LmFlowLayout new
-		 maximumWidth: 50;
+		 maximumLength: 50;
 		 gap: 0;
 		 yourself).
 	graph addNode: 1 extent: 80 @ 10.
@@ -93,6 +145,53 @@ LmFlowLayoutTest >> testNodesOfARowAreTopAlignedByDefault [
 	self assert: (self topOfSmallIn: LmFlowLayout new) equals: 0 @ 40
 ]
 
+{ #category : 'tests' }
+LmFlowLayoutTest >> testNodesPerLineFillsColumns [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 direction: #columns;
+		 nodesPerLine: 2;
+		 gap: 0;
+		 yourself).
+	graph nodes: (1 to: 3) extent: [ :each | 10 @ 10 ].
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: 2) origin equals: 0 @ 10.
+	self assert: (result boundsOfModel: 3) origin equals: 10 @ 0
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testNodesPerLineIgnoresTheMaximumLength [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 nodesPerLine: 2;
+		 maximumLength: 5;
+		 gap: 0;
+		 yourself).
+	graph nodes: (1 to: 3) extent: [ :each | 10 @ 10 ].
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: 2) origin equals: 10 @ 0.
+	self assert: (result boundsOfModel: 3) origin equals: 0 @ 10
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testNodesPerLineWrapsAfterThatManyNodes [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 nodesPerLine: 3;
+		 gap: 0;
+		 yourself).
+	graph nodes: (1 to: 5) extent: [ :each | 10 @ 10 ].
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: 3) origin equals: 20 @ 0.
+	self assert: (result boundsOfModel: 4) origin equals: 0 @ 10
+]
+
 { #category : 'helpers' }
 LmFlowLayoutTest >> topOfSmallIn: aLayout [
 	"Lay out with aLayout a row of a 10 @ 40 node and a 10 @ 10 one, then a 10 @ 10 node on the next row; answer the top of the small node of the first row and the top of the second row."
@@ -100,7 +199,7 @@ LmFlowLayoutTest >> topOfSmallIn: aLayout [
 	| graph result |
 	graph := LmGraph new.
 	graph layout: (aLayout
-		 maximumWidth: 20;
+		 maximumLength: 20;
 		 gap: 0;
 		 yourself).
 	graph addNode: #tall extent: 10 @ 40.

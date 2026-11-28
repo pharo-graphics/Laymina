@@ -74,6 +74,14 @@ LmBlocGraphBuilder class >> exampleAngledLine [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleCells [
+	"Flow of cells: the classes of Laymina, six per row whatever their widths, centered in their row."
+
+	<example>
+	^ self open: self instanceCells titled: 'Laymina: cells'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleCenteredCircle [
 	"Circle around a node: SequenceableCollection in the middle, the other classes around it."
 
@@ -103,6 +111,14 @@ LmBlocGraphBuilder class >> exampleClusterTreeLeftRightLarge [
 
 	<example>
 	^ self open: self instanceClusterTreeLeftRightLarge titled: 'Laymina: cluster tree left to right, large (collection classes)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleColumns [
+	"Flow of columns: the classes of Laymina, from top to bottom, a new column before one gets higher than 600."
+
+	<example>
+	^ self open: self instanceColumns titled: 'Laymina: columns'
 ]
 
 { #category : 'examples' }
@@ -314,6 +330,19 @@ LmBlocGraphBuilder class >> instanceAngledLine [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceCells [
+	"A builder with a flow of rows of six nodes each, centered in their row (Roassal's cell layout): the classes of Laymina, each drawn as a box as high as its number of methods."
+
+	<sampleInstance>
+	^ self instanceRectanglePack
+		  layout: (LmFlowLayout new
+			   nodesPerLine: 6;
+			   alignment: #center;
+			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceCenteredCircle [
 	"A builder on ten Collection classes and their superclass edges, around SequenceableCollection, the first of the most connected."
 
@@ -359,6 +388,19 @@ LmBlocGraphBuilder class >> instanceClusterTreeLeftRightLarge [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceColumns [
+	"A builder with a flow filling columns of at most 600 high, from top to bottom, then rightward (Roassal's horizontal flow): the classes of Laymina, each drawn as a box as high as its number of methods."
+
+	<sampleInstance>
+	^ self instanceRectanglePack
+		  layout: (LmFlowLayout new
+			   direction: #columns;
+			   maximumLength: 600;
+			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceComponents [
 	"A builder with a components layout: the classes of the Laymina package and their superclass edges, each class hierarchy laid out as a tree, the hierarchies placed in a flow."
 
@@ -372,7 +414,7 @@ LmBlocGraphBuilder class >> instanceComponents [
 			  yourself);
 		 arrangementLayout: (LmFlowLayout new
 			  gap: 30;
-			  maximumWidth: 1200;
+			  maximumLength: 1200;
 			  yourself);
 		 yourself).
 	builder nodes: ('Laymina' asPackage definedClasses asSortedCollection: [ :a :b | a name <= b name ]).
@@ -394,7 +436,7 @@ LmBlocGraphBuilder class >> instanceComponentsLarge [
 			  yourself);
 		 arrangementLayout: (LmFlowLayout new
 			  gap: 20;
-			  maximumWidth: 1400;
+			  maximumLength: 1400;
 			  yourself);
 		 yourself).
 	builder nodeShape: [ :each |
@@ -499,7 +541,7 @@ LmBlocGraphBuilder class >> instanceNestedLayoutsLarge [
 	package := 'Laymina' asPackage.
 	builder layout: (LmFlowLayout new
 		 gap: 30;
-		 maximumWidth: 1400;
+		 maximumLength: 1400;
 		 yourself).
 	builder router: LmPolylineRouter new.
 	builder compoundShape: [ :each | builder compoundElementLabeled: each asString ].

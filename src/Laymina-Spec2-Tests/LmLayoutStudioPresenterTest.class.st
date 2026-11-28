@@ -39,7 +39,7 @@ LmLayoutStudioPresenterTest >> testEditingANestedParameterDrawsThePreviewAgain [
 	studio selectSampleSize: #sampleMedium.
 	before := studio previewElement.
 	arrangementEditor := studio editors detect: [ :each | each parameter selector = #arrangementLayout ].
-	(arrangementEditor nestedEditors detect: [ :each | each parameter selector = #maximumWidth ]) enter: 100.
+	(arrangementEditor nestedEditors detect: [ :each | each parameter selector = #maximumLength ]) enter: 100.
 	self deny: studio previewElement extent equals: before extent
 ]
 

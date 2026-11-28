@@ -108,7 +108,7 @@ LmComponentsLayout class >> sampleLayout [
 			   yourself);
 		  arrangementLayout: (LmFlowLayout new
 			   gap: 30;
-			   maximumWidth: 1200;
+			   maximumLength: 1200;
 			   yourself);
 		  yourself
 ]
