@@ -36,6 +36,38 @@ LmSugiyamaLayoutTest >> graphWithEdges: anArray [
 	^ graph
 ]
 
+{ #category : 'helpers' }
+LmSugiyamaLayoutTest >> isAcyclic: aCollectionOfConnections [
+	"Answer whether the connections (source -> target) have no cycle: removing sources one by one removes every node."
+
+	| inDegrees sources removed |
+	inDegrees := IdentityDictionary new.
+	aCollectionOfConnections do: [ :each |
+		inDegrees at: each key ifAbsentPut: [ 0 ].
+		inDegrees at: each value put: (inDegrees at: each value ifAbsent: [ 0 ]) + 1 ].
+	sources := (inDegrees keys select: [ :each | (inDegrees at: each) = 0 ]) asOrderedCollection.
+	removed := 0.
+	[ sources isEmpty ] whileFalse: [
+		| node |
+		node := sources removeFirst.
+		removed := removed + 1.
+		aCollectionOfConnections do: [ :each |
+			each key == node ifTrue: [
+				inDegrees at: each value put: (inDegrees at: each value) - 1.
+				(inDegrees at: each value) = 0 ifTrue: [ sources add: each value ] ] ] ].
+	^ removed = inDegrees size
+]
+
+{ #category : 'helpers' }
+LmSugiyamaLayoutTest >> reversedIn: aMapping [
+	"Answer the connections aMapping reverses, as model associations, sorted."
+
+	^ (aMapping associations
+		   select: [ :each | each key ~= each value ]
+		   thenCollect: [ :each | each key key model -> each key value model ]) asArray sorted: [ :x :y |
+		  x key < y key or: [ x key = y key and: [ x value <= y value ] ] ]
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testBottomUpOrientationPutsTargetsAbove [
 
@@ -86,6 +118,16 @@ LmSugiyamaLayoutTest >> testDepthFirstCycleRemoverReversesTheEdgeClosingACycle [
 	self assert: (mapping at: (graph nodeFor: #b) -> (graph nodeFor: #a)) equals: (graph nodeFor: #a) -> (graph nodeFor: #b)
 ]
 
+{ #category : 'tests - cycle removal' }
+LmSugiyamaLayoutTest >> testDepthFirstCycleRemoverReversesTwoEdgesToBreakTwoCycles [
+	"The case LmGreedyCycleRemover does better on."
+
+	| graph mapping |
+	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #a ) #( #b #d ) #( #d #a ) ).
+	mapping := LmDepthFirstCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
+	self assert: (self reversedIn: mapping) size equals: 2
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testEdgesPointDownward [
 
@@ -93,6 +135,42 @@ LmSugiyamaLayoutTest >> testEdgesPointDownward [
 	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #a #c ) ).
 	result := graph computeLayout.
 	self assert: (#( #a #b #c ) collect: [ :each | (result boundsOfModel: each) top ]) equals: #( 0 40 80 )
+]
+
+{ #category : 'tests - cycle removal' }
+LmSugiyamaLayoutTest >> testGreedyCycleRemoverAnswersAcyclicConnections [
+
+	| graph mapping |
+	graph := LmSugiyamaLayout sampleLarge.
+	mapping := LmGreedyCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
+	self assert: (self isAcyclic: mapping values)
+]
+
+{ #category : 'tests - cycle removal' }
+LmSugiyamaLayoutTest >> testGreedyCycleRemoverBreaksTiesInLevelOrder [
+
+	| graph mapping |
+	graph := self graphWithEdges: #( #( #a #b ) #( #b #a ) ).
+	mapping := LmGreedyCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
+	self assert: (self reversedIn: mapping) equals: { (#b -> #a) }
+]
+
+{ #category : 'tests - cycle removal' }
+LmSugiyamaLayoutTest >> testGreedyCycleRemoverKeepsAnAcyclicGraph [
+
+	| graph mapping |
+	graph := self graphWithEdges: #( #( #d #a ) #( #a #b ) #( #a #c ) #( #b #c ) #( #c #e ) ).
+	mapping := LmGreedyCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
+	self assert: (self reversedIn: mapping) isEmpty
+]
+
+{ #category : 'tests - cycle removal' }
+LmSugiyamaLayoutTest >> testGreedyCycleRemoverReversesOneEdgeBreakingTwoCycles [
+
+	| graph mapping |
+	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #a ) #( #b #d ) #( #d #a ) ).
+	mapping := LmGreedyCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
+	self assert: (self reversedIn: mapping) equals: { (#a -> #b) }
 ]
 
 { #category : 'tests' }

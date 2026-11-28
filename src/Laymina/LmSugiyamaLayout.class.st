@@ -37,7 +37,7 @@ LmSugiyamaLayout exampleLayerers
 
 The phases, in order, for each connected component:
 
-1. **Cycle removal** (`LmDepthFirstCycleRemover`): a depth-first walk in node order reverses each edge leading back to a node being visited. The edges become acyclic.
+1. **Cycle removal** (`LmDepthFirstCycleRemover`): a depth-first walk in node order reverses each edge leading back to a node being visited. The edges become acyclic. `LmGreedyCycleRemover` (`instanceGreedyCycleRemoval`) reverses fewer edges, with fewer bends but often more crossings.
 2. **Layering** (`LmShortEdgesLayerer`, default): layers start as longest path (`LmLongestPathLayerer`: a node is one layer below its deepest predecessor), then nodes move toward the side where they have more edges, which shortens edges and fills fewer layers with dummies.
 3. **Crossing reduction** (`LmBarycenterCrossingReducer`): `sweeps` down and up passes sort each layer by the mean position of the neighbors in the adjacent layer; the order with the fewest crossings is kept. `LmLayering` holds the layers and the dummies.
 4. **Coordinates** (`LmSimpleCoordinateAssigner`): layers become rows `layerGap` apart, each as tall as its tallest node; in a row, nodes keep their order at least `nodeGap` apart and are pulled toward the mean of their neighbors.
@@ -101,6 +101,19 @@ LmSugiyamaLayout class >> exampleCompilerPipeline [
 ]
 
 { #category : 'examples' }
+LmSugiyamaLayout class >> exampleCycleRemovers [
+	"Inspect the measures of the Bloc package dependencies laid out with each cycle remover: the default depth-first one and the greedy one."
+
+	<example>
+	^ ({
+		   self instanceDefault.
+		   self instanceGreedyCycleRemoval } collect: [ :each |
+			   each cycleRemover class name -> (self sampleMedium
+				    layout: each;
+				    computeLayout) metrics summary ]) asOrderedDictionary inspect
+]
+
+{ #category : 'examples' }
 LmSugiyamaLayout class >> exampleLayerers [
 	"Inspect the layer of each stage of the pipeline with the default short edges layerer and with the longest path one: only nodes whose edges get shorter move."
 
@@ -132,6 +145,16 @@ LmSugiyamaLayout class >> instanceCompact [
 	^ self new
 		  layerGap: 25;
 		  nodeGap: 10;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceGreedyCycleRemoval [
+	"A layered layout breaking cycles with the greedy heuristic of Eades, Lin and Smyth instead of a depth-first walk: fewer edges drawn against the flow."
+
+	<sampleInstance>
+	^ self new
+		  cycleRemover: LmGreedyCycleRemover new;
 		  yourself
 ]
 

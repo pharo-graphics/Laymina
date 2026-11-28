@@ -9,7 +9,7 @@ LmDepthFirstCycleRemover exampleCycle
 
 ## Design Rationale
 
-- A depth-first walk is simple and deterministic; it does not minimize the number of reversed edges (a feedback arc set heuristic could replace me).
+- A depth-first walk is simple and deterministic; it does not minimize the number of reversed edges, and depends on where the walk starts. `LmGreedyCycleRemover` reverses fewer, but its drawings often have more crossings (see its comment), so I stay the default: following the insertion order keeps related nodes together for the later phases. dot breaks cycles the same way.
 
 ## Usage
 
