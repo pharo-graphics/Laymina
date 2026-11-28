@@ -1,19 +1,31 @@
 "
-I am the crossing reduction phase of `LmSugiyamaLayout`: each sweep sorts every layer by the mean position of the neighbors of its vertices in the layer above, then in the layer below; I keep the order with the fewest crossings met.
+I am a crossing reduction phase of `LmSugiyamaLayout`, the classic one of Sugiyama, Tagawa and Toda: once the nodes are in layers, I reorder each layer so that edges cross less. Each sweep sorts every layer by the **mean** position (barycenter) of the neighbors of its vertices in the layer above, then in the layer below; I keep the order with the fewest crossings met. `LmMedianCrossingReducer` is the default; choose me with `crossingReducer:` (`LmSugiyamaLayout class>>instanceBarycenter`) when speed matters more than crossings.
 
 ## Examples
 
 ```
-LmBarycenterCrossingReducer exampleUncrossing
+LmBarycenterCrossingReducer exampleUncrossing.
+LmSugiyamaLayout exampleCrossingReducers
 ```
 
 ## Design Rationale
 
-- The barycenter heuristic is the classic, cheap choice; keeping the best order guards against sweeps that make things worse. Ties keep the current order, so results are deterministic.
+- **Cheap and simple.** Sorting by the mean costs a sort per layer and per direction, and gives good orders on most graphs.
+- **Pulled by far neighbors.** A vertex with most of its neighbors on the left and one far right gets a mean in the middle, and may be put among vertices it then crosses. A sweep only looks at one side at a time, so it also misses swaps that pay off when both sides are counted. `LmMedianCrossingReducer` addresses both (median, transpose).
+- **Measured against the median.** With the other phases unchanged, I give more crossings than `LmMedianCrossingReducer` on ten of fourteen graphs of the image (the 400 Bloc classes of `LmSugiyamaLayout class>>sampleLarge`: 4165 against 2307), fewer on two small ones (Roassal: 0 against 2), and I am two to four times faster (123 ms against 327 there).
+- Keeping the best order met guards against sweeps that make things worse, so I never answer more crossings than I was given.
+- **Deterministic.** A vertex without neighbor on the side looked at keeps its own position as key, and ties keep the current order: the same layering always gives the same result.
 
 ## Usage
 
-`LmSugiyamaLayout` holds me and sends `reduce:sweeps:`, which reorders the layers of an `LmLayering` in place. I am stateless.
+`LmSugiyamaLayout` sends me `reduce:sweeps:`, which reorders the layers of an `LmLayering` in place; a sweep is a pass down then a pass up. I am stateless, so one instance can serve many layouts.
+
+## Implementation Notes
+
+- Means are computed on positions in the neighbor layer; a vertex without neighbor uses its own position, so it tends to stay but may be moved by others.
+- The crossing count after each sweep comes from `LmLayering>>crossingCount`.
+
+Reference: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981.
 "
 Class {
 	#name : 'LmBarycenterCrossingReducer',

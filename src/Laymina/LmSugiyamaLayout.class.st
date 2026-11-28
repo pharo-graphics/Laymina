@@ -39,12 +39,12 @@ The phases, in order, for each connected component:
 
 1. **Cycle removal** (`LmDepthFirstCycleRemover`): a depth-first walk in node order reverses each edge leading back to a node being visited. The edges become acyclic. `LmGreedyCycleRemover` (`instanceGreedyCycleRemoval`) reverses fewer edges, with fewer bends but often more crossings.
 2. **Layering** (`LmShortEdgesLayerer`, default): layers start as longest path (`LmLongestPathLayerer`: a node is one layer below its deepest predecessor), then nodes move toward the side where they have more edges, which shortens edges and fills fewer layers with dummies.
-3. **Crossing reduction** (`LmBarycenterCrossingReducer`): `sweeps` down and up passes sort each layer by the mean position of the neighbors in the adjacent layer; the order with the fewest crossings is kept. `LmLayering` holds the layers and the dummies.
+3. **Crossing reduction** (`LmMedianCrossingReducer`, as dot): `sweeps` down and up passes sort each layer by the weighted median position of the neighbors in the adjacent layer, then transpose neighbors that cross less the other way round; the order with the fewest crossings is kept. `LmBarycenterCrossingReducer` (`instanceBarycenter`, mean positions, no transpose) is two to four times faster but leaves more crossings on most graphs. `LmLayering` holds the layers and the dummies.
 4. **Coordinates** (`LmSimpleCoordinateAssigner`): layers become rows `layerGap` apart, each as tall as its tallest node; in a row, nodes keep their order at least `nodeGap` apart and are pulled toward the mean of their neighbors.
 
-Costs: phases 1, 2 and 4 are about linear in the size of the graph (the layering moves end because each move shortens the edges); crossing counting is quadratic in the number of edges between two layers. A graph of a few hundred nodes is laid out in well under a second.
+Costs: phases 1, 2 and 4 are about linear in the size of the graph (the layering moves end because each move shortens the edges); crossing counting is about E log V per pair of layers; transposing grows with the product of the degrees of neighbor vertices. A graph of a few hundred nodes is laid out in well under a second.
 
-References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981 (the framework and the barycenter heuristic); E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (dot, network simplex layering); U. Brandes, B. Köpf, Fast and simple horizontal coordinate assignment, 2001 (planned coordinate assigner).
+References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981 (the framework and the barycenter heuristic); E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (dot: network simplex layering, weighted median and transpose); U. Brandes, B. Köpf, Fast and simple horizontal coordinate assignment, 2001 (planned coordinate assigner).
 
 ## Invariants and Assumptions
 
@@ -101,6 +101,19 @@ LmSugiyamaLayout class >> exampleCompilerPipeline [
 ]
 
 { #category : 'examples' }
+LmSugiyamaLayout class >> exampleCrossingReducers [
+	"Inspect the measures of the Bloc package dependencies laid out with each crossing reducer: the default median one and the barycenter one."
+
+	<example>
+	^ ({
+		   self instanceDefault.
+		   self instanceBarycenter } collect: [ :each |
+			   each crossingReducer class name -> (self sampleMedium
+				    layout: each;
+				    computeLayout) metrics summary ]) asOrderedDictionary inspect
+]
+
+{ #category : 'examples' }
 LmSugiyamaLayout class >> exampleCycleRemovers [
 	"Inspect the measures of the Bloc package dependencies laid out with each cycle remover: the default depth-first one and the greedy one."
 
@@ -136,6 +149,16 @@ LmSugiyamaLayout class >> exampleLeftRight [
 	graph := self compilerPipelineGraph.
 	graph layout: self instanceLeftRight.
 	^ graph computeLayout inspect
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceBarycenter [
+	"A layered layout reducing crossings with the barycenter heuristic, the default before the median one: faster, but more crossings on most graphs."
+
+	<sampleInstance>
+	^ self new
+		  crossingReducer: LmBarycenterCrossingReducer new;
+		  yourself
 ]
 
 { #category : 'instances' }
@@ -300,7 +323,7 @@ LmSugiyamaLayout >> initialize [
 	super initialize.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmShortEdgesLayerer new.
-	crossingReducer := LmBarycenterCrossingReducer new.
+	crossingReducer := LmMedianCrossingReducer new.
 	coordinateAssigner := LmSimpleCoordinateAssigner new
 ]
 

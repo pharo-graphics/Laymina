@@ -20,6 +20,16 @@ LmSugiyamaLayoutTest >> crossedGraph [
 	^ graph
 ]
 
+{ #category : 'helpers' }
+LmSugiyamaLayoutTest >> does: aSegment cross: anotherSegment [
+	"Segments are (upper position @ lower position); they cross when their ends are in opposite orders."
+
+	| upperDifference lowerDifference |
+	upperDifference := aSegment x - anotherSegment x.
+	lowerDifference := aSegment y - anotherSegment y.
+	^ upperDifference * lowerDifference < 0
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> graphWithEdges: anArray [
 	"anArray holds pairs of models; every model gets a 20 @ 10 node, in order of appearance."
@@ -59,6 +69,32 @@ LmSugiyamaLayoutTest >> isAcyclic: aCollectionOfConnections [
 ]
 
 { #category : 'helpers' }
+LmSugiyamaLayoutTest >> layeringOf: aGraph [
+	"Answer the layering LmSugiyamaLayout reduces the crossings of, for the top level of aGraph, assumed connected enough to be one problem."
+
+	| level mapping acyclic |
+	level := LmLevel childrenOf: aGraph.
+	mapping := LmDepthFirstCycleRemover new acyclicConnectionsOf: level.
+	acyclic := (level connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
+	^ LmLayering level: level layers: (LmShortEdgesLayerer new layersOf: level connections: acyclic) connections: acyclic
+]
+
+{ #category : 'helpers' }
+LmSugiyamaLayoutTest >> pairwiseCrossingCountBelow: anIndex of: aLayering [
+	"Count the crossings between layer anIndex and the next by comparing every pair of segments, each segment as (upper position @ lower position)."
+
+	| upper lower segments count |
+	upper := aLayering layers at: anIndex.
+	lower := aLayering layers at: anIndex + 1.
+	segments := upper flatCollect: [ :each |
+		            (aLayering successorsOf: each) collect: [ :target | (upper indexOf: each) @ (lower indexOf: target) ] ].
+	count := 0.
+	segments doWithIndex: [ :segment :index |
+		count := count + ((segments allButFirst: index) count: [ :other | self does: segment cross: other ]) ].
+	^ count
+]
+
+{ #category : 'helpers' }
 LmSugiyamaLayoutTest >> reversedIn: aMapping [
 	"Answer the connections aMapping reverses, as model associations, sorted."
 
@@ -87,6 +123,18 @@ LmSugiyamaLayoutTest >> testCoordinatesAreNotFractions [
 		| origin |
 		origin := (result absoluteBoundsOf: each) origin.
 		self deny: (origin x isFraction or: [ origin y isFraction ]) description: each model ]
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testCrossingCountAgreesWithPairwiseCounting [
+
+	| layering random |
+	layering := self layeringOf: LmSugiyamaLayout sampleLarge.
+	random := Random seed: 42.
+	1 to: layering layers size do: [ :each | layering layerAt: each put: ((layering layers at: each) asArray shuffleBy: random) ].
+	1 to: layering layers size - 1 do: [ :each |
+	self assert: (layering crossingCountBelow: each) equals: (self pairwiseCrossingCountBelow: each of: layering) ].
+	self assert: layering crossingCount > 1000
 ]
 
 { #category : 'tests' }

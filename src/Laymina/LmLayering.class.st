@@ -10,7 +10,7 @@ LmLayering exampleLayers
 ## Design Rationale
 
 - With dummy vertices every segment joins consecutive layers, so crossing reduction and coordinate assignment only reason about adjacent rows, and the dummies give the bends of long edges.
-- `crossingCount` counts crossings exactly by comparing segments pairwise; it is quadratic per pair of layers, fine for medium graphs.
+- `crossingCount` counts crossings exactly. Between two layers, the segments are sorted by their upper then lower end; a crossing is then a pair whose lower ends come in the wrong order, counted with an accumulator (Fenwick) tree over the positions of the lower layer, after Barth, Juenger and Mutzel (2004): about E log V per pair of layers instead of E squared.
 
 ## Usage
 
@@ -64,6 +64,16 @@ LmLayering class >> level: aLevel layers: aDictionary connections: aCollection [
 	^ self new setLevel: aLevel layers: aDictionary connections: aCollection
 ]
 
+{ #category : 'crossings' }
+LmLayering >> add: anIndex to: aTree [
+
+	| index |
+	index := anIndex.
+	[ index <= aTree size ] whileTrue: [
+		aTree at: index put: (aTree at: index) + 1.
+		index := index + (index bitAnd: index negated) ]
+]
+
 { #category : 'initialization' }
 LmLayering >> addChainFor: aConnection [
 
@@ -107,22 +117,19 @@ LmLayering >> crossingCount [
 
 { #category : 'crossings' }
 LmLayering >> crossingCountBelow: anInteger [
-	"Two segments between layer anInteger and the next cross when their ends are in opposite orders."
+	"Two segments between layer anInteger and the next cross when their ends are in opposite orders. The segments are sorted by their upper then lower end; each crossing is then a pair whose lower ends come in the wrong order, counted with an accumulator tree over the positions of the lower layer (Barth, Juenger and Mutzel): about E log V instead of E squared."
 
-	| lowerIndex segments count |
+	| lowerIndex segments tree count |
 	lowerIndex := IdentityDictionary new.
 	(layers at: anInteger + 1) doWithIndex: [ :each :index | lowerIndex at: each put: index ].
 	segments := OrderedCollection new.
-	(layers at: anInteger) doWithIndex: [ :each :index |
-		segments addAll: ((successors at: each) collect: [ :lower | index @ (lowerIndex at: lower) ]) ].
+	(layers at: anInteger) do: [ :each |
+		segments addAll: ((successors at: each) collect: [ :lower | lowerIndex at: lower ] as: Array) sort ].
+	tree := Array new: lowerIndex size withAll: 0.
 	count := 0.
-	1 to: segments size do: [ :i |
-		| first |
-		first := segments at: i.
-		i + 1 to: segments size do: [ :j |
-			| second |
-			second := segments at: j.
-			first x - second x * (first y - second y) < 0 ifTrue: [ count := count + 1 ] ] ].
+	segments doWithIndex: [ :lower :inserted |
+		count := count + (inserted - 1) - (self sumUpTo: lower in: tree).
+		self add: lower to: tree ].
 	^ count
 ]
 
@@ -177,6 +184,19 @@ LmLayering >> setLevel: aLevel layers: aDictionary connections: aCollection [
 LmLayering >> successorsOf: aVertex [
 
 	^ successors at: aVertex
+]
+
+{ #category : 'crossings' }
+LmLayering >> sumUpTo: anIndex in: aTree [
+	"Answer how many positions up to anIndex were added to aTree (a Fenwick tree)."
+
+	| index sum |
+	index := anIndex.
+	sum := 0.
+	[ index > 0 ] whileTrue: [
+		sum := sum + (aTree at: index).
+		index := index - (index bitAnd: index negated) ].
+	^ sum
 ]
 
 { #category : 'accessing' }
