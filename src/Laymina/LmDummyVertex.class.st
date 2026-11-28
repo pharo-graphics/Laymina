@@ -25,3 +25,9 @@ LmDummyVertex class >> instanceDefault [
 	<sampleInstance>
 	^ self new
 ]
+
+{ #category : 'testing' }
+LmDummyVertex >> isDummyVertex [
+
+	^ true
+]

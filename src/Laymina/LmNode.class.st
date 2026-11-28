@@ -99,6 +99,13 @@ LmNode >> initialize [
 	extent := 0 @ 0
 ]
 
+{ #category : 'testing' }
+LmNode >> isDummyVertex [
+	"Answer whether I am a dummy vertex of an LmLayering, a bend of a long edge: I am not, I am a node of the graph."
+
+	^ false
+]
+
 { #category : 'accessing' }
 LmNode >> model [
 

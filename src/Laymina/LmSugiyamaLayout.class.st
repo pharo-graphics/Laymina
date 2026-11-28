@@ -20,7 +20,7 @@ LmSugiyamaLayout exampleLayerers
 - **Phases are objects** so that better algorithms can replace the v1 ones without touching me, and so that each phase can be tested alone.
 - **One direction of work.** The phases always lay out top-down. For `#leftRight` and `#rightLeft`, they get a level whose node extents are transposed, and the centers and bends are then mapped back; `#bottomUp` and `#rightLeft` mirror the result. Left to right suits graphs with many nodes on one layer and wide labels.
 - **Deterministic.** Every phase follows the order of the nodes and edges in the graph and breaks ties by keeping the current order: the same graph always gives the same drawing. Changing the insertion order may change the drawing.
-- **Limits of v1.** Compound nodes are opaque boxes: an edge entering a cluster from outside is routed but does not influence the layers. The coordinate assigner aligns nodes with the mean of their neighbors, so long edges may still zigzag. Crossing reduction is a heuristic and leaves some avoidable crossings.
+- **Limits of v1.** Compound nodes are opaque boxes: an edge entering a cluster from outside is routed but does not influence the layers. Crossing reduction is a heuristic and leaves some avoidable crossings.
 
 ## Usage
 
@@ -40,11 +40,11 @@ The phases, in order, for each connected component:
 1. **Cycle removal** (`LmDepthFirstCycleRemover`): a depth-first walk in node order reverses each edge leading back to a node being visited. The edges become acyclic. `LmGreedyCycleRemover` (`instanceGreedyCycleRemoval`) reverses fewer edges, with fewer bends but often more crossings.
 2. **Layering** (`LmShortEdgesLayerer`, default): layers start as longest path (`LmLongestPathLayerer`: a node is one layer below its deepest predecessor), then nodes move toward the side where they have more edges, which shortens edges and fills fewer layers with dummies.
 3. **Crossing reduction** (`LmMedianCrossingReducer`, as dot): `sweeps` down and up passes sort each layer by the weighted median position of the neighbors in the adjacent layer, then transpose neighbors that cross less the other way round; the order with the fewest crossings is kept. `LmBarycenterCrossingReducer` (`instanceBarycenter`, mean positions, no transpose) is two to four times faster but leaves more crossings on most graphs. `LmLayering` holds the layers and the dummies.
-4. **Coordinates** (`LmSimpleCoordinateAssigner`): layers become rows `layerGap` apart, each as tall as its tallest node; in a row, nodes keep their order at least `nodeGap` apart and are pulled toward the mean of their neighbors.
+4. **Coordinates** (`LmBrandesKoepfCoordinateAssigner`): layers become rows `layerGap` apart, each as tall as its tallest node; in a row, nodes keep their order at least `nodeGap` apart. Vertices are aligned with a median neighbor into vertical blocks, so every long edge is a straight vertical line between its bends at both ends. `LmSimpleCoordinateAssigner` (`instanceSimpleCoordinates`, pulling each vertex toward the mean of its neighbors) is more compact, but long edges zigzag.
 
 Costs: phases 1, 2 and 4 are about linear in the size of the graph (the layering moves end because each move shortens the edges); crossing counting is about E log V per pair of layers; transposing grows with the product of the degrees of neighbor vertices. A graph of a few hundred nodes is laid out in well under a second.
 
-References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981 (the framework and the barycenter heuristic); E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (dot: network simplex layering, weighted median and transpose); U. Brandes, B. Köpf, Fast and simple horizontal coordinate assignment, 2001 (planned coordinate assigner).
+References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of hierarchical system structures, 1981 (the framework and the barycenter heuristic); E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (dot: network simplex layering, weighted median and transpose); U. Brandes, B. Köpf, Fast and simple horizontal coordinate assignment, 2001 (coordinates).
 
 ## Invariants and Assumptions
 
@@ -98,6 +98,19 @@ LmSugiyamaLayout class >> exampleCompilerPipeline [
 	graph := self compilerPipelineGraph.
 	graph layout: self instanceDefault.
 	^ graph computeLayout inspect
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleCoordinateAssigners [
+	"Inspect the measures of the Bloc package dependencies laid out with each coordinate assigner: the default Brandes and Koepf one and the simple one."
+
+	<example>
+	^ ({
+		   self instanceDefault.
+		   self instanceSimpleCoordinates } collect: [ :each |
+			   each coordinateAssigner class name -> (self sampleMedium
+				    layout: each;
+				    computeLayout) metrics summary ]) asOrderedDictionary inspect
 ]
 
 { #category : 'examples' }
@@ -199,6 +212,16 @@ LmSugiyamaLayout class >> instanceLongestPath [
 	<sampleInstance>
 	^ self new
 		  layerer: LmLongestPathLayerer new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceSimpleCoordinates [
+	"A layered layout placing vertices with the simple coordinate assigner, the default before Brandes and Koepf: more compact, but long edges zigzag."
+
+	<sampleInstance>
+	^ self new
+		  coordinateAssigner: LmSimpleCoordinateAssigner new;
 		  yourself
 ]
 
@@ -324,7 +347,7 @@ LmSugiyamaLayout >> initialize [
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmShortEdgesLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
-	coordinateAssigner := LmSimpleCoordinateAssigner new
+	coordinateAssigner := LmBrandesKoepfCoordinateAssigner new
 ]
 
 { #category : 'private' }

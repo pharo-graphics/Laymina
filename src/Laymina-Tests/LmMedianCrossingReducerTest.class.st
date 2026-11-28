@@ -3,7 +3,7 @@ I check `LmMedianCrossingReducer`: its weighted median, its transpose step, and 
 "
 Class {
 	#name : 'LmMedianCrossingReducerTest',
-	#superclass : 'TestCase',
+	#superclass : 'LmLayeringTestCase',
 	#category : 'Laymina-Tests',
 	#package : 'Laymina-Tests'
 }
@@ -15,39 +15,6 @@ LmMedianCrossingReducerTest >> farNeighborLayering [
 	^ self
 		  layeringOf: #( #( #n1 #n2 #n3 #n4 #n5 #n6 #n7 #n8 #n9 #n10 ) #( #q #p ) )
 		  edges: #( #( #n1 #p ) #( #n2 #p ) #( #n3 #p ) #( #n10 #p ) #( #n4 #q ) )
-]
-
-{ #category : 'helpers' }
-LmMedianCrossingReducerTest >> layeringOf: anArrayOfLayers edges: anArrayOfPairs [
-	"Answer a layering whose layers hold the nodes of the models of anArrayOfLayers, in that order, joined by an edge per pair of models."
-
-	| graph level layers |
-	graph := LmGraph new.
-	anArrayOfLayers do: [ :layer | layer do: [ :each | graph addNode: each extent: 20 @ 10 ] ].
-	anArrayOfPairs do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
-	level := LmLevel childrenOf: graph.
-	layers := IdentityDictionary new.
-	anArrayOfLayers doWithIndex: [ :layer :index | layer do: [ :each | layers at: (graph nodeFor: each) put: index ] ].
-	^ LmLayering level: level layers: layers connections: level connections
-]
-
-{ #category : 'helpers' }
-LmMedianCrossingReducerTest >> modelsOfLayer: anIndex of: aLayering [
-
-	^ (aLayering layers at: anIndex) collect: [ :each | each model ] as: Array
-]
-
-{ #category : 'helpers' }
-LmMedianCrossingReducerTest >> namesOfLayersOf: aLayering [
-	"Answer the layers of aLayering as arrays of the models of their nodes, each dummy vertex as #dummy."
-
-	^ aLayering layers collect: [ :layer |
-		  layer
-			  collect: [ :each |
-				  (each isKindOf: LmDummyVertex)
-					  ifTrue: [ #dummy ]
-					  ifFalse: [ each model ] ]
-			  as: Array ]
 ]
 
 { #category : 'tests' }
