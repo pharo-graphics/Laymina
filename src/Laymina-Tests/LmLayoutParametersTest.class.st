@@ -93,7 +93,7 @@ LmLayoutParametersTest >> testValueInSetsTheLayout [
 
 	| layout parameter |
 	layout := LmFlowLayout new.
-	parameter := LmFlowLayout parameters detect: [ :each | each selector = #gap ].
+	parameter := LmFlowLayout parameters detect: [ :each | each selector = #horizontalGap ].
 	parameter value: 42 in: layout.
-	self assert: layout gap equals: 42
+	self assert: layout horizontalGap equals: 42
 ]

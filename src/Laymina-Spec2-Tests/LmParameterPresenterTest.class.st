@@ -36,7 +36,7 @@ LmParameterPresenterTest >> testALayoutGetsOneEditorPerParameter [
 LmParameterPresenterTest >> testChangeActionReceivesTheNewValue [
 
 	| editor values |
-	editor := self editorOf: #gap in: LmGridLayout new.
+	editor := self editorOf: #horizontalGap in: LmGridLayout new.
 	values := OrderedCollection new.
 	editor whenValueChangedDo: [ :each | values add: each ].
 	editor enter: 25.
@@ -121,9 +121,9 @@ LmParameterPresenterTest >> testEditorShowsTheCurrentValue [
 
 	| layout |
 	layout := LmGridLayout new
-		          gap: 7;
+		          horizontalGap: 7;
 		          yourself.
-	self assert: (self editorOf: #gap in: layout) input number equals: 7
+	self assert: (self editorOf: #horizontalGap in: layout) input number equals: 7
 ]
 
 { #category : 'tests' }
@@ -149,8 +149,8 @@ LmParameterPresenterTest >> testEnteringANumberBelowTheMinimumKeepsTheLayout [
 
 	| layout |
 	layout := LmGridLayout new.
-	(self editorOf: #gap in: layout) enter: -5.
-	self assert: layout gap equals: 10
+	(self editorOf: #horizontalGap in: layout) enter: -5.
+	self assert: layout horizontalGap equals: 10
 ]
 
 { #category : 'tests' }
@@ -158,8 +158,8 @@ LmParameterPresenterTest >> testEnteringANumberSetsTheLayout [
 
 	| layout |
 	layout := LmGridLayout new.
-	(self editorOf: #gap in: layout) enter: 25.
-	self assert: layout gap equals: 25
+	(self editorOf: #horizontalGap in: layout) enter: 25.
+	self assert: layout horizontalGap equals: 25
 ]
 
 { #category : 'tests' }

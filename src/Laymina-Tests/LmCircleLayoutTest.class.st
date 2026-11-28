@@ -19,6 +19,20 @@ LmCircleLayoutTest >> resultFor: aCount layout: aLayout [
 ]
 
 { #category : 'tests' }
+LmCircleLayoutTest >> testArcIsAsSmallAsTheGapsAllow [
+	"On a half circle, three nodes are a quarter turn apart: their chords are the radius times the square root of two, which must be the diagonal of a node."
+
+	| layout graph |
+	layout := LmCircleLayout new
+		          gap: 0;
+		          sweepAngle: 180;
+		          yourself.
+	graph := LmGraph new.
+	graph nodes: (1 to: 3) extent: [ :each | 10 @ 10 ].
+	self assert: ((layout radiusFor: (LmLevel childrenOf: graph)) roundTo: 0.001) equals: 10
+]
+
+{ #category : 'tests' }
 LmCircleLayoutTest >> testBigNeighborsAmongSmallNodesDoNotOverlap [
 
 	| graph result |
@@ -84,4 +98,21 @@ LmCircleLayoutTest >> testRadiusLeavesTheGapBetweenNodes [
 	graph := LmGraph new.
 	graph nodes: (1 to: 4) extent: [ :each | 10 @ 10 ].
 	self assert: ((layout radiusFor: (LmLevel childrenOf: graph)) roundTo: 0.001) equals: 10
+]
+
+{ #category : 'tests' }
+LmCircleLayoutTest >> testSweepAngleSpreadsTheNodesOnAnArc [
+	"Three nodes on a half circle from the right: the first and the last face each other, the middle one is at the bottom."
+
+	| result first middle last |
+	result := self resultFor: 3 layout: (LmCircleLayout new
+		           startAngle: 0;
+		           sweepAngle: 180;
+		           yourself).
+	first := (result boundsOfModel: 1) floatCenter.
+	middle := (result boundsOfModel: 2) floatCenter.
+	last := (result boundsOfModel: 3) floatCenter.
+	self assert: (first y - last y) abs < 0.001.
+	self assert: first x > last x.
+	self assert: middle y > first y
 ]

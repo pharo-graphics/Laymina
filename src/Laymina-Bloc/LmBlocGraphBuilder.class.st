@@ -66,6 +66,22 @@ Class {
 }
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleAngledLine [
+	"Line at 30 degrees: twelve numbers one after the other."
+
+	<example>
+	^ self open: self instanceAngledLine titled: 'Laymina: line at an angle'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleCenteredCircle [
+	"Circle around a node: SequenceableCollection in the middle, the other classes around it."
+
+	<example>
+	^ self open: self instanceCenteredCircle titled: 'Laymina: circle around a node'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleCircle [
 	"Circle layout: a ring of twelve numbers with two chords."
 
@@ -122,6 +138,14 @@ LmBlocGraphBuilder class >> exampleForceLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleHalfCircle [
+	"Circle layout on a half circle: a ring of twelve numbers with two chords."
+
+	<example>
+	^ self open: self instanceHalfCircle titled: 'Laymina: half circle'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleNestedLayouts [
 	"Nested layouts: package boxes holding their classes, each box with its own layout (Sugiyama, vertical line)."
 
@@ -153,6 +177,14 @@ LmBlocGraphBuilder class >> exampleNonLayeredTreeLeftRightLarge [
 	^ self
 		  open: self instanceNonLayeredTreeLeftRightLarge
 		  titled: 'Laymina: non-layered tree left to right, large (collection classes)'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleOval [
+	"Oval layout: a ring of twelve numbers on an oval twice as wide as tall."
+
+	<example>
+	^ self open: self instanceOval titled: 'Laymina: oval'
 ]
 
 { #category : 'examples' }
@@ -267,6 +299,26 @@ LmBlocGraphBuilder class >> exampleTreeSortedChildren [
 
 	<example>
 	^ self open: self instanceTreeSortedChildren titled: 'Laymina: tree with sorted children'
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceAngledLine [
+	"A builder with a line at 30 degrees: the ring of twelve numbers of instanceForce."
+
+	<sampleInstance>
+	^ self instanceForce
+		  layout: (LmAngledLineLayout new
+			   angle: 30;
+			   yourself);
+		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceCenteredCircle [
+	"A builder on ten Collection classes and their superclass edges, around SequenceableCollection, the first of the most connected."
+
+	<sampleInstance>
+	^ self on: LmCenteredCircleLayout sampleSmall
 ]
 
 { #category : 'instances' }
@@ -398,6 +450,16 @@ LmBlocGraphBuilder class >> instanceForceLarge [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceHalfCircle [
+	"A builder with a half circle layout: the ring of twelve numbers of instanceForce."
+
+	<sampleInstance>
+	^ self instanceForce
+		  layout: LmCircleLayout instanceHalfCircle;
+		  yourself
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceNestedLayouts [
 	"A builder with nested layouts: two package boxes in a horizontal line, the first one laid out in layers (Sugiyama), the second as a vertical line, with an edge across boxes."
 
@@ -493,6 +555,16 @@ LmBlocGraphBuilder class >> instanceNonLayeredTreeLeftRightLarge [
 	builder nodes: (Collection withAllSubclasses asSortedCollection: [ :a :b | a name <= b name ]).
 	builder edgesFrom: #superclass.
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceOval [
+	"A builder with an oval layout twice as wide as tall: the ring of twelve numbers of instanceForce."
+
+	<sampleInstance>
+	^ self instanceForce
+		  layout: LmOvalLayout new;
+		  yourself
 ]
 
 { #category : 'instances' }

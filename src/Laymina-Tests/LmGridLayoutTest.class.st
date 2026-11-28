@@ -85,6 +85,29 @@ LmGridLayoutTest >> testEndAlignmentPutsANodeAtTheBottomRightOfItsCell [
 ]
 
 { #category : 'tests' }
+LmGridLayoutTest >> testGapSetsBothGaps [
+
+	| layout |
+	layout := LmGridLayout new gap: 7.
+	self assert: layout horizontalGap equals: 7.
+	self assert: layout verticalGap equals: 7
+]
+
+{ #category : 'tests' }
+LmGridLayoutTest >> testHorizontalAndVerticalGapsAreSeparate [
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: (LmGridLayout new
+		 columns: 2;
+		 horizontalGap: 5;
+		 verticalGap: 20;
+		 yourself).
+	graph nodes: (1 to: 4) extent: [ :each | 10 @ 10 ].
+	self assert: (graph computeLayout boundsOfModel: 4) origin equals: 15 @ 30
+]
+
+{ #category : 'tests' }
 LmGridLayoutTest >> testNodesAreCenteredInTheirCellByDefault [
 
 	self assert: (self boundsIn: LmGridLayout new) origin equals: 15 @ 55

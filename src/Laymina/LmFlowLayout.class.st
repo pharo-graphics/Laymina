@@ -17,15 +17,17 @@ LmFlowLayout exampleCollectionHierarchy
 
 1. Users create me (`LmFlowLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`.
 2. My parameters, described by `parameters`:
-	- `gap` (10): space between two nodes of a row and between two rows.
+	- `horizontalGap` (10): space between two nodes of a row.
+	- `verticalGap` (10): space between two rows.
+	`gap:` sets both.
 	- `maximumWidth` (400): width a row may not exceed, unless it holds a single node.
 	- `alignment` (`#start`): where a node lower than its row goes, `#start` (top), `#center` or `#end` (bottom).
 3. I keep no state between two calls of `place:`.
 
 ## Implementation Notes
 
-1. **Rows** (`rowsOf:`): a pass keeps the position x of the next node. A node that is not first in its row and whose right side would pass `maximumWidth` starts a new row, and x goes back to 0; x then advances by the node width plus `gap`. The pass is greedy: rows are filled as much as possible and never balanced afterwards.
-2. **Placement** (`place:`): each row is as tall as its tallest node and starts `gap` below the previous one; a node is at its x, moved down in its row as `alignment` says (`LmLayout>>offsetOf:in:aligned:`).
+1. **Rows** (`rowsOf:`): a pass keeps the position x of the next node. A node that is not first in its row and whose right side would pass `maximumWidth` starts a new row, and x goes back to 0; x then advances by the node width plus `horizontalGap`. The pass is greedy: rows are filled as much as possible and never balanced afterwards.
+2. **Placement** (`place:`): each row is as tall as its tallest node and starts `verticalGap` below the previous one; a node is at its x, moved down in its row as `alignment` says (`LmLayout>>offsetOf:in:aligned:`).
 
 Costs: two passes over the nodes, linear.
 
@@ -37,9 +39,10 @@ Class {
 	#name : 'LmFlowLayout',
 	#superclass : 'LmLayout',
 	#instVars : [
-		'gap',
 		'maximumWidth',
-		'alignment'
+		'alignment',
+		'horizontalGap',
+		'verticalGap'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -62,6 +65,18 @@ LmFlowLayout class >> instanceNarrow [
 		  yourself
 ]
 
+{ #category : 'instances' }
+LmFlowLayout class >> instanceSpacedRows [
+	"Rows of at most 300 wide, nodes close together in a row, rows far apart."
+
+	<sampleInstance>
+	^ self new
+		  maximumWidth: 300;
+		  horizontalGap: 4;
+		  verticalGap: 30;
+		  yourself
+]
+
 { #category : 'describing' }
 LmFlowLayout class >> layoutName [
 
@@ -72,11 +87,16 @@ LmFlowLayout class >> layoutName [
 LmFlowLayout class >> parametersOn: aBuilder [
 
 	super parametersOn: aBuilder.
-	(aBuilder number: #gap)
-		label: 'Gap';
+	(aBuilder number: #horizontalGap)
+		label: 'Horizontal gap';
 		default: 10;
 		minimum: 0;
-		help: 'Space between two nodes of a row and between two rows.'.
+		help: 'Space between two nodes of a row.'.
+	(aBuilder number: #verticalGap)
+		label: 'Vertical gap';
+		default: 10;
+		minimum: 0;
+		help: 'Space between two rows.'.
 	(aBuilder number: #maximumWidth)
 		label: 'Maximum width';
 		default: 400;
@@ -108,15 +128,23 @@ LmFlowLayout >> alignment: aSymbol [
 ]
 
 { #category : 'accessing' }
-LmFlowLayout >> gap [
+LmFlowLayout >> gap: aNumber [
+	"Use aNumber as the space between two nodes of a row and between two rows."
 
-	^ gap
+	horizontalGap := aNumber.
+	verticalGap := aNumber
 ]
 
 { #category : 'accessing' }
-LmFlowLayout >> gap: aNumber [
+LmFlowLayout >> horizontalGap [
 
-	gap := aNumber
+	^ horizontalGap
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> horizontalGap: aNumber [
+
+	horizontalGap := aNumber
 ]
 
 { #category : 'accessing' }
@@ -146,8 +174,8 @@ LmFlowLayout >> place: aLevel [
 			| extent |
 			extent := aLevel extentOf: each.
 			placement at: each put: x @ (y + (self offsetOf: extent y in: height aligned: alignment)).
-			x := x + extent x + gap ].
-		y := y + height + gap ].
+			x := x + extent x + horizontalGap ].
+		y := y + height + verticalGap ].
 	^ placement
 ]
 
@@ -167,7 +195,19 @@ LmFlowLayout >> rowsOf: aLevel [
 			row := OrderedCollection new.
 			x := 0 ].
 		row add: each.
-		x := x + width + gap ].
+		x := x + width + horizontalGap ].
 	row ifNotEmpty: [ rows add: row ].
 	^ rows
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> verticalGap [
+
+	^ verticalGap
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> verticalGap: aNumber [
+
+	verticalGap := aNumber
 ]

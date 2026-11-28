@@ -1,5 +1,5 @@
 "
-I put the nodes of a level on one circle, in level order, clockwise from `startAngle`. Neighbors are spaced by their sizes, so a large node gets more of the circle than a small one. See `LmLayout` for what all layouts share.
+I put the nodes of a level on one circle, or on an arc of it, in level order, clockwise from `startAngle`. Neighbors are spaced by their sizes, so a large node gets more of the circle than a small one. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -7,7 +7,7 @@ I put the nodes of a level on one circle, in level order, clockwise from `startA
 LmCircleLayout exampleCollectionHierarchy
 ```
 
-`LmBlocGraphBuilder exampleCircle` (package `Laymina-Bloc`) shows the drawing.
+`LmBlocGraphBuilder exampleCircle` and `LmBlocGraphBuilder exampleHalfCircle` (package `Laymina-Bloc`) show the drawings. `LmCenteredCircleLayout` puts a node in the middle; `LmOvalLayout` stretches the circle.
 
 ## Design Rationale
 
@@ -21,14 +21,15 @@ LmCircleLayout exampleCollectionHierarchy
 	- `gap` (10): extra space between two neighbors.
 	- `minimumRadius` (0): the radius never gets smaller; extra room is spread evenly between all neighbors.
 	- `startAngle` (-90): angle of the first node, in degrees, clockwise from the right; -90 is the top.
+	- `sweepAngle` (360): angle the nodes are spread over, in degrees, from `startAngle`. Below 360 the nodes are on an arc: the last one is not followed by the first one, so with 180 they face each other across the circle (`instanceHalfCircle`).
 3. I keep no state between two calls of `place:`.
 
 ## Implementation Notes
 
-1. **Spacings** (`spacingsOf:`): each node must keep its center at s = (its diagonal + the diagonal of the next node) / 2 + `gap` from the next one, the last node wrapping to the first.
-2. **Radius** (`radiusFor:`): on a circle of radius R, a chord of length s spans the angle 2 arcsin(s / 2R). These angles shrink as R grows, so the smallest R whose angles add up to at most 2π is found by bisection, starting from half of the largest spacing (the smallest radius any chord fits in) and doubling until the angles fit. It is then raised to `minimumRadius`.
-3. **Angles** (`anglesFor:radius:`): each step between two neighbors is its chord angle, scaled so that all steps add up to exactly 2π.
-4. **Placement** (`place:`): centers are put at R (cos a, sin a), starting at `startAngle` and advancing by each step.
+1. **Spacings** (`spacingsOf:`, `stepSpacingsOf:`): each node must keep its center at s = (its diagonal + the diagonal of the next node) / 2 + `gap` from the next one; on a whole circle the last node wraps to the first, on an arc it does not.
+2. **Radius** (`radiusFor:atLeast:`, `radiusFitting:from:`): on a circle of radius R, a chord of length s spans the angle 2 arcsin(s / 2R). These angles shrink as R grows, so the smallest R whose angles add up to at most the sweep angle (2π for a whole circle) is found by bisection, starting from half of the largest spacing (the smallest radius any chord fits in) and doubling until the angles fit. It is then raised to `minimumRadius`.
+3. **Angles** (`anglesFor:radius:`): each step between two neighbors is its chord angle, scaled so that all steps add up to exactly the sweep angle.
+4. **Placement** (`placeRingOf:in:atLeast:`, used by `place:` and by `LmCenteredCircleLayout`): centers are put at R (cos a, sin a), starting at `startAngle` and advancing by each step.
 
 Costs: linear in the number of nodes, times the 60 steps of the bisection.
 
@@ -43,7 +44,8 @@ Class {
 	#instVars : [
 		'gap',
 		'minimumRadius',
-		'startAngle'
+		'startAngle',
+		'sweepAngle'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -54,6 +56,17 @@ Class {
 LmCircleLayout class >> description [
 
 	^ 'Puts the nodes on one circle, in their order, clockwise from the start angle. Each node is as far from the next one as half of their two diagonals plus the gap, in a straight line, so nodes of different sizes do not overlap; the radius is the smallest that closes the circle.'
+]
+
+{ #category : 'instances' }
+LmCircleLayout class >> instanceHalfCircle [
+	"A half circle opening upward: the first node on the right, the last on the left."
+
+	<sampleInstance>
+	^ self new
+		  startAngle: 0;
+		  sweepAngle: 180;
+		  yourself
 ]
 
 { #category : 'instances' }
@@ -90,7 +103,14 @@ LmCircleLayout class >> parametersOn: aBuilder [
 	(aBuilder number: #startAngle)
 		label: 'Start angle';
 		default: -90;
-		help: 'Angle in degrees of the first node; -90 puts it at the top, the next ones follow clockwise.'
+		help: 'Angle in degrees of the first node; -90 puts it at the top, the next ones follow clockwise.'.
+	(aBuilder number: #sweepAngle)
+		label: 'Sweep angle';
+		default: 360;
+		minimum: 1;
+		maximum: 360;
+		help:
+			'Angle in degrees the nodes are spread over from the start angle: 360 for a whole circle, 180 for a half circle (the first and the last node then face each other).'
 ]
 
 { #category : 'samples' }
@@ -109,14 +129,18 @@ LmCircleLayout >> angleSumFor: aCollection radius: aNumber [
 
 { #category : 'private' }
 LmCircleLayout >> anglesFor: aLevel radius: aNumber [
-	"Answer the angle from each node to the next one around the circle: the angle of its chord, scaled so that the angles close the circle (this spreads the extra room evenly when the radius is larger than needed)."
+	"Answer the angle from each node to the next one: the angle of its chord, scaled so that the angles fill the sweep angle (this spreads the extra room evenly when the radius is larger than needed). On an arc, the last node has no next one: its angle is 0."
 
-	| spacings angles total |
-	spacings := self spacingsOf: aLevel.
-	angles := spacings collect: [ :each | (each / (2 * aNumber) min: 1) arcSin * 2 ].
+	| angles total sweep |
+	sweep := sweepAngle degreesToRadians.
+	angles := (self stepSpacingsOf: aLevel) collect: [ :each | (each / (2 * aNumber) min: 1) arcSin * 2 ].
 	total := angles inject: 0 into: [ :sum :each | sum + each ].
-	total isZero ifTrue: [ ^ Array new: angles size withAll: Float twoPi / angles size ].
-	^ angles collect: [ :each | each * Float twoPi / total ]
+	angles := total isZero
+		          ifTrue: [ Array new: angles size withAll: sweep / angles size ]
+		          ifFalse: [ angles collect: [ :each | each * sweep / total ] ].
+	^ self isFullCircle
+		  ifTrue: [ angles ]
+		  ifFalse: [ angles , #( 0 ) ]
 ]
 
 { #category : 'accessing' }
@@ -129,6 +153,12 @@ LmCircleLayout >> gap [
 LmCircleLayout >> gap: aNumber [
 
 	gap := aNumber
+]
+
+{ #category : 'private' }
+LmCircleLayout >> isFullCircle [
+
+	^ sweepAngle >= 360
 ]
 
 { #category : 'accessing' }
@@ -145,40 +175,65 @@ LmCircleLayout >> minimumRadius: aNumber [
 
 { #category : 'placing' }
 LmCircleLayout >> place: aLevel [
-	"All nodes share one circle, whatever their components; each node is one chord angle after the previous one."
+	"All nodes share one circle, or an arc of sweepAngle degrees, whatever their components; each node is one chord angle after the previous one."
 
-	| placement radius angles angle |
+	| placement |
 	placement := LmPlacement on: aLevel.
-	radius := self radiusFor: aLevel.
+	self placeRingOf: aLevel in: placement atLeast: minimumRadius.
+	^ placement
+]
+
+{ #category : 'placing' }
+LmCircleLayout >> placeRingOf: aLevel in: aPlacement atLeast: aRadius [
+	"Put the centers of the nodes of aLevel in aPlacement around 0 @ 0, on the smallest circle of radius aRadius at least that keeps them apart, from the start angle."
+
+	| radius angles angle |
+	radius := self radiusFor: aLevel atLeast: aRadius.
 	angles := aLevel size < 2
 		          ifTrue: [ #( 0 ) ]
 		          ifFalse: [ self anglesFor: aLevel radius: radius ].
 	angle := startAngle degreesToRadians.
 	aLevel nodes with: angles do: [ :each :step |
-		placement centerAt: each put: angle cos @ angle sin * radius.
-		angle := angle + step ].
-	^ placement
+		aPlacement centerAt: each put: angle cos @ angle sin * radius.
+		angle := angle + step ]
+]
+
+{ #category : 'private' }
+LmCircleLayout >> radiusFitting: aCollectionOfSpacings from: aRadius [
+	"Answer the smallest radius, from aRadius (the smallest one any chord fits in), whose chord angles add up to at most the sweep angle. The angles of the chords shrink as the radius grows, so it is found by bisection."
+
+	| limit low high |
+	limit := sweepAngle degreesToRadians.
+	(self angleSumFor: aCollectionOfSpacings radius: aRadius) <= limit ifTrue: [ ^ aRadius ].
+	low := aRadius.
+	high := low * 2.
+	[ (self angleSumFor: aCollectionOfSpacings radius: high) > limit ] whileTrue: [ high := high * 2 ].
+	60 timesRepeat: [
+		| middle |
+		middle := low + high / 2.
+		(self angleSumFor: aCollectionOfSpacings radius: middle) > limit
+			ifTrue: [ low := middle ]
+			ifFalse: [ high := middle ] ].
+	^ high
 ]
 
 { #category : 'placing' }
 LmCircleLayout >> radiusFor: aLevel [
-	"Answer the smallest radius at which every center is at least its spacing (half of both diagonals plus the gap) from the next one, measured in a straight line, and never less than the minimum radius. The angles of the chords shrink as the radius grows, so the radius closing the circle is found by bisection."
+	"Answer the radius of my circle for aLevel, never less than the minimum radius."
 
-	| spacings low high |
-	aLevel size < 2 ifTrue: [ ^ minimumRadius ].
-	spacings := self spacingsOf: aLevel.
+	^ self radiusFor: aLevel atLeast: minimumRadius
+]
+
+{ #category : 'private' }
+LmCircleLayout >> radiusFor: aLevel atLeast: aRadius [
+	"Answer the smallest radius, never less than aRadius, at which every center is at least its spacing (half of both diagonals plus the gap) from the next one, measured in a straight line, the steps fitting in the sweep angle."
+
+	| spacings low |
+	aLevel size < 2 ifTrue: [ ^ aRadius ].
+	spacings := self stepSpacingsOf: aLevel.
 	low := (spacings inject: 0 into: [ :max :each | max max: each ]) / 2.
-	low isZero ifTrue: [ ^ minimumRadius ].
-	(self angleSumFor: spacings radius: low) <= Float twoPi ifTrue: [ ^ minimumRadius max: low ].
-	high := low * 2.
-	[ (self angleSumFor: spacings radius: high) > Float twoPi ] whileTrue: [ high := high * 2 ].
-	60 timesRepeat: [
-		| middle |
-		middle := low + high / 2.
-		(self angleSumFor: spacings radius: middle) > Float twoPi
-			ifTrue: [ low := middle ]
-			ifFalse: [ high := middle ] ].
-	^ minimumRadius max: high
+	low isZero ifTrue: [ ^ aRadius ].
+	^ aRadius max: (self radiusFitting: spacings from: low)
 ]
 
 { #category : 'private' }
@@ -200,4 +255,28 @@ LmCircleLayout >> startAngle [
 LmCircleLayout >> startAngle: aNumber [
 
 	startAngle := aNumber
+]
+
+{ #category : 'private' }
+LmCircleLayout >> stepSpacingsOf: aLevel [
+	"Answer the spacings between consecutive nodes: around the whole circle, the last node is followed by the first one; on an arc, it is not."
+
+	| spacings |
+	spacings := self spacingsOf: aLevel.
+	^ self isFullCircle
+		  ifTrue: [ spacings ]
+		  ifFalse: [ spacings allButLast ]
+]
+
+{ #category : 'accessing' }
+LmCircleLayout >> sweepAngle [
+	"Answer the angle in degrees the nodes are spread over, from the start angle: 360 for a whole circle."
+
+	^ sweepAngle
+]
+
+{ #category : 'accessing' }
+LmCircleLayout >> sweepAngle: aNumber [
+
+	sweepAngle := aNumber
 ]

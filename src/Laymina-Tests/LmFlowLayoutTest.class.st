@@ -47,6 +47,31 @@ LmFlowLayoutTest >> testFlowWrapsBeforeTheMaximumWidth [
 ]
 
 { #category : 'tests' }
+LmFlowLayoutTest >> testGapSetsBothGaps [
+
+	| layout |
+	layout := LmFlowLayout new gap: 7.
+	self assert: layout horizontalGap equals: 7.
+	self assert: layout verticalGap equals: 7
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testHorizontalAndVerticalGapsAreSeparate [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 maximumWidth: 25;
+		 horizontalGap: 5;
+		 verticalGap: 20;
+		 yourself).
+	graph nodes: (1 to: 3) extent: [ :each | 10 @ 10 ].
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: 2) origin equals: 15 @ 0.
+	self assert: (result boundsOfModel: 3) origin equals: 0 @ 30
+]
+
+{ #category : 'tests' }
 LmFlowLayoutTest >> testNodeWiderThanTheMaximumGetsItsOwnRow [
 
 	| graph result |

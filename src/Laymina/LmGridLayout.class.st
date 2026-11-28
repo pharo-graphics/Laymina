@@ -17,7 +17,9 @@ LmGridLayout exampleCollectionHierarchy
 
 1. Users create me (`LmGridLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`; `LmGraph>>initialize` gives me to every graph.
 2. My parameters, described by `parameters`:
-	- `gap` (10): space between two columns and between two rows.
+	- `horizontalGap` (10): space between two columns.
+	- `verticalGap` (10): space between two rows.
+	`gap:` sets both.
 	- `columns` (4): number of columns when `isSquare` is false.
 	- `isSquare` (true): compute the number of columns from the number of nodes.
 	- `horizontalAlignment` (`#center`): where a node narrower than its column goes, `#start` (left), `#center` or `#end` (right).
@@ -28,7 +30,7 @@ LmGridLayout exampleCollectionHierarchy
 
 1. **Columns** (`columnCountFor:`): √n rounded up when square, else `columns`, kept between 1 and n.
 2. **Cell sizes** (`place:`): node i (from 1) goes to column (i - 1) \\ c + 1 and row (i - 1) // c + 1; one pass records the widest node of each column and the tallest of each row.
-3. **Cell starts** (`startsOf:`): each column starts after the previous ones plus `gap`; the same for rows.
+3. **Cell starts** (`startsOf:gap:`): each column starts after the previous ones plus `horizontalGap`; each row after the previous ones plus `verticalGap`.
 4. **Placement**: each node is aligned in its cell, along each axis, with `LmLayout>>offsetOf:in:aligned:`.
 
 Costs: two passes over the nodes, linear.
@@ -37,17 +39,18 @@ Costs: two passes over the nodes, linear.
 
 ## Invariants and Assumptions
 
-- Cells never overlap, and two neighbor cells are exactly `gap` apart.
+- Cells never overlap; two neighbor columns are exactly `horizontalGap` apart, two neighbor rows exactly `verticalGap`.
 "
 Class {
 	#name : 'LmGridLayout',
 	#superclass : 'LmLayout',
 	#instVars : [
-		'gap',
 		'columns',
 		'isSquare',
 		'horizontalAlignment',
-		'verticalAlignment'
+		'verticalAlignment',
+		'horizontalGap',
+		'verticalGap'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -69,6 +72,18 @@ LmGridLayout class >> instanceThreeColumns [
 		  yourself
 ]
 
+{ #category : 'instances' }
+LmGridLayout class >> instanceWideColumns [
+	"Three columns far apart, rows close together."
+
+	<sampleInstance>
+	^ self new
+		  columns: 3;
+		  horizontalGap: 40;
+		  verticalGap: 4;
+		  yourself
+]
+
 { #category : 'describing' }
 LmGridLayout class >> layoutName [
 
@@ -80,11 +95,16 @@ LmGridLayout class >> parametersOn: aBuilder [
 	"The order matters: setting the columns turns isSquare off, so isSquare comes after."
 
 	super parametersOn: aBuilder.
-	(aBuilder number: #gap)
-		label: 'Gap';
+	(aBuilder number: #horizontalGap)
+		label: 'Horizontal gap';
 		default: 10;
 		minimum: 0;
-		help: 'Space between two rows and between two columns.'.
+		help: 'Space between two columns.'.
+	(aBuilder number: #verticalGap)
+		label: 'Vertical gap';
+		default: 10;
+		minimum: 0;
+		help: 'Space between two rows.'.
 	(aBuilder number: #columns)
 		label: 'Columns';
 		default: 4;
@@ -138,15 +158,11 @@ LmGridLayout >> columns: anInteger [
 ]
 
 { #category : 'accessing' }
-LmGridLayout >> gap [
-
-	^ gap
-]
-
-{ #category : 'accessing' }
 LmGridLayout >> gap: aNumber [
+	"Use aNumber as the space between two columns and between two rows."
 
-	gap := aNumber
+	horizontalGap := aNumber.
+	verticalGap := aNumber
 ]
 
 { #category : 'accessing' }
@@ -159,6 +175,18 @@ LmGridLayout >> horizontalAlignment [
 LmGridLayout >> horizontalAlignment: aSymbol [
 
 	horizontalAlignment := aSymbol
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> horizontalGap [
+
+	^ horizontalGap
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> horizontalGap: aNumber [
+
+	horizontalGap := aNumber
 ]
 
 { #category : 'accessing' }
@@ -190,8 +218,8 @@ LmGridLayout >> place: aLevel [
 		row := index - 1 // columnCount + 1.
 		widths at: column put: ((widths at: column) max: extent x).
 		heights at: row put: ((heights at: row) max: extent y) ].
-	lefts := self startsOf: widths.
-	tops := self startsOf: heights.
+	lefts := self startsOf: widths gap: horizontalGap.
+	tops := self startsOf: heights gap: verticalGap.
 	nodes doWithIndex: [ :each :index |
 		| extent column row |
 		extent := aLevel extentOf: each.
@@ -203,7 +231,7 @@ LmGridLayout >> place: aLevel [
 ]
 
 { #category : 'private' }
-LmGridLayout >> startsOf: aSizeArray [
+LmGridLayout >> startsOf: aSizeArray gap: aGap [
 	"Answer where each cell starts, given the size of each cell and the gap between cells."
 
 	| start |
@@ -211,7 +239,7 @@ LmGridLayout >> startsOf: aSizeArray [
 	^ aSizeArray collect: [ :each |
 		  | current |
 		  current := start.
-		  start := start + each + gap.
+		  start := start + each + aGap.
 		  current ]
 ]
 
@@ -225,4 +253,16 @@ LmGridLayout >> verticalAlignment [
 LmGridLayout >> verticalAlignment: aSymbol [
 
 	verticalAlignment := aSymbol
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> verticalGap [
+
+	^ verticalGap
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> verticalGap: aNumber [
+
+	verticalGap := aNumber
 ]

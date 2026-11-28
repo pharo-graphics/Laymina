@@ -48,7 +48,7 @@ LmLayoutStudioPresenterTest >> testEditingANumberKeepsTheParametersTable [
 
 	| gapEditor |
 	studio selectLayoutClass: LmGridLayout.
-	gapEditor := studio editors detect: [ :each | each parameter selector = #gap ].
+	gapEditor := studio editors detect: [ :each | each parameter selector = #horizontalGap ].
 	studio parametersTable selectItem: gapEditor.
 	gapEditor enter: 30.
 	self assert: studio parametersTable selectedItem identicalTo: gapEditor
@@ -58,8 +58,8 @@ LmLayoutStudioPresenterTest >> testEditingANumberKeepsTheParametersTable [
 LmLayoutStudioPresenterTest >> testEditingAParameterChangesTheEditedLayout [
 
 	studio selectLayoutClass: LmGridLayout.
-	(studio editors detect: [ :each | each parameter selector = #gap ]) enter: 30.
-	self assert: studio editedLayout gap equals: 30
+	(studio editors detect: [ :each | each parameter selector = #horizontalGap ]) enter: 30.
+	self assert: studio editedLayout horizontalGap equals: 30
 ]
 
 { #category : 'tests' }
@@ -121,7 +121,7 @@ LmLayoutStudioPresenterTest >> testSelectingALayoutEditsANewLayoutOfThatClass [
 
 	studio selectLayoutClass: LmGridLayout.
 	self assert: studio editedLayout class equals: LmGridLayout.
-	self assert: studio editedLayout gap equals: 10
+	self assert: studio editedLayout horizontalGap equals: 10
 ]
 
 { #category : 'tests' }
