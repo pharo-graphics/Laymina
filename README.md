@@ -1,6 +1,14 @@
+<p align="center">
+  <img src="images/laymina-logo.png" alt="Laymina logo" width="160">
+</p>
+
 # Laymina
 
 Laymina is a graph layout engine for Pharo. You describe a graph (nodes with their extents, edges between them, nodes holding other nodes), choose a layout for the graph and for each box in it, and Laymina computes where every node goes and how every edge is routed. The engine knows nothing about graphics: an adapter draws the result with [Bloc](https://github.com/pharo-graphics/Bloc), and a studio lets you try every layout and its parameters on sample graphs.
+
+![The classes of Monticello laid out in layers with LmSugiyamaLayout and drawn with Bloc](images/sugiyama-monticello.png)
+
+*The classes of Monticello that reference each other, laid out in layers like Graphviz's dot does: network simplex layering, median and transpose crossing reduction, Brandes-Köpf coordinates. Run `LmBlocGraphBuilder exampleSugiyamaBeforeAndAfter` to compare with the first version of the layout.*
 
 ## Loading
 
