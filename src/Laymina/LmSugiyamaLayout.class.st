@@ -30,6 +30,7 @@ LmSugiyamaLayout exampleLayerers
 	- `layerGap` (40): space between two layers, along the edges.
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
+	`childrenSortBlock:` (a block on two models, not a parameter) sorts the nodes before layering: each layer starts in that order and keeps it where crossing reduction finds no better one (Roassal's sort block).
 3. Phases are changed with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
 4. Each edge says how it wants to be laid out: `LmEdge>>weight:` (how hard I try to keep it short and straight) and `LmEdge>>minimumLength:` (how many layers it crosses at least).
 5. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
@@ -63,7 +64,8 @@ Class {
 		'layerer',
 		'crossingReducer',
 		'coordinateAssigner',
-		'orientation'
+		'orientation',
+		'nodeOrder'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -338,6 +340,13 @@ LmSugiyamaLayout >> bendsOf: anEdge in: aLayering mapping: aMapping [
 ]
 
 { #category : 'accessing' }
+LmSugiyamaLayout >> childrenSortBlock: aBlock [
+	"Sort the nodes with aBlock, which answers whether its first model goes before its second one, before laying them out: the nodes of each layer start in that order, and keep it where crossing reduction finds no better one. Without it, they start in the order of the graph."
+
+	nodeOrder := [ :nodes | nodes asArray sort: [ :p :q | aBlock value: p model value: q model ] ]
+]
+
+{ #category : 'accessing' }
 LmSugiyamaLayout >> coordinateAssigner [
 
 	^ coordinateAssigner
@@ -383,7 +392,8 @@ LmSugiyamaLayout >> initialize [
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
-	coordinateAssigner := LmBrandesKoepfCoordinateAssigner new
+	coordinateAssigner := LmBrandesKoepfCoordinateAssigner new.
+	nodeOrder := [ :nodes | nodes ]
 ]
 
 { #category : 'private' }
@@ -461,12 +471,13 @@ LmSugiyamaLayout >> place: aLevel [
 
 { #category : 'private' }
 LmSugiyamaLayout >> placeComponent: aLevel [
-	"Lay out aLevel top-down, on a transposed level when layers are columns, then orient the centers and bends."
+	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends."
 
-	| oriented mapping acyclic layering centers placement |
+	| sorted oriented mapping acyclic layering centers placement |
+	sorted := aLevel reorderedAs: (nodeOrder value: aLevel nodes).
 	oriented := self isVertical
-		            ifTrue: [ aLevel ]
-		            ifFalse: [ aLevel transposed ].
+		            ifTrue: [ sorted ]
+		            ifFalse: [ sorted transposed ].
 	mapping := cycleRemover acyclicConnectionsOf: oriented.
 	acyclic := (oriented connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
 	layering := LmLayering level: oriented layers: (layerer layersOf: oriented connections: acyclic) connections: acyclic.

@@ -20,6 +20,19 @@ LmSugiyamaLayoutTest >> chainWithAMinimumLength [
 	^ graph
 ]
 
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> childrenOrderOf: aLayout [
+	"Lay out a root with three children, #c #a #b in that order, with aLayout; answer the children from left to right."
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: #( #r #c #a #b ) extent: [ :each | 20 @ 10 ].
+	#( #c #a #b ) do: [ :each | graph addEdgeFromModel: #r toModel: each ].
+	graph layout: aLayout.
+	result := graph computeLayout.
+	^ #( #c #a #b ) asSortedCollection: [ :x :y | (result boundsOfModel: x) left <= (result boundsOfModel: y) left ]
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> crossedGraph [
 	"In insertion order, a1-b2 and a2-b1 cross."
@@ -137,6 +150,22 @@ LmSugiyamaLayoutTest >> testBottomUpOrientationPutsTargetsAbove [
 	graph layout orientation: #bottomUp.
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: #b) bottom < (result boundsOfModel: #a) top
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testChildrenKeepTheGraphOrderByDefault [
+
+	self assert: (self childrenOrderOf: LmSugiyamaLayout new) asArray equals: #( #c #a #b )
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testChildrenSortBlockSortsTheNodesOfALayer [
+
+	self
+		assert: (self childrenOrderOf: (LmSugiyamaLayout new
+			  childrenSortBlock: [ :x :y | x <= y ];
+			  yourself)) asArray
+		equals: #( #a #b #c )
 ]
 
 { #category : 'tests' }
