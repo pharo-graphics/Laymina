@@ -23,6 +23,7 @@ LmTreeLayout exampleCollectionHierarchy
 2. `LmLayoutEngine>>layOut:` sends `place:` once per container using it.
 3. Tools read `parameters`, `layoutName` and `description`, or send `parametersOn:` with their own builder.
 4. The layout studio (`LmLayoutStudioPresenter>>showSample`) draws `sampleSmall`, `sampleMedium` or `sampleLarge` of the chosen class and edits its layout.
+5. `usesEdgesSatisfying:` (a block on `LmEdge`, not a parameter) restricts the edges I place the nodes with: `LmLayoutEngine>>layOutBottomUp:with:` gives me only the edges `usedEdgesOf:` answers, and the router still draws the others, without waypoints (Roassal's `userDefinedLines`).
 
 Layouts are mutable through their parameter setters and are otherwise stateless.
 
@@ -33,6 +34,9 @@ Layouts are mutable through their parameter setters and are otherwise stateless.
 Class {
 	#name : 'LmLayout',
 	#superclass : 'Object',
+	#instVars : [
+		'edgeFilter'
+	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
 	#tag : 'Layouts'
@@ -414,4 +418,18 @@ LmLayout >> sizesNodes [
 	"Answer whether I decide the extents of the nodes I place, top-down, instead of placing nodes of a given extent. Such a layout answers boundsOfDescendantsOf: and extent; LmLayoutEngine then gives it the whole subtree of its container."
 
 	^ false
+]
+
+{ #category : 'accessing' }
+LmLayout >> usedEdgesOf: aCollection [
+	"Answer the edges of aCollection I place the nodes with."
+
+	^ edgeFilter ifNil: [ aCollection ] ifNotNil: [ aCollection select: edgeFilter ]
+]
+
+{ #category : 'accessing' }
+LmLayout >> usesEdgesSatisfying: aBlock [
+	"Place the nodes with only the edges (LmEdge) for which aBlock answers true: the other edges do not move the nodes, but are still drawn (Roassal's userDefinedLines). Without it, I use all the edges."
+
+	edgeFilter := aBlock
 ]

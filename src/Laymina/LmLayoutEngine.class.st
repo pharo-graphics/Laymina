@@ -102,7 +102,7 @@ LmLayoutEngine >> layOut: aContainer [
 
 { #category : 'private' }
 LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
-	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer."
+	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer. aLayout sees only the edges it uses; the others get no waypoints and are routed directly."
 
 	| extents level placement bounds padding |
 	extents := IdentityDictionary new.
@@ -110,7 +110,10 @@ LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
 		extents at: each put: (each isLeaf
 			 ifTrue: [ each extent ]
 			 ifFalse: [ self layOut: each ]) ].
-	level := LmLevel nodes: aContainer children extents: extents edges: (edgesByContainer at: aContainer ifAbsent: [ #(  ) ]).
+	level := LmLevel
+		         nodes: aContainer children
+		         extents: extents
+		         edges: (aLayout usedEdgesOf: (edgesByContainer at: aContainer ifAbsent: [ #(  ) ])).
 	placement := level isEmpty
 		             ifTrue: [ LmPlacement on: level ]
 		             ifFalse: [ aLayout place: level ].

@@ -106,6 +106,16 @@ LmLayoutEngineTest >> testEachContainerUsesItsOwnLayout [
 ]
 
 { #category : 'tests' }
+LmLayoutEngineTest >> testEdgesALayoutDoesNotUseAreStillRouted [
+
+	| graph result |
+	graph := self triangleWithTreeLayout.
+	graph layout usesEdgesSatisfying: [ :each | each source model ~= #a or: [ each target model ~= #c ] ].
+	result := graph computeLayout.
+	self assert: (result routeOf: graph edges first) points size >= 2
+]
+
+{ #category : 'tests' }
 LmLayoutEngineTest >> testEmptyGraphHasAnEmptyExtent [
 
 	self assert: LmGraph new computeLayout extent equals: 0 @ 0
@@ -122,6 +132,24 @@ LmLayoutEngineTest >> testExtentEnclosesTheTopLevelNodes [
 	graph nodes: #( 1 2 ) extent: [ :each | 10 @ (each * 10) ].
 	result := graph computeLayout.
 	self assert: result extent equals: 25 @ 20
+]
+
+{ #category : 'tests' }
+LmLayoutEngineTest >> testLayoutPlacesWithAllEdgesByDefault [
+
+	| result |
+	result := self triangleWithTreeLayout computeLayout.
+	self assert: (result boundsOfModel: #c) top equals: (result boundsOfModel: #b) top
+]
+
+{ #category : 'tests' }
+LmLayoutEngineTest >> testLayoutPlacesWithTheEdgesItUses [
+
+	| graph result |
+	graph := self triangleWithTreeLayout.
+	graph layout usesEdgesSatisfying: [ :each | each source model ~= #a or: [ each target model ~= #c ] ].
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #c) top > (result boundsOfModel: #b) bottom
 ]
 
 { #category : 'tests' }
@@ -150,4 +178,16 @@ LmLayoutEngineTest >> testRouteOfSiblingsUsesTheCoordinatesOfTheirParent [
 	self assert: (result absolutePointsOf: edge) asArray equals: {
 		(60 @ 5).
 		(70 @ 5) }
+]
+
+{ #category : 'private' }
+LmLayoutEngineTest >> triangleWithTreeLayout [
+	"Answer a graph #a -> #b, #a -> #c, #b -> #c laid out as a tree."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c ) extent: [ :each | 20 @ 10 ].
+	#( #( #a #c ) #( #a #b ) #( #b #c ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	graph layout: LmTreeLayout new.
+	^ graph
 ]
