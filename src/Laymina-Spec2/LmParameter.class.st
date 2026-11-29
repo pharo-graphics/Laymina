@@ -1,5 +1,5 @@
 "
-I describe one tunable parameter of a layout: its kind (`#number`, `#boolean`, `#point`, `#choice`, `#layout`), the selector of its accessors, a label, a default value, a range or choices, and a help text. I am pure data. A layout class never creates me directly: it describes its parameters to an `LmParameterBuilder`, which creates me and answers me to configure.
+I describe one tunable parameter of a layout: its kind (`#number`, `#boolean`, `#point`, `#choice`, `#layout`), the selector of its accessors, a label, a default value, a range or choices, and a help text. A layout parameter may be inheritable (`beInheritable`): it then also accepts an `LmInheritedLayout`, as the layout of a node does. I am pure data. A layout class never creates me directly: it describes its parameters to an `LmParameterBuilder`, which creates me and answers me to configure.
 
 ## Examples
 
@@ -32,7 +32,8 @@ Class {
 		'minimum',
 		'maximum',
 		'choices',
-		'help'
+		'help',
+		'inheritable'
 	],
 	#category : 'Laymina-Spec2-Parameters',
 	#package : 'Laymina-Spec2',
@@ -151,7 +152,8 @@ LmParameter >> accepts: anObject [
 	kind = #boolean ifTrue: [ ^ #( true false ) includes: anObject ].
 	kind = #point ifTrue: [ ^ anObject isPoint ].
 	kind = #choice ifTrue: [ ^ choices includes: anObject ].
-	kind = #layout ifTrue: [ ^ anObject class includesBehavior: LmLayout ].
+	kind = #layout ifTrue: [
+		^ (anObject class includesBehavior: LmLayout) or: [ self isInheritable and: [ anObject class == LmInheritedLayout ] ] ].
 	^ false
 ]
 
@@ -160,6 +162,13 @@ LmParameter >> applyDefaultTo: aLayout [
 	"Set me to my default value in aLayout, as a tool resetting a layout does."
 
 	self value: default in: aLayout
+]
+
+{ #category : 'configuring' }
+LmParameter >> beInheritable [
+	"A layout parameter only: the value may also be an LmInheritedLayout, the layout of the parent of a node."
+
+	inheritable := true
 ]
 
 { #category : 'accessing' }
@@ -196,6 +205,12 @@ LmParameter >> help [
 LmParameter >> help: aString [
 
 	help := aString
+]
+
+{ #category : 'accessing' }
+LmParameter >> isInheritable [
+
+	^ inheritable ifNil: [ false ]
 ]
 
 { #category : 'accessing' }

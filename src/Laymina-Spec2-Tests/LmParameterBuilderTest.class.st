@@ -1,5 +1,5 @@
 "
-I check that `LmParameterBuilder` records one parameter of the right kind per message, in order, that its answer configures the parameter, and that a layout class gets inherited parameters first.
+I check that `LmParameterBuilder` records one parameter of the right kind per message, in order, that its answer configures the parameter, that a layout class gets inherited parameters first, and that only an inheritable layout parameter accepts an `LmInheritedLayout`.
 "
 Class {
 	#name : 'LmParameterBuilderTest',
@@ -47,6 +47,18 @@ LmParameterBuilderTest >> testEachMessageAddsAParameterOfItsKind [
 		layout: #e.
 	self assert: (builder parameters collect: [ :each | each kind ] as: Array) equals: #( #number #boolean #point #choice #layout ).
 	self assert: (builder parameters collect: [ :each | each selector ] as: Array) equals: #( #a #b #c #d #e )
+]
+
+{ #category : 'tests - inherited layout' }
+LmParameterBuilderTest >> testInheritableLayoutParameterAcceptsTheInheritedLayout [
+
+	self assert: ((LmParameter layout: #layout) beInheritable accepts: LmInheritedLayout new)
+]
+
+{ #category : 'tests - inherited layout' }
+LmParameterBuilderTest >> testLayoutParameterRefusesTheInheritedLayout [
+
+	self deny: ((LmParameter layout: #layout) accepts: LmInheritedLayout new)
 ]
 
 { #category : 'tests' }

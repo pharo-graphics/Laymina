@@ -14,7 +14,7 @@ LmTreeLayout exampleCollectionHierarchy
 - Layouts see a single level: nesting, padding and edge routing are done by `LmLayoutEngine` and `LmRouter`, so each algorithm stays small.
 - **Parameters are described to a builder.** A layout class sends one message per parameter to the `LmParameterBuilder` it receives in `parametersOn:` (`number:`, `choice:`, ...) and configures the `LmParameter` answered. `parameters` collects them with a plain builder. Each layout class sets its own defaults in its `initialize`, so a layout needs no builder (nor `Laymina-Spec2`) to be created; `LmLayoutParametersTest` checks that the defaults described and those set agree. A tool passes its own builder subclass to get something else from the same description (the layout studio of `Laymina-Spec2` gets editors), and the core does not know that tool.
 - **Most layouts place nodes of a given extent.** A layout that decides the extents itself (`LmTreeMapLayout`) answers true to `sizesNodes`, and `boundsOfDescendantsOf:` and `extent` instead of `place:`; `LmLayoutEngine` then lays out the whole subtree of its container top-down, and the other layouts cannot use it on a level (`LmComponentsLayout`).
-- **Each layout class shows itself.** `sampleSmall`, `sampleMedium` and `sampleLarge` answer graphs of about ten, a hundred and several hundred nodes, laid out with an instance of the class (`sampleLayout`). The graphs are built from data of the image (classes, packages) by the `private - demo` helpers I define once for all layouts. By default they are class hierarchies, or boxes of different heights for layouts that ignore edges (`usesEdges`); a subclass overrides a size when another graph shows it better (`LmTreeMapLayout class>>sampleSmall`: packages holding their classes). Samples need no toolkit.
+- **Each layout class shows itself.** `sampleSmall`, `sampleMedium` and `sampleLarge` answer graphs of about ten, a hundred and several hundred nodes, laid out with an instance of the class (`sampleLayout`). The graphs are built from data of the image (classes, packages) by the `private - demo` helpers I define once for all layouts. By default they are class hierarchies, or boxes of different heights for layouts that ignore edges (`usesEdges`); a subclass overrides a size when another graph shows it better (`LmTreeMapLayout class>>sampleSmall`: packages holding their classes). `sampleNested` puts small hierarchies in boxes, each laid out with an instance of the class, to show it inside a nested graph. Samples need no toolkit.
 - Layouts are tolerant: they make a reasonable choice for graphs that do not fit them (a tree layout on a cyclic graph takes a spanning forest) and document it in their comment.
 
 ## Usage
@@ -22,7 +22,7 @@ LmTreeLayout exampleCollectionHierarchy
 1. A user creates a layout (`LmTreeLayout new`), sets parameters, and gives it to a container with `LmNodeContainer>>layout:`.
 2. `LmLayoutEngine>>layOut:` sends `place:` once per container using it.
 3. Tools read `parameters`, `layoutName` and `description`, or send `parametersOn:` with their own builder.
-4. The layout studio (`LmLayoutStudioPresenter>>showSample`) draws `sampleSmall`, `sampleMedium` or `sampleLarge` of the chosen class and edits its layout.
+4. The layout studio (`LmLayoutStudioPresenter>>showSample`) draws `sampleSmall`, `sampleMedium`, `sampleLarge` or `sampleNested` of the chosen class and edits its layout.
 5. `usesEdgesSatisfying:` (a block on `LmEdge`, not a parameter) restricts the edges I place the nodes with: `LmLayoutEngine>>layOutBottomUp:with:` gives me only the edges `usedEdgesOf:` answers, and the router still draws the others, without waypoints (Roassal's `userDefinedLines`).
 
 Layouts are mutable through their parameter setters and are otherwise stateless.
@@ -219,6 +219,15 @@ LmLayout class >> layoutName [
 ]
 
 { #category : 'private - demo' }
+LmLayout class >> linkToItsSuperclass: aNode in: aGraph [
+	"Add an edge to aNode from the node of the superclass of its class, when aGraph has one."
+
+	| parentClass |
+	parentClass := aNode model superclass.
+	(aGraph includesModel: parentClass) ifTrue: [ aGraph addEdgeFromModel: parentClass toModel: aNode model ]
+]
+
+{ #category : 'private - demo' }
 LmLayout class >> monticelloReferences [
 	"Answer a graph of the classes of Monticello that reference each other, each a box of its name, with an edge from each class to each of them it references: about forty classes, with cycles and long edges."
 
@@ -233,6 +242,28 @@ LmLayout class >> namedLayoutClasses [
 
 	^ (LmLayout allSubclasses select: [ :each | each class includesSelector: #layoutName ]) asSortedCollection: [ :a :b |
 		  a layoutName <= b layoutName ]
+]
+
+{ #category : 'private - demo' }
+LmLayout class >> nestedSampleGroups [
+	"Answer the boxes of my nested sample, as name -> classes, each group a small hierarchy."
+
+	^ {
+		  ('Collections' -> self tenCollectionClasses).
+		  ('Numbers' -> {
+			   Magnitude.
+			   Number.
+			   Integer.
+			   Float.
+			   Fraction.
+			   ScaledDecimal.
+			   Character }).
+		  ('Streams' -> {
+			   Stream.
+			   PositionableStream.
+			   ReadStream.
+			   WriteStream.
+			   ReadWriteStream }) }
 ]
 
 { #category : 'private - demo' }
@@ -335,6 +366,23 @@ LmLayout class >> sampleMedium [
 	"Answer a graph of about a hundred nodes, laid out with one of my instances."
 
 	^ self sampleOn: (self sampleGraphOf: self collectionClasses)
+]
+
+{ #category : 'samples' }
+LmLayout class >> sampleNested [
+	"Answer a graph of boxes in a row, collections, numbers and streams, each holding some classes laid out with one of my instances; when my instances use edges, each class is linked to its subclasses."
+
+	| graph |
+	graph := self groupedClasses: self nestedSampleGroups.
+	graph layout: (LmHorizontalLineLayout new
+		 gap: 40;
+		 alignment: #start;
+		 yourself).
+	graph nodes do: [ :each |
+		each isLeaf
+			ifTrue: [ self usesEdges ifTrue: [ self linkToItsSuperclass: each in: graph ] ]
+			ifFalse: [ each layout: self sampleLayout ] ].
+	^ graph
 ]
 
 { #category : 'private - demo' }

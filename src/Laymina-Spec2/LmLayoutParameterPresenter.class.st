@@ -1,5 +1,5 @@
 "
-I edit a layout parameter with a drop list of the layout classes a user can choose (`LmLayout class>>namedLayoutClasses`). Choosing a class sets a new layout of that class, with its default parameters; choosing the class of the current layout keeps it. I also hold one editor per parameter of the layout my parameter holds (`nestedEditors`), so a layout made of layouts (`LmComponentsLayout`) can be tuned at every depth. See `LmParameterPresenter` for what all editors share.
+I edit a layout parameter with a drop list of the layout classes a user can choose (`LmLayout class>>namedLayoutClasses`). Choosing a class sets a new layout of that class, with its default parameters; choosing the class of the current layout keeps it. An inheritable parameter (`LmParameter>>beInheritable`, the layout of a box) also offers Inherited first (`LmInheritedLayout`), the layout of the parent. I also hold one editor per parameter of the layout my parameter holds (`nestedEditors`), so a layout made of layouts (`LmComponentsLayout`) can be tuned at every depth. See `LmParameterPresenter` for what all editors share.
 
 ## Examples
 
@@ -11,6 +11,7 @@ LmLayoutParameterPresenter exampleGraphLayout
 
 - **I create the nested editors, I do not show them.** My own layout is my label and drop list; the owner decides where the nested editors go. `LmLayoutStudioPresenter` shows them as the rows under mine in its tree table.
 - **A nested change is my change.** A nested editor changes the layout I hold, not my parameter; still, I evaluate my change action with that layout, so that whoever watches me hears of changes at any depth without watching every editor.
+- **Choices are watched once set** (`configureInput`): setting the items of a drop list selects the first one, which would otherwise replace the layout being edited.
 - **New nested editors per new layout.** When my parameter takes a layout of another class, I create new nested editors (`updateAfterValueChange`); the previous ones are dropped with the previous layout.
 "
 Class {
@@ -44,14 +45,23 @@ LmLayoutParameterPresenter class >> instanceGraphLayout [
 ]
 
 { #category : 'initialization' }
+LmLayoutParameterPresenter >> configureInput [
+	"The choices leave out the layouts that size their nodes (a treemap): they lay out a container, not the level another layout gives them. An inheritable parameter offers the layout of the parent first. Choices are watched once set, since setting them selects the first one."
+
+	| classes |
+	classes := (LmLayout namedLayoutClasses reject: [ :each | each new sizesNodes ]) asArray.
+	input items: (parameter isInheritable
+		 ifTrue: [ { LmInheritedLayout } , classes ]
+		 ifFalse: [ classes ]).
+	input whenSelectedItemChangedDo: [ :each | self layoutClassChosen: each ]
+]
+
+{ #category : 'initialization' }
 LmLayoutParameterPresenter >> initializeInput [
-	"The choices leave out the layouts that size their nodes (a treemap): they lay out a container, not the level another layout gives them."
 
 	nestedEditors := #(  ).
 	input := self newDropList.
-	input display: [ :each | each layoutName ].
-	input items: (LmLayout namedLayoutClasses reject: [ :each | each new sizesNodes ]) asArray.
-	input whenSelectedItemChangedDo: [ :each | self layoutClassChosen: each ]
+	input display: [ :each | each layoutName ]
 ]
 
 { #category : 'private' }

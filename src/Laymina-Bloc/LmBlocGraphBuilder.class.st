@@ -32,6 +32,7 @@ LmBlocGraphBuilder exampleNestedLayoutsLarge
 - The Laymina graph stays free of Bloc: I am the only place where the two meet.
 - Edges are elements with a `BlPolylineGeometry` whose vertices are relative to the element, positioned at the bounds of the route.
 - **Arrowheads are children of their edge element**, so they move, hide and go away with it. Each is a triangle (`BlPolygonGeometry`) whose tip is the end of the route, the target side, pointing along `LmEdgeRoute>>endDirection`; its vertices are computed already turned, so no transformation is needed. It takes the paint of the border of its edge element, so a custom `edgeShape:` keeps a matching arrowhead. `arrowheads: false` leaves them out (undirected graphs); `arrowheadExtent:` sets their length and width (8 @ 6). Edge elements do not clip their children, since an arrowhead may stick out of the bounds of the route.
+- **Hovering a leaf highlights it.** While the mouse is over a leaf element, every other leaf element and every edge element is dimmed (`dimmedOpacity`), except those of its neighbors and of its edges, so that its links stand out in a dense graph. The highlight works on opacity alone, so custom shapes need nothing for it. Compound elements are never dimmed, since dimming one would dim its children. `highlightsOnHover: false` leaves it out.
 
 ## Usage
 
@@ -39,11 +40,14 @@ LmBlocGraphBuilder exampleNestedLayoutsLarge
 2. `build` answers the container element, to add to a space or another element.
 3. After changing layouts or element contents, `relayout` measures and places everything again, and removes the elements of edges the result hides (`LmLayoutResult>>showsEdge:`); nothing is animated in v1.
 4. `elementFor:`, `edgeElementFor:`, `arrowheadElementFor:` and `result` give access to what I built.
+5. `highlight:` brings the node of a model and its neighbors forward, as hovering it does, and `removeHighlight` shows everything again.
 
 ## Implementation Notes
 
 - Positions are applied by the next Bloc layout pass of the container (its space, or `forceLayout` in tests).
 - `measure:` sends `forceLayout` to each detached leaf element: Bloc's `measure:` with an unspecified extent answers 0 @ 0 for an element sized with `extent:`.
+- A highlight sets the opacity of the elements to 1 or to `dimmedOpacity`: an opacity a custom shape gave its element is lost at the first highlight.
+- Leaving a leaf removes the highlight only when that leaf is the highlighted one, so that moving from a leaf to the next works whatever the order of the leave and enter events.
 "
 Class {
 	#name : 'LmBlocGraphBuilder',
@@ -59,7 +63,9 @@ Class {
 		'result',
 		'arrowheadElements',
 		'arrowheadExtent',
-		'showsArrowheads'
+		'showsArrowheads',
+		'highlightsOnHover',
+		'highlightedNode'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1233,11 +1239,13 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 			           ifFalse: [ compoundShape value: each model ].
 		nodeElements at: each put: element.
 		anElement addChild: element.
-		each isLeaf ifFalse: [
-			element
-				layout: BlBasicLayout new;
-				clipChildren: false.
-			self createElementsIn: each parentElement: element ] ]
+		each isLeaf
+			ifTrue: [ highlightsOnHover ifTrue: [ self highlightOnHover: each ] ]
+			ifFalse: [
+				element
+					layout: BlBasicLayout new;
+					clipChildren: false.
+				self createElementsIn: each parentElement: element ] ]
 ]
 
 { #category : 'private' }
@@ -1277,6 +1285,21 @@ LmBlocGraphBuilder >> defaultNodeElementFor: aModel [
 	"Answer a light box showing the print string of aModel."
 
 	^ self nodeElementLabeled: aModel printString
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> dimAllBut: someNodes edges: someEdges [
+	"Dim the leaf elements of the nodes not in someNodes and the elements of the edges not in someEdges, and show the others fully."
+
+	graph nodes do: [ :each | each isLeaf ifTrue: [ (nodeElements at: each) opacity: (self opacityOf: each among: someNodes) ] ].
+	graph edges do: [ :each | (edgeElements at: each) opacity: (self opacityOf: each among: someEdges) ]
+]
+
+{ #category : 'defaults' }
+LmBlocGraphBuilder >> dimmedOpacity [
+	"Answer the opacity of the elements a highlight puts in the background."
+
+	^ 0.15
 ]
 
 { #category : 'accessing' }
@@ -1319,6 +1342,41 @@ LmBlocGraphBuilder >> graph [
 	^ graph
 ]
 
+{ #category : 'highlighting' }
+LmBlocGraphBuilder >> highlight: aModel [
+	"Bring the node of aModel forward: dim every leaf element but its own and those of its neighbors, and every edge element but those of its edges. Compound elements are never dimmed, since dimming one would dim its children too."
+
+	self highlightNode: (graph nodeFor: aModel)
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> highlightNode: aNode [
+
+	| edges nodes |
+	edges := (graph edges select: [ :each | each source == aNode or: [ each target == aNode ] ]) asIdentitySet.
+	nodes := (edges collect: [ :each | each otherEnd: aNode ] as: IdentitySet)
+		         add: aNode;
+		         yourself.
+	highlightedNode := aNode.
+	self dimAllBut: nodes edges: edges
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> highlightOnHover: aNode [
+	"Highlight aNode while the mouse is over its element. Leaving another element does not remove the highlight, whatever the order in which the leave and enter events come."
+
+	(nodeElements at: aNode)
+		addEventHandlerOn: BlMouseEnterEvent do: [ :event | self highlightNode: aNode ];
+		addEventHandlerOn: BlMouseLeaveEvent do: [ :event | highlightedNode == aNode ifTrue: [ self removeHighlight ] ]
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> highlightsOnHover: aBoolean [
+	"Highlight a leaf while the mouse is over its element (the default), or not. It applies to the elements built afterwards."
+
+	highlightsOnHover := aBoolean
+]
+
 { #category : 'initialization' }
 LmBlocGraphBuilder >> initialize [
 
@@ -1331,7 +1389,8 @@ LmBlocGraphBuilder >> initialize [
 	compoundShape := [ :model | self defaultCompoundElementFor: model ].
 	edgeShape := [ :edge | self defaultEdgeElement ].
 	showsArrowheads := true.
-	arrowheadExtent := 8 @ 6
+	arrowheadExtent := 8 @ 6.
+	highlightsOnHover := true
 ]
 
 { #category : 'accessing' }
@@ -1394,6 +1453,14 @@ LmBlocGraphBuilder >> nodes: aCollection children: aBlock [
 	"Add a top-level node for each model of aCollection, and below it the nodes of the models aBlock answers, recursively."
 
 	graph nodes: aCollection extent: [ :each | 0 @ 0 ] children: aBlock
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> opacityOf: anObject among: aCollection [
+
+	^ (aCollection includes: anObject)
+		  ifTrue: [ 1 ]
+		  ifFalse: [ self dimmedOpacity ]
 ]
 
 { #category : 'private' }
@@ -1460,6 +1527,14 @@ LmBlocGraphBuilder >> relayout [
 		(result showsEdge: each)
 			ifTrue: [ self place: (edgeElements at: each) along: (result routeOf: each) ]
 			ifFalse: [ (edgeElements at: each) removeFromParent ] ]
+]
+
+{ #category : 'highlighting' }
+LmBlocGraphBuilder >> removeHighlight [
+	"Show every element fully again."
+
+	highlightedNode := nil.
+	self dimAllBut: graph nodes asIdentitySet edges: graph edges asIdentitySet
 ]
 
 { #category : 'accessing' }

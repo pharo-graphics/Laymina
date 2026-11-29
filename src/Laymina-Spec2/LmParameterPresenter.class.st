@@ -12,7 +12,7 @@ LmParameterPresenter exampleAllKinds
 - **The parameter does the work.** I read and write through `LmParameter>>valueIn:` and `value:in:`, so I edit any object with a getter and a setter of that name: a layout, but also the `extent` of an `LmNode` or the `layout` of an `LmGraph`.
 - **Invalid values are ignored, not corrected.** A value the parameter does not accept (`LmParameter>>accepts:`, e.g. a number below its minimum) stays in my input but does not reach the layout.
 - **One subclass per kind** keeps each input simple; a new kind comes with a new builder message and its own editor.
-- **Label and input are separable.** My own layout puts them side by side, but `input` and `parameter` are public so that an owner can put them elsewhere: `LmLayoutStudioPresenter` shows the label in one column of a table and the input in another.
+- **Label and input are separable.** My own layout puts them side by side, but `input`, `parameter`, `labelText` and `helpText` are public so that an owner can put them elsewhere: `LmLayoutStudioPresenter` shows the label in one column of a table and the input in another.
 - **Nesting is polymorphic.** Every editor answers `nestedEditors`: none for me, the editors of the parameters of the held layout for `LmLayoutParameterPresenter`. A table walks them without asking for the kind of an editor.
 - **No nil action.** Until a watcher is given with `whenValueChangedDo:`, my change action is a block doing nothing.
 
@@ -96,6 +96,12 @@ LmParameterPresenter >> enter: anObject [
 	self showValue: anObject
 ]
 
+{ #category : 'accessing' }
+LmParameterPresenter >> helpText [
+
+	^ parameter help
+]
+
 { #category : 'initialization' }
 LmParameterPresenter >> initialize [
 
@@ -122,6 +128,13 @@ LmParameterPresenter >> input [
 	"Answer the presenter showing my value, put next to my label."
 
 	^ input
+]
+
+{ #category : 'accessing' }
+LmParameterPresenter >> labelText [
+	"Answer the text naming me in a form: the label of my parameter."
+
+	^ parameter label
 ]
 
 { #category : 'accessing' }

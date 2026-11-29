@@ -1,5 +1,5 @@
 "
-I check `LmBlocGraphBuilder`: measured leaf extents, element positions, nesting of child and edge elements, polyline geometry, relayout, and rendering of the default elements.
+I check `LmBlocGraphBuilder`: measured leaf extents, element positions, nesting of child and edge elements, polyline geometry, arrowheads, relayout, the highlight of a node and its neighbors (from code and on hover), and rendering of the default elements.
 "
 Class {
 	#name : 'LmBlocGraphBuilderTest',
@@ -37,6 +37,19 @@ LmBlocGraphBuilderTest >> builderOnLine: aLineLayout [
 	^ LmBlocGraphBuilder on: graph
 ]
 
+{ #category : 'helpers' }
+LmBlocGraphBuilderTest >> builderOnPath [
+	"Answer a built builder on three boxes in a line, a, b and c, with an edge from a to b and one from b to c."
+
+	| builder |
+	builder := self builderWithBoxes.
+	builder nodes: #( #a #b #c ).
+	builder graph addEdgeFromModel: #a toModel: #b.
+	builder graph addEdgeFromModel: #b toModel: #c.
+	builder build.
+	^ builder
+]
+
 { #category : 'private' }
 LmBlocGraphBuilderTest >> builderWithBoxes [
 	"Leaves are plain 20 @ 10 elements."
@@ -51,6 +64,19 @@ LmBlocGraphBuilderTest >> builderWithBoxes [
 		 gap: 5;
 		 yourself).
 	^ builder
+]
+
+{ #category : 'helpers' }
+LmBlocGraphBuilderTest >> edgeElementOf: aBuilder from: aSource to: aTarget [
+
+	^ aBuilder edgeElementFor:
+		  (aBuilder graph edges detect: [ :each | each source model = aSource and: [ each target model = aTarget ] ])
+]
+
+{ #category : 'helpers' }
+LmBlocGraphBuilderTest >> isDimmed: anElement [
+
+	^ anElement opacity < 1
 ]
 
 { #category : 'tests - arrowheads' }
@@ -218,6 +244,80 @@ LmBlocGraphBuilderTest >> testHiddenEdgeHasNoElementInTheGraph [
 	self deny: (builder edgeElementFor: builder graph edges first) hasParent
 ]
 
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHighlightDimsTheEdgesNotTouchingTheNode [
+
+	| builder |
+	builder := self builderOnPath.
+	builder highlight: #a.
+	self assert: (self isDimmed: (self edgeElementOf: builder from: #b to: #c))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHighlightDimsTheOtherLeaves [
+
+	| builder |
+	builder := self builderOnPath.
+	builder highlight: #a.
+	self assert: (self isDimmed: (builder elementFor: #c))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHighlightDoesNotDimCompoundElements [
+
+	| builder |
+	builder := self builderWithBoxes.
+	builder nodes: #( #p #q ) children: [ :each |
+		each = #p
+			ifTrue: [ #( #a ) ]
+			ifFalse: [ #(  ) ] ].
+	builder build.
+	builder highlight: #q.
+	self deny: (self isDimmed: (builder elementFor: #p)).
+	self assert: (self isDimmed: (builder elementFor: #a))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHighlightKeepsTheEdgesOfTheNode [
+
+	| builder |
+	builder := self builderOnPath.
+	builder highlight: #b.
+	self deny: (self isDimmed: (self edgeElementOf: builder from: #a to: #b)).
+	self deny: (self isDimmed: (self edgeElementOf: builder from: #b to: #c))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHighlightKeepsTheNodeAndItsNeighbors [
+
+	| builder |
+	builder := self builderOnPath.
+	builder highlight: #a.
+	self deny: (self isDimmed: (builder elementFor: #a)).
+	self deny: (self isDimmed: (builder elementFor: #b))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHoverHighlightCanBeTurnedOff [
+
+	| builder |
+	builder := self builderWithBoxes.
+	builder highlightsOnHover: false.
+	builder nodes: #( #a #b ).
+	builder build.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	self deny: (self isDimmed: (builder elementFor: #b))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testHoveringALeafHighlightsIt [
+
+	| builder |
+	builder := self builderOnPath.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	self assert: (self isDimmed: (builder elementFor: #c))
+]
+
 { #category : 'tests' }
 LmBlocGraphBuilderTest >> testLeafElementTakesTheExtentATreeMapGivesIt [
 
@@ -239,6 +339,27 @@ LmBlocGraphBuilderTest >> testLeafExtentIsMeasuredFromItsElement [
 	builder nodes: #( #a ).
 	builder build.
 	self assert: (builder graph nodeFor: #a) extent equals: 20 @ 10
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testLeavingALeafRemovesItsHighlight [
+
+	| builder element |
+	builder := self builderOnPath.
+	element := builder elementFor: #a.
+	BlEvent fireEvent: BlMouseEnterEvent new target: element.
+	BlEvent fireEvent: BlMouseLeaveEvent new target: element.
+	self deny: (self isDimmed: (builder elementFor: #c))
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testLeavingAnotherLeafKeepsTheHighlight [
+
+	| builder |
+	builder := self builderOnPath.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	BlEvent fireEvent: BlMouseLeaveEvent new target: (builder elementFor: #b).
+	self assert: (self isDimmed: (builder elementFor: #c))
 ]
 
 { #category : 'tests' }
@@ -276,4 +397,15 @@ LmBlocGraphBuilderTest >> testRelayoutKeepsOneArrowheadPerEdge [
 	builder build.
 	builder relayout.
 	self assert: (builder edgeElementFor: builder graph edges first) childrenCount equals: 1
+]
+
+{ #category : 'tests - highlight' }
+LmBlocGraphBuilderTest >> testRemoveHighlightShowsEverything [
+
+	| builder |
+	builder := self builderOnPath.
+	builder highlight: #a.
+	builder removeHighlight.
+	self deny: (self isDimmed: (builder elementFor: #c)).
+	self deny: (self isDimmed: (self edgeElementOf: builder from: #b to: #c))
 ]

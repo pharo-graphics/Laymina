@@ -1,5 +1,5 @@
 "
-I check that each message of `LmParameterFormBuilder` gives its parameter the editor of its kind, that an editor shows the current value, and that entering a value sets it in the edited object only when the parameter accepts it.
+I check that each message of `LmParameterFormBuilder` gives its parameter the editor of its kind, that an editor shows the current value, and that entering a value sets it in the edited object only when the parameter accepts it. I also check that a choice editor keeps the current choice, that a layout editor offers Inherited only for an inheritable parameter, and that a group of editors forwards their changes.
 "
 Class {
 	#name : 'LmParameterPresenterTest',
@@ -7,6 +7,15 @@ Class {
 	#category : 'Laymina-Spec2-Tests',
 	#package : 'Laymina-Spec2-Tests'
 }
+
+{ #category : 'helpers' }
+LmParameterPresenterTest >> box [
+	"Answer a node of a graph, whose layout is inherited from the graph."
+
+	| graph |
+	graph := LmGraph new.
+	^ graph addNode: #box extent: 0 @ 0 in: graph
+]
 
 { #category : 'helpers' }
 LmParameterPresenterTest >> editorOf: aSelector in: aLayout [
@@ -45,6 +54,16 @@ LmParameterPresenterTest >> testChangeActionReceivesTheNewValue [
 ]
 
 { #category : 'tests' }
+LmParameterPresenterTest >> testChoiceEditorKeepsTheCurrentChoice [
+
+	| layout |
+	layout := LmTreeLayout new.
+	layout orientation: #rightLeft.
+	self editorOf: #orientation in: layout.
+	self assert: layout orientation equals: #rightLeft
+]
+
+{ #category : 'tests' }
 LmParameterPresenterTest >> testChoosingALayoutClassSetsANewLayoutOfThatClass [
 
 	| graph |
@@ -62,6 +81,17 @@ LmParameterPresenterTest >> testChoosingAnotherLayoutClassShowsItsParameters [
 	self
 		assert: (editor nestedEditors collect: [ :each | each parameter selector ] as: Array)
 		equals: (LmGridLayout parameters collect: [ :each | each selector ] as: Array)
+]
+
+{ #category : 'tests - inherited layout' }
+LmParameterPresenterTest >> testChoosingInheritedGivesTheBoxTheLayoutOfItsParent [
+
+	| box editor |
+	box := self box.
+	box layout: LmGridLayout new.
+	editor := self editorOfOneParameter: [ :builder | (builder layout: #layout) beInheritable ] on: box.
+	editor enter: LmInheritedLayout new.
+	self assert: box layout class identicalTo: LmInheritedLayout
 ]
 
 { #category : 'tests' }
@@ -114,6 +144,15 @@ LmParameterPresenterTest >> testEditingANestedParameterTellsTheLayoutEditorWatch
 	editor whenValueChangedDo: [ :each | values add: each ].
 	(editor nestedEditors detect: [ :each | each parameter selector = #verticalGap ]) enter: 44.
 	self assert: values asArray equals: { layout componentLayout }
+]
+
+{ #category : 'tests - groups' }
+LmParameterPresenterTest >> testEditorLabelTextIsTheLabelOfItsParameter [
+
+	| editor |
+	editor := self editorOf: #horizontalGap in: LmGridLayout new.
+	self assert: editor labelText equals: editor parameter label.
+	self assert: editor helpText equals: editor parameter help
 ]
 
 { #category : 'tests' }
@@ -171,6 +210,44 @@ LmParameterPresenterTest >> testEnteringAPointSetsTheEditedObject [
 	self assert: node extent equals: 60 @ 30
 ]
 
+{ #category : 'tests - groups' }
+LmParameterPresenterTest >> testGroupShowsItsTitleAndItsEditorsBelowIt [
+
+	| editors group |
+	editors := LmGraphSettings editorsOn: LmGraph new.
+	group := LmParameterGroupPresenter title: 'Graph' editors: editors.
+	self assert: group labelText equals: 'Graph'.
+	self assert: group nestedEditors equals: editors
+]
+
+{ #category : 'tests - groups' }
+LmParameterPresenterTest >> testGroupTellsItsWatchersOfAChangeOfItsEditors [
+
+	| graph group changes |
+	graph := LmGraph new.
+	group := LmParameterGroupPresenter title: 'Graph' editors: (LmGraphSettings editorsOn: graph).
+	changes := 0.
+	group whenValueChangedDo: [ :value | changes := changes + 1 ].
+	(group nestedEditors detect: [ :each | each parameter selector = #padding ]) enter: 30.
+	self assert: changes equals: 1
+]
+
+{ #category : 'tests - inherited layout' }
+LmParameterPresenterTest >> testInheritableLayoutEditorOffersInheritedFirst [
+
+	| editor |
+	editor := self editorOfOneParameter: [ :builder | (builder layout: #layout) beInheritable ] on: self box.
+	self assert: editor input items first identicalTo: LmInheritedLayout
+]
+
+{ #category : 'tests - inherited layout' }
+LmParameterPresenterTest >> testInheritedLayoutHasNoNestedEditors [
+
+	| editor |
+	editor := self editorOfOneParameter: [ :builder | (builder layout: #layout) beInheritable ] on: self box.
+	self assert: editor nestedEditors isEmpty
+]
+
 { #category : 'tests' }
 LmParameterPresenterTest >> testLayoutChoicesLeaveOutLayoutsThatSizeNodes [
 
@@ -178,6 +255,14 @@ LmParameterPresenterTest >> testLayoutChoicesLeaveOutLayoutsThatSizeNodes [
 	editor := self editorOf: #componentLayout in: LmComponentsLayout new.
 	self deny: (editor input items includes: LmTreeMapLayout).
 	self assert: (editor input items includes: LmRectanglePackLayout)
+]
+
+{ #category : 'tests - inherited layout' }
+LmParameterPresenterTest >> testLayoutEditorDoesNotOfferInheritedByDefault [
+
+	| editor |
+	editor := self editorOfOneParameter: [ :builder | builder layout: #layout ] on: LmGraph new.
+	self deny: (editor input items includes: LmInheritedLayout)
 ]
 
 { #category : 'tests' }

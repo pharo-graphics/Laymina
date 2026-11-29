@@ -6,6 +6,10 @@ I edit a choice parameter with a drop list of its choices, shown as their names.
 ```
 LmChoiceParameterPresenter exampleTreeOrientation
 ```
+
+## Implementation Notes
+
+- My drop list is watched once its choices are set (`configureInput`): setting them selects the first one, which would otherwise replace the current value of the edited object.
 "
 Class {
 	#name : 'LmChoiceParameterPresenter',
@@ -33,16 +37,17 @@ LmChoiceParameterPresenter class >> instanceTreeOrientation [
 
 { #category : 'initialization' }
 LmChoiceParameterPresenter >> configureInput [
+	"Choices are watched once set, since setting them selects the first one, which is not the current value."
 
-	input items: parameter choices
+	input items: parameter choices.
+	input whenSelectedItemChangedDo: [ :each | self valueChanged: each ]
 ]
 
 { #category : 'initialization' }
 LmChoiceParameterPresenter >> initializeInput [
 
 	input := self newDropList.
-	input display: [ :each | each asString ].
-	input whenSelectedItemChangedDo: [ :each | self valueChanged: each ]
+	input display: [ :each | each asString ]
 ]
 
 { #category : 'updating' }
