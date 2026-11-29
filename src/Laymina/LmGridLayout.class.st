@@ -35,7 +35,7 @@ LmGridLayout exampleCollectionHierarchy
 
 Costs: two passes over the nodes, linear.
 
-- `columns:` also turns `isSquare` off. That is why `isSquare` comes after `columns` in `parameters`: `initialize` applies the defaults in that order and must end with `isSquare` true.
+- `columns:` also turns `isSquare` off. That is why `isSquare` comes after `columns` in `parameters`: `LmParameterBuilder>>applyDefaultsTo:` applies the defaults in that order and must end with `isSquare` true.
 
 ## Invariants and Assumptions
 
@@ -187,6 +187,18 @@ LmGridLayout >> horizontalGap [
 LmGridLayout >> horizontalGap: aNumber [
 
 	horizontalGap := aNumber
+]
+
+{ #category : 'initialization' }
+LmGridLayout >> initialize [
+
+	super initialize.
+	horizontalGap := 10.
+	verticalGap := 10.
+	columns := 4.
+	isSquare := true.
+	horizontalAlignment := #center.
+	verticalAlignment := #center
 ]
 
 { #category : 'accessing' }

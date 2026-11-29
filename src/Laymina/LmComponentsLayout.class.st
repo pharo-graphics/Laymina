@@ -144,6 +144,14 @@ LmComponentsLayout >> componentLayout: aLayout [
 	componentLayout := aLayout
 ]
 
+{ #category : 'initialization' }
+LmComponentsLayout >> initialize [
+
+	super initialize.
+	componentLayout := LmTreeLayout new.
+	arrangementLayout := LmFlowLayout new
+]
+
 { #category : 'placing' }
 LmComponentsLayout >> place: aLevel [
 	"Place each connected component of aLevel with the component layout, then move each one where the arrangement layout puts its box."

@@ -100,6 +100,13 @@ LmCenteredCircleLayout >> centerNodeOf: aLevel [
 		  ifFalse: [ aLevel nodes detectMax: [ :each | (aLevel neighborsOf: each) size ] ]
 ]
 
+{ #category : 'initialization' }
+LmCenteredCircleLayout >> initialize [
+
+	super initialize.
+	center := #mostConnected
+]
+
 { #category : 'placing' }
 LmCenteredCircleLayout >> levelOf: aLevel without: aNode [
 	"Answer a level of the other nodes of aLevel with the edges between them, which the order of the ring may take into account."

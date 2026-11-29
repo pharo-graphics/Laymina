@@ -122,6 +122,14 @@ LmRectanglePackLayout >> gap: aNumber [
 	gap := aNumber
 ]
 
+{ #category : 'initialization' }
+LmRectanglePackLayout >> initialize [
+
+	super initialize.
+	gap := 10.
+	aspectRatio := 1.0
+]
+
 { #category : 'placing' }
 LmRectanglePackLayout >> place: aLevel [
 	"Pack the nodes of aLevel, largest first, keeping gap between them."

@@ -174,6 +174,17 @@ LmCircleLayout >> gap: aNumber [
 	gap := aNumber
 ]
 
+{ #category : 'initialization' }
+LmCircleLayout >> initialize [
+
+	super initialize.
+	gap := 10.
+	minimumRadius := 0.
+	startAngle := -90.
+	sweepAngle := 360.
+	nodeOrder := #given
+]
+
 { #category : 'private' }
 LmCircleLayout >> isFullCircle [
 

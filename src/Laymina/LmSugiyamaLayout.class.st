@@ -389,6 +389,10 @@ LmSugiyamaLayout >> cycleRemover: aPhase [
 LmSugiyamaLayout >> initialize [
 
 	super initialize.
+	layerGap := 40.
+	nodeGap := 20.
+	sweeps := 8.
+	orientation := #topDown.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.

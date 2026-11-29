@@ -75,6 +75,13 @@ LmOvalLayout >> aspectRatio: aNumber [
 	aspectRatio := aNumber
 ]
 
+{ #category : 'initialization' }
+LmOvalLayout >> initialize [
+
+	super initialize.
+	aspectRatio := 2
+]
+
 { #category : 'placing' }
 LmOvalLayout >> place: aLevel [
 	"Place the nodes on a circle, then stretch it across (aspect ratio above 1) or down (below 1). Stretching only moves centers apart, so nodes still keep their gap."

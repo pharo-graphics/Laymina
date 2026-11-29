@@ -11,11 +11,11 @@ LmParameterBuilder exampleGrid
 
 - **A builder instead of a collection.** A layout class talks to me instead of creating `LmParameter` objects itself, so a tool can pass a subclass of mine that does more for each message, without the core knowing that tool: `LmParameterFormBuilder` (package `Laymina-Spec2`) also chooses an editor per message.
 - **The message is the kind.** A subclass overriding `number:` knows it deals with a number parameter, with no test on a kind symbol.
-- **Order is kept.** Parameters come in the order they are described, inherited ones first since `parametersOn:` sends super first; `LmLayout>>initialize` relies on it (see `LmGridLayout class>>parametersOn:`).
+- **Order is kept.** Parameters come in the order they are described, inherited ones first since `parametersOn:` sends super first; `applyDefaultsTo:` relies on it (see `LmGridLayout class>>parametersOn:`).
 
 ## Usage
 
-1. `LmLayout class>>parameters` creates me, sends `parametersOn:` to the layout class with me, and answers my `parameters`; `LmLayout>>initialize` and tools read them.
+1. `LmLayout class>>parameters` creates me, sends `parametersOn:` to the layout class with me, and answers my `parameters`; tools read them, or send me `applyDefaultsTo:` to reset a layout to the described defaults.
 2. A tool may create a subclass of mine and send `parametersOn:` itself.
 3. I am used for one description and then dropped.
 "
@@ -47,6 +47,13 @@ LmParameterBuilder class >> instanceGrid [
 	builder := self new.
 	LmGridLayout parametersOn: builder.
 	^ builder
+]
+
+{ #category : 'using' }
+LmParameterBuilder >> applyDefaultsTo: aLayout [
+	"Set each parameter I built to its default value in aLayout: a tool resets a layout to its description with me."
+
+	self parameters do: [ :each | each applyDefaultTo: aLayout ]
 ]
 
 { #category : 'describing' }

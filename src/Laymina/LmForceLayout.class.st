@@ -262,6 +262,21 @@ LmForceLayout >> initialLayout: aLayout [
 	initialLayout := aLayout
 ]
 
+{ #category : 'initialization' }
+LmForceLayout >> initialize [
+
+	super initialize.
+	initialLayout := LmRandomLayout new.
+	iterations := 300.
+	alpha := 1.
+	springLength := 40.
+	springStrength := 0.5.
+	charge := 100.
+	gravity := 0.05.
+	friction := 0.6.
+	theta := 0.8
+]
+
 { #category : 'accessing' }
 LmForceLayout >> iterations [
 

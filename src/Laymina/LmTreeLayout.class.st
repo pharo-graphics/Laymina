@@ -161,6 +161,15 @@ LmTreeLayout >> horizontalGap: aNumber [
 	horizontalGap := aNumber
 ]
 
+{ #category : 'initialization' }
+LmTreeLayout >> initialize [
+
+	super initialize.
+	horizontalGap := 20.
+	verticalGap := 40.
+	orientation := #topDown
+]
+
 { #category : 'orientation' }
 LmTreeLayout >> isVertical [
 	"Answer whether the levels of the tree are rows (the tree grows up or down)."

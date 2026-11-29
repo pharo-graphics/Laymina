@@ -113,6 +113,14 @@ LmLineLayout >> gap: aNumber [
 	gap := aNumber
 ]
 
+{ #category : 'initialization' }
+LmLineLayout >> initialize [
+
+	super initialize.
+	gap := 10.
+	alignment := #center
+]
+
 { #category : 'private' }
 LmLineLayout >> mainOf: anExtent [
 	"Answer the size of anExtent along my axis."

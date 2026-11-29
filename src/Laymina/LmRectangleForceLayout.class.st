@@ -125,6 +125,15 @@ LmRectangleForceLayout >> enclosingExtent: aPoint [
 	enclosingExtent := aPoint
 ]
 
+{ #category : 'initialization' }
+LmRectangleForceLayout >> initialize [
+
+	super initialize.
+	enclosingExtent := 500 @ 500.
+	wallDistance := 50.
+	wallStrength := 2
+]
+
 { #category : 'placing' }
 LmRectangleForceLayout >> place: aLevel [
 	"Simulate the whole level at once, components included, so that they all share the rectangle."

@@ -11,13 +11,13 @@ LmParameter exampleTreeLayoutParameters
 ## Design Rationale
 
 - Unlike Roassal's layout fields, I hold no widget: describing a parameter and editing it are separate concerns, so I live in the core and any UI can use me.
-- My default is the single source of the default value: `LmLayout>>initialize` applies the defaults of its class parameters.
+- My default describes the value each layout sets in its own `initialize`; tools apply it with `applyDefaultTo:` (reset a layout), and the layout never reads it.
 - `accepts:` checks a value against my kind and range, so a test can check every default.
 
 ## Usage
 
 1. `LmParameterBuilder` creates me with `number:`, `boolean:`, `point:`, `choice:` or `layout:` when a layout class describes its parameters in `parametersOn:`; the layout class then sets my label, default, range or choices and help.
-2. `LmLayout>>initialize` sends `value:in:` with each default; tools use `valueIn:` and `value:in:`.
+2. Tools use `valueIn:`, `value:in:` and `applyDefaultTo:`; `LmParameterBuilder>>applyDefaultsTo:` applies all the defaults of a description.
 
 I am configured once in `parametersOn:` and then only read.
 "
@@ -153,6 +153,13 @@ LmParameter >> accepts: anObject [
 	kind = #choice ifTrue: [ ^ choices includes: anObject ].
 	kind = #layout ifTrue: [ ^ anObject class includesBehavior: LmLayout ].
 	^ false
+]
+
+{ #category : 'using' }
+LmParameter >> applyDefaultTo: aLayout [
+	"Set me to my default value in aLayout, as a tool resetting a layout does."
+
+	self value: default in: aLayout
 ]
 
 { #category : 'accessing' }

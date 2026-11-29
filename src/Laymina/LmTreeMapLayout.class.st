@@ -149,6 +149,8 @@ LmTreeMapLayout >> extent: aPoint [
 LmTreeMapLayout >> initialize [
 
 	super initialize.
+	extent := 600 @ 400.
+	showEdges := false.
 	weight := [ :model | 1 ]
 ]
 

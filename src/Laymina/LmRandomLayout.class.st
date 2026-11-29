@@ -89,6 +89,8 @@ LmRandomLayout class >> usesEdges [
 LmRandomLayout >> initialize [
 
 	super initialize.
+	spacing := 40.
+	seed := 42.
 	randomSource := [ Random seed: seed ]
 ]
 

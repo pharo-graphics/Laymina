@@ -99,6 +99,16 @@ LmBalloonTreeLayout class >> parametersOn: aBuilder [
 			'Angle in degrees of the middle of the children of the root, or of several roots, before the first one goes; -90 is the top.'
 ]
 
+{ #category : 'initialization' }
+LmBalloonTreeLayout >> initialize [
+
+	super initialize.
+	nodeGap := 10.
+	minimumRadius := 0.
+	parentAngle := 60.
+	startAngle := -90
+]
+
 { #category : 'accessing' }
 LmBalloonTreeLayout >> minimumRadius [
 

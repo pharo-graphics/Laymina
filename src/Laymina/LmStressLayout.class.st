@@ -130,6 +130,15 @@ LmStressLayout >> initialLayout: aLayout [
 	initialLayout := aLayout
 ]
 
+{ #category : 'initialization' }
+LmStressLayout >> initialize [
+
+	super initialize.
+	initialLayout := LmRandomLayout new.
+	edgeLength := 40.
+	iterations := 300
+]
+
 { #category : 'accessing' }
 LmStressLayout >> iterations [
 

@@ -129,6 +129,7 @@ LmForestLayout >> forestOf: aLevel [
 LmForestLayout >> initialize [
 
 	super initialize.
+	parents := #first.
 	childrenOrder := [ :nodes | nodes ]
 ]
 

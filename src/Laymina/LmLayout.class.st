@@ -12,7 +12,7 @@ LmTreeLayout exampleCollectionHierarchy
 
 - A layout only holds parameters; the state of a computation lives in method temporaries or in a run object (`LmTreeLayoutRun`, `LmForceLayoutStepper`). One instance can therefore be shared by many containers, which is what layout inheritance does.
 - Layouts see a single level: nesting, padding and edge routing are done by `LmLayoutEngine` and `LmRouter`, so each algorithm stays small.
-- **Parameters are described to a builder.** A layout class sends one message per parameter to the `LmParameterBuilder` it receives in `parametersOn:` (`number:`, `choice:`, ...) and configures the `LmParameter` answered. `parameters` collects them with a plain builder, and `initialize` applies their defaults, so the description and the defaults cannot drift apart. A tool passes its own builder subclass to get something else from the same description (the layout studio of `Laymina-Spec2` gets editors), and the core does not know that tool.
+- **Parameters are described to a builder.** A layout class sends one message per parameter to the `LmParameterBuilder` it receives in `parametersOn:` (`number:`, `choice:`, ...) and configures the `LmParameter` answered. `parameters` collects them with a plain builder. Each layout class sets its own defaults in its `initialize`, so a layout needs no builder (nor `Laymina-Spec2`) to be created; `LmLayoutParametersTest` checks that the defaults described and those set agree. A tool passes its own builder subclass to get something else from the same description (the layout studio of `Laymina-Spec2` gets editors), and the core does not know that tool.
 - **Most layouts place nodes of a given extent.** A layout that decides the extents itself (`LmTreeMapLayout`) answers true to `sizesNodes`, and `boundsOfDescendantsOf:` and `extent` instead of `place:`; `LmLayoutEngine` then lays out the whole subtree of its container top-down, and the other layouts cannot use it on a level (`LmComponentsLayout`).
 - **Each layout class shows itself.** `sampleSmall`, `sampleMedium` and `sampleLarge` answer graphs of about ten, a hundred and several hundred nodes, laid out with an instance of the class (`sampleLayout`). The graphs are built from data of the image (classes, packages) by the `private - demo` helpers I define once for all layouts. By default they are class hierarchies, or boxes of different heights for layouts that ignore edges (`usesEdges`); a subclass overrides a size when another graph shows it better (`LmTreeMapLayout class>>sampleSmall`: packages holding their classes). Samples need no toolkit.
 - Layouts are tolerant: they make a reasonable choice for graphs that do not fit them (a tree layout on a cyclic graph takes a spanning forest) and document it in their comment.
@@ -381,13 +381,6 @@ LmLayout >> effectiveLayoutFor: aContainer [
 	"I am the layout that places the children of aContainer."
 
 	^ self
-]
-
-{ #category : 'initialization' }
-LmLayout >> initialize [
-
-	super initialize.
-	self class parameters do: [ :each | each value: each default in: self ]
 ]
 
 { #category : 'private' }

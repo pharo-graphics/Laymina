@@ -133,7 +133,12 @@ LmConditionalLayout >> elseLayout: aLayout [
 LmConditionalLayout >> initialize [
 
 	super initialize.
-	condition := [ :each | true ]
+	condition := [ :each | true ].
+	thenLayout := LmGridLayout new.
+	elseLayout := LmTreeLayout new.
+	arrangementLayout := LmHorizontalLineLayout new
+		                     gap: 40;
+		                     yourself
 ]
 
 { #category : 'placing' }

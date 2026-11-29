@@ -9,6 +9,32 @@ Class {
 }
 
 { #category : 'tests' }
+LmParameterBuilderTest >> testApplyDefaultToSetsTheDefaultOfOneParameter [
+
+	| layout |
+	layout := LmGridLayout new
+		          columns: 9;
+		          yourself.
+	(LmGridLayout parameters detect: [ :each | each selector = #columns ]) applyDefaultTo: layout.
+	self assert: layout columns equals: 4
+]
+
+{ #category : 'tests' }
+LmParameterBuilderTest >> testApplyDefaultsToSetsEveryParameterToItsDefault [
+
+	| builder layout |
+	builder := LmParameterBuilder new.
+	LmFlowLayout parametersOn: builder.
+	layout := LmFlowLayout new
+		          horizontalGap: 42;
+		          nodesPerLine: 3;
+		          yourself.
+	builder applyDefaultsTo: layout.
+	self assert: layout horizontalGap equals: 10.
+	self assert: layout nodesPerLine equals: 0
+]
+
+{ #category : 'tests' }
 LmParameterBuilderTest >> testEachMessageAddsAParameterOfItsKind [
 
 	| builder |

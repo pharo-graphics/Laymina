@@ -220,6 +220,16 @@ LmRadialTreeLayout >> half: anExtent along: anAngle [
 	^ anExtent x * anAngle cos abs + (anExtent y * anAngle sin abs) / 2
 ]
 
+{ #category : 'initialization' }
+LmRadialTreeLayout >> initialize [
+
+	super initialize.
+	levelGap := 40.
+	nodeGap := 10.
+	startAngle := -90.
+	alignLeaves := false
+]
+
 { #category : 'private' }
 LmRadialTreeLayout >> innerReachOf: aCollection in: aLevel angles: anAngleDictionary [
 	"Answer how far the nodes of aCollection, on one ring, reach toward the center: every point of a node is at least its radius minus half its extent along its angle from the center."

@@ -227,6 +227,18 @@ LmFlowLayout >> horizontalGap: aNumber [
 	horizontalGap := aNumber
 ]
 
+{ #category : 'initialization' }
+LmFlowLayout >> initialize [
+
+	super initialize.
+	direction := #rows.
+	horizontalGap := 10.
+	verticalGap := 10.
+	maximumLength := 400.
+	nodesPerLine := 0.
+	alignment := #start
+]
+
 { #category : 'private' }
 LmFlowLayout >> isRows [
 

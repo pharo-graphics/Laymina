@@ -104,6 +104,14 @@ LmAngledLineLayout >> gap: aNumber [
 	gap := aNumber
 ]
 
+{ #category : 'initialization' }
+LmAngledLineLayout >> initialize [
+
+	super initialize.
+	angle := 45.
+	gap := 10
+]
+
 { #category : 'placing' }
 LmAngledLineLayout >> place: aLevel [
 	"Put the nodes one after the other along the direction of my angle, in level order; two consecutive nodes are as far apart along it as their half extents in that direction plus the gap, so their boxes never overlap."
