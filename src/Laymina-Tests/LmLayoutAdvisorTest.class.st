@@ -1,5 +1,5 @@
 "
-I check that the proposals of an `LmLayoutAdvisor` are ranked by score and give their reasons, and that its best proposal is the choice of `LmAutomaticLayout` on the graphs of `LmAutomaticLayoutTest` and on the sample graphs of the layouts.
+I check that an `LmLayoutAdvisor` ranks the bids of the selectors with its ranking, that bids give their fit, cost and reasons, and that its best bid is the choice of `LmAutomaticLayout` on the graphs of `LmAutomaticLayoutTest` and on the sample graphs of the layouts.
 "
 Class {
 	#name : 'LmLayoutAdvisorTest',
@@ -10,10 +10,21 @@ Class {
 
 { #category : 'private' }
 LmLayoutAdvisorTest >> assertBestFor: aLevel is: aSymbol [
-	"The best proposal is aSymbol, as the choice of the automatic layout."
+	"The best bid is aSymbol, as the choice of the automatic layout."
 
-	self assert: (LmLayoutAdvisor new bestProposalFor: aLevel) name equals: aSymbol.
+	self assert: (LmLayoutAdvisor new bestBidFor: aLevel) name equals: aSymbol.
 	self assert: (LmAutomaticLayout new choiceFor: aLevel) equals: aSymbol
+]
+
+{ #category : 'private' }
+LmLayoutAdvisorTest >> bidOf: aSelector for: aLevel [
+	"Answer the only bid of aSelector for aLevel."
+
+	| basket |
+	basket := LmLayoutBasket on: (LmGraphProfile on: aLevel) ranking: LmBidRanking byFit.
+	aSelector bidOn: basket.
+	self assert: basket bids size equals: 1.
+	^ basket best
 ]
 
 { #category : 'private' }
@@ -37,15 +48,36 @@ LmLayoutAdvisorTest >> ring [
 ]
 
 { #category : 'tests' }
-LmLayoutAdvisorTest >> testASelectorProposesNothingWhenTheLayoutDoesNotFit [
+LmLayoutAdvisorTest >> testASelectorBidsNothingWhenTheLayoutDoesNotFit [
 
-	self assert: (LmCircleLayoutSelector new proposalsFor: (LmGraphProfile on: (self levelOf: 10 edges: #(  )))) isEmpty
+	| basket |
+	basket := LmLayoutBasket on: (LmGraphProfile on: (self levelOf: 10 edges: #(  ))) ranking: LmBidRanking byFit.
+	LmCircleLayoutSelector new bidOn: basket.
+	self assert: basket isEmpty
 ]
 
 { #category : 'tests' }
-LmLayoutAdvisorTest >> testBestProposalHoldsALayoutOfItsKind [
+LmLayoutAdvisorTest >> testBestBidHoldsALayoutOfItsKind [
 
-	self assert: (LmLayoutAdvisor new bestProposalFor: self ring) layout class equals: LmCircleLayout
+	self assert: (LmLayoutAdvisor new bestBidFor: self ring) layout class equals: LmCircleLayout
+]
+
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testBidsAreRankedByFit [
+
+	| fits |
+	fits := (LmLayoutAdvisor new bidsFor: self ring) collect: [ :each | each fit ].
+	self assert: fits size > 1.
+	self assert: fits asArray equals: (fits sorted: [ :a :b | a >= b ]) asArray
+]
+
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testBidsGiveTheirFitCostAndReasons [
+
+	(LmLayoutAdvisor new bidsFor: self ring) do: [ :each |
+		self assert: (each fit between: 0 and: 1).
+		self assert: each cost > 0.
+		self deny: each reasons isEmpty ]
 ]
 
 { #category : 'tests - choices' }
@@ -120,23 +152,6 @@ LmLayoutAdvisorTest >> testNodesWithoutEdgesGoInAGrid [
 	self assertBestFor: (self levelOf: 10 edges: #(  )) is: #grid
 ]
 
-{ #category : 'tests' }
-LmLayoutAdvisorTest >> testProposalsAreRankedByScore [
-
-	| scores |
-	scores := (LmLayoutAdvisor new proposalsFor: self ring) collect: [ :each | each score ].
-	self assert: scores size > 1.
-	self assert: scores equals: (scores sorted: [ :a :b | a >= b ])
-]
-
-{ #category : 'tests' }
-LmLayoutAdvisorTest >> testProposalsGiveTheirReasons [
-
-	(LmLayoutAdvisor new proposalsFor: self ring) do: [ :each |
-		self assert: (each score between: 0 and: 1).
-		self deny: each reasons isEmpty ]
-]
-
 { #category : 'tests - choices' }
 LmLayoutAdvisorTest >> testRingGoesOnACircle [
 
@@ -157,6 +172,32 @@ LmLayoutAdvisorTest >> testSampleGraphsKeepTheirChoices [
 		(LmComponentsLayout sampleMedium -> #balloonTree) } do: [ :each |
 		self assertBestFor: (LmLevel childrenOf: each key) is: each value ].
 	self assertBestFor: LmLevel instanceCollectionHierarchy is: #tree
+]
+
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testStressCostsMoreThanACircle [
+
+	self assert:
+		(self bidOf: LmStressLayoutSelector new for: self ring) cost > (self bidOf: LmCircleLayoutSelector new for: self ring) cost
+]
+
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testTheAdvisorRanksWithItsRanking [
+	"With speed weighed as much as fit, a ring of 300 nodes still goes on a circle, cheap and fitting, but stress, quadratic, drops below the grid."
+
+	| advisor ring names |
+	ring := self levelOf: 300 edges: ((1 to: 300) collect: [ :each |
+		         {
+			         each.
+			         (each \\ 300 + 1) } ]).
+	names := (LmLayoutAdvisor new bidsFor: ring) collect: [ :each | each name ] as: Array.
+	self assert: (names indexOf: #stress) < (names indexOf: #grid).
+	advisor := LmLayoutAdvisor new
+		           ranking: LmBidRanking byFitAndSpeed;
+		           yourself.
+	names := (advisor bidsFor: ring) collect: [ :each | each name ] as: Array.
+	self assert: names first equals: #circle.
+	self assert: (names indexOf: #grid) < (names indexOf: #stress)
 ]
 
 { #category : 'tests - choices' }

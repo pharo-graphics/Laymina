@@ -1,5 +1,5 @@
 "
-I choose a layout for each level from the shape of its graph, then let it place the level: a user who does not know which layout fits gets a reasonable one, and a compound graph whose parts have different shapes gets a different layout per part. I choose the best proposal of my `LmLayoutAdvisor`. See `LmLayout` for what all layouts share.
+I choose a layout for each level from the shape of its graph, then let it place the level: a user who does not know which layout fits gets a reasonable one, and a compound graph whose parts have different shapes gets a different layout per part. I choose the best bid of my `LmLayoutAdvisor`. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -10,15 +10,15 @@ LmBlocGraphBuilder exampleAutomatic
 
 ## Design Rationale
 
-- **The knowledge is in the selectors.** I used to hold GraphDrawing's layout picker as a chain of rules, first match wins. Each rule is now the score of a subclass of `LmLayoutSelector` (see its comment), and the rules that came first score higher, so my choices did not change: few nodes or no edge, a grid; 1000 nodes or more, force; a ring, a circle; a hub, a centered circle; a forest, a balloon tree or a tree; few edges going back, layered; otherwise stress, or force beyond 300 nodes.
+- **The knowledge is in the selectors.** I used to hold GraphDrawing's layout picker as a chain of rules, first match wins. Each rule is now the fit of the bid of a subclass of `LmLayoutSelector` (see its comment), and the rules that came first fit better, so my choices did not change: few nodes or no edge, a grid; 1000 nodes or more, force; a ring, a circle; a hub, a centered circle; a forest, a balloon tree or a tree; few edges going back, layered; otherwise stress, or force beyond 300 nodes.
 - **A choice per level.** I decide in `place:`, from the level I am given, so the same instance shared by many containers (layout inheritance) picks for each one: in `exampleAutomatic`, the boxes are in a grid since they have no edge between them, and each box gets the layout of its shape.
-- **The advisor can be replaced** (`advisor:`), to restrict the layouts I choose among or to add selectors; by default it asks every selector.
+- **The advisor can be replaced** (`advisor:`), to restrict the layouts I choose among or to add selectors; by default it asks every selector and ranks their bids by fit; an advisor ranking by fit and speed (`LmBidRanking byFitAndSpeed`) makes me choose cheaper layouts on large graphs.
 - **Chosen layouts are configured by their selector**, with default parameters today; a user who wants other parameters gives that layout directly.
 
 ## Usage
 
 1. Users create me (`LmAutomaticLayout new`) and give me to a container with `LmNodeContainer>>layout:`.
-2. `choiceFor:` answers the kind of my choice for a level (`#grid`, `#layered`, ...), `layoutFor:` the layout itself; tools and tests read them. `LmLayoutAdvisor>>proposalsFor:` gives the other proposals, with their scores and reasons.
+2. `choiceFor:` answers the kind of my choice for a level (`#grid`, `#layered`, ...), `layoutFor:` the layout itself; tools and tests read them. `LmLayoutAdvisor>>basketFor:` gives the other bids, with their facts and reasons.
 3. I keep no state between two calls of `place:`; the chosen layout is made for each call and thrown away.
 
 ## Implementation Notes
@@ -128,9 +128,9 @@ LmAutomaticLayout >> advisor: anAdvisor [
 
 { #category : 'choosing' }
 LmAutomaticLayout >> choiceFor: aLevel [
-	"Answer the name of the kind of layout I choose for aLevel: the kind of the best proposal of my advisor."
+	"Answer the name of the kind of layout I choose for aLevel: the kind of the best bid of my advisor."
 
-	^ (advisor bestProposalFor: aLevel) name
+	^ (advisor bestBidFor: aLevel) name
 ]
 
 { #category : 'initialization' }
@@ -142,9 +142,9 @@ LmAutomaticLayout >> initialize [
 
 { #category : 'choosing' }
 LmAutomaticLayout >> layoutFor: aLevel [
-	"Answer the layout I choose for aLevel: the one of the best proposal of my advisor."
+	"Answer the layout I choose for aLevel: the one of the best bid of my advisor."
 
-	^ (advisor bestProposalFor: aLevel) layout
+	^ (advisor bestBidFor: aLevel) layout
 ]
 
 { #category : 'placing' }

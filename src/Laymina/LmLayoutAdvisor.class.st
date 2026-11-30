@@ -1,5 +1,5 @@
 "
-I answer the layouts that fit a level, ranked: I measure its `LmGraphProfile` once, ask each `LmLayoutSelector` for its proposals, and sort them by score (`proposalsFor:`, `bestProposalFor:`). I am the knowledge of `LmAutomaticLayout` made explicit: my best proposal is its choice, and the others, with their scores and reasons, are the second choices it could not tell.
+I fill an `LmLayoutBasket` with the bids of every `LmLayoutSelector` for a level and rank them with my `LmBidRanking` (`basketFor:`, `bidsFor:`, `bestBidFor:`). I am the knowledge of `LmAutomaticLayout` made explicit: with my default ranking, by fit, my best bid is its choice, and the others, with their facts and reasons, are the second choices it could not tell.
 
 ## Examples
 
@@ -9,24 +9,25 @@ LmLayoutAdvisor exampleCollectionHierarchy
 
 ## Design Rationale
 
-- **Selectors found as subclasses.** `initialize` makes one of each subclass of `LmLayoutSelector`, sorted by name, so that a new layout is proposed as soon as its selector is loaded; `selectors:` replaces them, to restrict or extend the choice.
-- **A stable ranking.** Proposals of equal score keep the order of the selectors, so that the same graph gets the same ranking every time.
+- **Selectors found as subclasses.** `initialize` makes one of each subclass of `LmLayoutSelector`, sorted by name, so that a new layout bids as soon as its selector is loaded; `selectors:` replaces them, to restrict or extend the choice.
+- **The ranking is mine to change** (`ranking:`): `LmBidRanking byFit` by default, `byFitAndSpeed` to let a cheap layout that fits less come first.
 - **One profile for all selectors.** The walks over the graph (components, cycles, layers) are done once, whatever the number of selectors.
 
 ## Usage
 
-1. Code that needs to choose a layout creates me (`LmLayoutAdvisor new`) and sends `proposalsFor:` or `bestProposalFor:` with a level; `proposalsForProfile:` takes a profile already measured.
-2. I keep no state about the graphs I advise on; one instance serves any number of levels.
+1. Code that needs to choose a layout creates me (`LmLayoutAdvisor new`), maybe gives me a ranking, then asks `basketFor:` to browse the bids, or `bestBidFor:`; `LmAutomaticLayout` keeps one and asks `bestBidFor:`.
+2. I keep no state about the graphs I advise on; one instance serves any number of levels, a new basket for each.
 
 ## Invariants and Assumptions
 
-- With the default selectors, every level gets one proposal at least (`LmGridLayoutSelector` always proposes), so `bestProposalFor:` always answers.
+- With the default selectors, every basket holds one bid at least (`LmGridLayoutSelector` always bids), so `bestBidFor:` always answers.
 "
 Class {
 	#name : 'LmLayoutAdvisor',
 	#superclass : 'Object',
 	#instVars : [
-		'selectors'
+		'selectors',
+		'ranking'
 	],
 	#category : 'Laymina-Advisor',
 	#package : 'Laymina',
@@ -35,10 +36,10 @@ Class {
 
 { #category : 'examples' }
 LmLayoutAdvisor class >> exampleCollectionHierarchy [
-	"Inspect the ranked proposals for a small class hierarchy, with their scores and reasons."
+	"Inspect the basket of bids for a small class hierarchy, with their fits, costs and reasons."
 
 	<example>
-	^ (self instanceDefault proposalsFor: LmLevel instanceCollectionHierarchy) inspect
+	^ (self instanceDefault basketFor: LmLevel instanceCollectionHierarchy) inspect
 ]
 
 { #category : 'instances' }
@@ -50,31 +51,54 @@ LmLayoutAdvisor class >> instanceDefault [
 ]
 
 { #category : 'advising' }
-LmLayoutAdvisor >> bestProposalFor: aLevel [
-	"Answer the proposal with the best score for aLevel."
+LmLayoutAdvisor >> basketFor: aLevel [
+	"Answer a basket holding the bids of all my selectors for aLevel, ranked by my ranking."
 
-	^ (self proposalsFor: aLevel) first
+	^ self basketForProfile: (LmGraphProfile on: aLevel)
+]
+
+{ #category : 'advising' }
+LmLayoutAdvisor >> basketForProfile: aProfile [
+	"Answer a basket holding the bids of all my selectors for the graph aProfile describes, ranked by my ranking."
+
+	| basket |
+	basket := LmLayoutBasket on: aProfile ranking: ranking.
+	selectors do: [ :each | each bidOn: basket ].
+	^ basket
+]
+
+{ #category : 'advising' }
+LmLayoutAdvisor >> bestBidFor: aLevel [
+	"Answer the best bid for aLevel."
+
+	^ (self basketFor: aLevel) best
+]
+
+{ #category : 'advising' }
+LmLayoutAdvisor >> bidsFor: aLevel [
+	"Answer the bids for aLevel, best first."
+
+	^ (self basketFor: aLevel) bids
 ]
 
 { #category : 'initialization' }
 LmLayoutAdvisor >> initialize [
 
 	super initialize.
-	selectors := (LmLayoutSelector allSubclasses sorted: [ :a :b | a name <= b name ]) collect: [ :each | each new ]
+	selectors := (LmLayoutSelector allSubclasses sorted: [ :a :b | a name <= b name ]) collect: [ :each | each new ].
+	ranking := LmBidRanking byFit
 ]
 
-{ #category : 'advising' }
-LmLayoutAdvisor >> proposalsFor: aLevel [
-	"Answer the proposals of my selectors for aLevel, best score first."
+{ #category : 'accessing' }
+LmLayoutAdvisor >> ranking [
 
-	^ self proposalsForProfile: (LmGraphProfile on: aLevel)
+	^ ranking
 ]
 
-{ #category : 'advising' }
-LmLayoutAdvisor >> proposalsForProfile: aProfile [
-	"Answer the proposals of my selectors for the graph aProfile describes, best score first; equal scores keep the order of my selectors."
+{ #category : 'accessing' }
+LmLayoutAdvisor >> ranking: aRanking [
 
-	^ (selectors flatCollect: [ :each | each proposalsFor: aProfile ] as: Array) sorted: [ :a :b | a score >= b score ]
+	ranking := aRanking
 ]
 
 { #category : 'accessing' }

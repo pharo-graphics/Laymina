@@ -1,5 +1,5 @@
 "
-I propose `LmGridLayout`: score 1 for fewer than 3 nodes or no edge, 0.1 otherwise, since a grid ignores the edges: I always propose something, so that the advisor always has a proposal. See `LmLayoutSelector` for what selectors share and how scores compare.
+I bid `LmGridLayout`: fit 1 for fewer than 3 nodes or no edge, 0.1 otherwise, since a grid ignores the edges: I always bid, so that a basket filled by every selector is never empty. My cost is the nodes. See `LmLayoutSelector` for what selectors share and how fits compare.
 
 ## Examples
 
@@ -15,6 +15,23 @@ Class {
 	#tag : 'Advisor'
 }
 
+{ #category : 'bidding' }
+LmGridLayoutSelector >> bidOn: aBasket [
+
+	| profile |
+	profile := aBasket profile.
+	profile size < 3 ifTrue: [ ^ self bid: 1 because: 'fewer than 3 nodes: nothing to arrange but their places' on: aBasket ].
+	profile maximumDegree = 0 ifTrue: [ ^ self bid: 1 because: 'no edge: nodes only need places' on: aBasket ].
+	self bid: 0.1 because: 'a grid ignores the edges' on: aBasket
+]
+
+{ #category : 'bidding' }
+LmGridLayoutSelector >> costFor: aProfile [
+	"One step per node."
+
+	^ aProfile size
+]
+
 { #category : 'accessing' }
 LmGridLayoutSelector >> name [
 
@@ -25,12 +42,4 @@ LmGridLayoutSelector >> name [
 LmGridLayoutSelector >> newLayout [
 
 	^ LmGridLayout new
-]
-
-{ #category : 'proposing' }
-LmGridLayoutSelector >> proposalsFor: aProfile [
-
-	aProfile size < 3 ifTrue: [ ^ self propose: 1 because: 'fewer than 3 nodes: nothing to arrange but their places' ].
-	aProfile maximumDegree = 0 ifTrue: [ ^ self propose: 1 because: 'no edge: nodes only need places' ].
-	^ self propose: 0.1 because: 'a grid ignores the edges'
 ]
