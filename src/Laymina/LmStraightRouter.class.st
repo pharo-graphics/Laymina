@@ -17,12 +17,12 @@ Class {
 
 { #category : 'routing' }
 LmStraightRouter >> pointsOf: anEdge in: aResult [
-	"Answer the segment joining the centers of both nodes, clipped to their bounds."
+	"Answer the segment joining the centers of both nodes, clipped to their bounds (or to those of their containers, see LmEdge>>clippingSource)."
 
-	| sourceBounds targetBounds |
-	sourceBounds := aResult absoluteBoundsOf: anEdge source.
-	targetBounds := aResult absoluteBoundsOf: anEdge target.
+	| sourceCenter targetCenter |
+	sourceCenter := (aResult absoluteBoundsOf: anEdge source) floatCenter.
+	targetCenter := (aResult absoluteBoundsOf: anEdge target) floatCenter.
 	^ {
-		  (self clip: sourceBounds toward: targetBounds floatCenter).
-		  (self clip: targetBounds toward: sourceBounds floatCenter) }
+		  (self sourcePointOf: anEdge toward: targetCenter in: aResult).
+		  (self targetPointOf: anEdge toward: sourceCenter in: aResult) }
 ]

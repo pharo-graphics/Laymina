@@ -5,13 +5,14 @@ I am the root of edge routers: once every node of a graph is placed, I compute t
 
 ```
 LmRouter exampleLoopsAndParallelEdges.
-LmPolylineRouter exampleLongEdge
+LmPolylineRouter exampleLongEdge.
+LmRouter exampleCompoundEdge
 ```
 
 ## Design Rationale
 
 - Routing is a separate, pluggable step: layouts only give hints (waypoints), so any router can follow any layout.
-- Routes are clipped to node rectangles so lines stop at node borders.
+- Routes are clipped to node rectangles so lines stop at node borders. An edge with a head or tail container (`LmEdge>>headContainer:`, dot's lhead and ltail) stops at the border of that container instead, on the line aimed at its node inside (`sourcePointOf:toward:in:`, `targetPointOf:toward:in:`, `clip:from:toward:`); a container holding both ends is ignored, as in dot.
 - I work on absolute bounds so edges across levels are routed like the others.
 
 ## Usage
@@ -32,6 +33,24 @@ Class {
 	#package : 'Laymina',
 	#tag : 'Routing'
 }
+
+{ #category : 'examples' }
+LmRouter class >> exampleCompoundEdge [
+	"Inspect the routes of two edges from a to b, b being inside the container x: one ends at b, the other at the border of x (its head container, dot's lhead)."
+
+	<example>
+	| graph x clipped result |
+	graph := LmGraph new.
+	graph router: self instanceDefault.
+	graph addNode: #a extent: 30 @ 20.
+	x := graph addNode: #x extent: 10 @ 10.
+	graph addNode: #b extent: 30 @ 20 in: x.
+	graph addEdgeFromModel: #a toModel: #b.
+	clipped := graph addEdgeFromModel: #a toModel: #b.
+	clipped headContainer: x.
+	result := graph computeLayout.
+	^ (graph edges collect: [ :each | result absolutePointsOf: each ]) inspect
+]
 
 { #category : 'examples' }
 LmRouter class >> exampleLoopsAndParallelEdges [
@@ -88,17 +107,25 @@ LmRouter >> bundlesOf: aCollection [
 ]
 
 { #category : 'private' }
+LmRouter >> clip: aRectangle from: anInnerPoint toward: aPoint [
+	"Answer where the segment from anInnerPoint, inside aRectangle, to aPoint leaves aRectangle; aPoint itself when it lies inside."
+
+	| delta scale |
+	delta := aPoint - anInnerPoint.
+	delta isZero ifTrue: [ ^ anInnerPoint ].
+	scale := 1.
+	delta x > 0 ifTrue: [ scale := scale min: aRectangle right - anInnerPoint x / delta x ].
+	delta x < 0 ifTrue: [ scale := scale min: anInnerPoint x - aRectangle left / delta x negated ].
+	delta y > 0 ifTrue: [ scale := scale min: aRectangle bottom - anInnerPoint y / delta y ].
+	delta y < 0 ifTrue: [ scale := scale min: anInnerPoint y - aRectangle top / delta y negated ].
+	^ anInnerPoint + (delta * scale)
+]
+
+{ #category : 'private' }
 LmRouter >> clip: aRectangle toward: aPoint [
 	"Answer where the segment from the center of aRectangle to aPoint leaves aRectangle; aPoint itself when it lies inside."
 
-	| center delta scale |
-	center := aRectangle floatCenter.
-	delta := aPoint - center.
-	delta isZero ifTrue: [ ^ center ].
-	scale := 1.
-	delta x isZero ifFalse: [ scale := scale min: aRectangle width / 2 / delta x abs ].
-	delta y isZero ifFalse: [ scale := scale min: aRectangle height / 2 / delta y abs ].
-	^ center + (delta * scale)
+	^ self clip: aRectangle from: aRectangle floatCenter toward: aPoint
 ]
 
 { #category : 'initialization' }
@@ -162,9 +189,9 @@ LmRouter >> pointsOf: anEdge through: aPoint in: aResult [
 	"Answer a route of anEdge bent at aPoint."
 
 	^ {
-		  (self clip: (aResult absoluteBoundsOf: anEdge source) toward: aPoint).
+		  (self sourcePointOf: anEdge toward: aPoint in: aResult).
 		  aPoint.
-		  (self clip: (aResult absoluteBoundsOf: anEdge target) toward: aPoint) }
+		  (self targetPointOf: anEdge toward: aPoint in: aResult) }
 ]
 
 { #category : 'private' }
@@ -199,4 +226,24 @@ LmRouter >> routeEdges: aCollection in: aResult [
 			ifTrue: [ bundle doWithIndex: [ :each :index | points at: each put: (self loopPointsOf: each rank: index in: aResult) ] ]
 			ifFalse: [ self route: bundle into: points in: aResult ] ].
 	^ points
+]
+
+{ #category : 'private' }
+LmRouter >> sourcePointOf: anEdge toward: aPoint in: aResult [
+	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source."
+
+	^ self
+		  clip: (aResult absoluteBoundsOf: anEdge clippingSource)
+		  from: (aResult absoluteBoundsOf: anEdge source) floatCenter
+		  toward: aPoint
+]
+
+{ #category : 'private' }
+LmRouter >> targetPointOf: anEdge toward: aPoint in: aResult [
+	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target."
+
+	^ self
+		  clip: (aResult absoluteBoundsOf: anEdge clippingTarget)
+		  from: (aResult absoluteBoundsOf: anEdge target) floatCenter
+		  toward: aPoint
 ]

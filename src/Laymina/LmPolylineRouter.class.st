@@ -32,13 +32,13 @@ LmPolylineRouter class >> exampleLongEdge [
 
 { #category : 'routing' }
 LmPolylineRouter >> pointsOf: anEdge in: aResult [
-	"Answer a polyline through the waypoints the layout gave, clipped to the bounds of both nodes; a straight segment when there is no waypoint."
+	"Answer a polyline through the waypoints the layout gave, clipped to the bounds of both ends (or of their containers, see LmEdge>>clippingSource); a straight segment when there is no waypoint."
 
 	| hints |
 	hints := aResult absoluteWaypointsOf: anEdge.
 	hints ifEmpty: [ ^ super pointsOf: anEdge in: aResult ].
-	^ (OrderedCollection with: (self clip: (aResult absoluteBoundsOf: anEdge source) toward: hints first))
+	^ (OrderedCollection with: (self sourcePointOf: anEdge toward: hints first in: aResult))
 		  addAll: hints;
-		  add: (self clip: (aResult absoluteBoundsOf: anEdge target) toward: hints last);
+		  add: (self targetPointOf: anEdge toward: hints last in: aResult);
 		  asArray
 ]

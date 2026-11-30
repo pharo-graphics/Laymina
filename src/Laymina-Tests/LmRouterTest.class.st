@@ -9,6 +9,19 @@ Class {
 }
 
 { #category : 'private' }
+LmRouterTest >> clusterGraph [
+	"Answer a graph with a node a beside a container x holding b and c, all 20 @ 20, x padded around its children."
+
+	| graph x |
+	graph := LmGraph new.
+	graph addNode: #a extent: 20 @ 20.
+	x := graph addNode: #x extent: 10 @ 10.
+	graph addNode: #b extent: 20 @ 20 in: x.
+	graph addNode: #c extent: 20 @ 20 in: x.
+	^ graph
+]
+
+{ #category : 'private' }
 LmRouterTest >> graphWithTwoNodes [
 
 	| graph |
@@ -18,6 +31,23 @@ LmRouterTest >> graphWithTwoNodes [
 		 yourself).
 	graph nodes: #( #a #b ) extent: [ :each | 10 @ 10 ].
 	^ graph
+]
+
+{ #category : 'private' }
+LmRouterTest >> is: aPoint onBorderOf: aRectangle [
+
+	^ ((aRectangle expandBy: 0.01) containsPoint: aPoint) and: [ ((aRectangle insetBy: 0.01) containsPoint: aPoint) not ]
+]
+
+{ #category : 'tests' }
+LmRouterTest >> testClipFromAPointLeavesTheRectangleOnItsLine [
+
+	| router rectangle |
+	router := LmStraightRouter new.
+	rectangle := 0 @ 0 corner: 10 @ 10.
+	self assert: (router clip: rectangle from: 2 @ 5 toward: 22 @ 5) equals: 10 @ 5.
+	self assert: (router clip: rectangle from: 2 @ 2 toward: 2 @ -8) equals: 2 @ 0.
+	self assert: (router clip: rectangle from: 2 @ 2 toward: 4 @ 4) equals: 4 @ 4
 ]
 
 { #category : 'tests' }
@@ -33,6 +63,57 @@ LmRouterTest >> testClipLeavesTheRectangleTowardThePoint [
 	router := LmStraightRouter new.
 	self assert: (router clip: (0 @ 0 extent: 20 @ 10) toward: 110 @ 5) equals: 20 @ 5.
 	self assert: (router clip: (0 @ 0 extent: 20 @ 10) toward: 10 @ 105) equals: 10 @ 10
+]
+
+{ #category : 'tests - compound edges' }
+LmRouterTest >> testEdgeIntoAContainerStopsAtItsNodeByDefault [
+
+	| graph result points |
+	graph := self clusterGraph.
+	graph addEdgeFromModel: #a toModel: #b.
+	result := graph computeLayout.
+	points := result absolutePointsOf: graph edges first.
+	self assert: (self is: points last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #b)))
+]
+
+{ #category : 'tests - compound edges' }
+LmRouterTest >> testHeadContainerHoldingBothEndsIsIgnored [
+	"As in dot: an edge inside the container is not clipped at its border."
+
+	| graph edge result |
+	graph := self clusterGraph.
+	edge := graph addEdgeFromModel: #b toModel: #c.
+	edge headContainer: (graph nodeFor: #x).
+	result := graph computeLayout.
+	self assert: (self is: (result absolutePointsOf: edge) last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #c)))
+]
+
+{ #category : 'tests - compound edges' }
+LmRouterTest >> testHeadContainerStopsTheEdgeAtTheContainerBorder [
+
+	| graph edge result points |
+	graph := self clusterGraph.
+	edge := graph addEdgeFromModel: #a toModel: #b.
+	edge headContainer: (graph nodeFor: #x).
+	result := graph computeLayout.
+	points := result absolutePointsOf: edge.
+	self assert: (self is: points last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #x))).
+	self assert: (self is: points first onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #a)))
+]
+
+{ #category : 'tests - compound edges' }
+LmRouterTest >> testHeadContainerWithTheStraightAndPolylineRouters [
+
+	{
+		LmStraightRouter new.
+		LmPolylineRouter new } do: [ :router |
+			| graph edge result |
+			graph := self clusterGraph.
+			graph router: router.
+			edge := graph addEdgeFromModel: #a toModel: #b.
+			edge headContainer: (graph nodeFor: #x).
+			result := graph computeLayout.
+			self assert: (self is: (result absolutePointsOf: edge) last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #x))) ]
 ]
 
 { #category : 'tests' }
@@ -113,4 +194,17 @@ LmRouterTest >> testStraightRouteJoinsTheBordersOfBothNodes [
 	self assert: (result routeOf: edge) points asArray equals: {
 		(10 @ 5).
 		(30 @ 5) }
+]
+
+{ #category : 'tests - compound edges' }
+LmRouterTest >> testTailContainerStartsTheEdgeAtTheContainerBorder [
+
+	| graph edge result points |
+	graph := self clusterGraph.
+	edge := graph addEdgeFromModel: #b toModel: #a.
+	edge tailContainer: (graph nodeFor: #x).
+	result := graph computeLayout.
+	points := result absolutePointsOf: edge.
+	self assert: (self is: points first onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #x))).
+	self assert: (self is: points last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #a)))
 ]

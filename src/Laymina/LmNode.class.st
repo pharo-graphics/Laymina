@@ -106,6 +106,14 @@ LmNode >> isDummyVertex [
 	^ false
 ]
 
+{ #category : 'testing' }
+LmNode >> isInside: aContainer [
+	"Answer whether aContainer holds me, directly or through other containers."
+
+	parent ancestorsDo: [ :each | each == aContainer ifTrue: [ ^ true ] ].
+	^ false
+]
+
 { #category : 'accessing' }
 LmNode >> model [
 

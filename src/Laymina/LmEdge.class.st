@@ -1,5 +1,5 @@
 "
-I am a directed edge of an `LmGraph`, from a source node to a target node, representing a model (by default the association of the models of my ends). My ends may be at different depths of the graph, or be the same node (a loop).
+I am a directed edge of an `LmGraph`, from a source node to a target node, representing a model (by default the association of the models of my ends). My ends may be at different depths of the graph, or be the same node (a loop). When one end is inside a container, I may be drawn as reaching the container instead (`headContainer:`, `tailContainer:`, dot's lhead and ltail): routers stop me at its border (`clippingSource`, `clippingTarget`), unless it holds both my ends.
 
 ## Examples
 
@@ -29,7 +29,9 @@ Class {
 		'target',
 		'model',
 		'weight',
-		'minimumLength'
+		'minimumLength',
+		'headContainer',
+		'tailContainer'
 	],
 	#category : 'Laymina-Graph',
 	#package : 'Laymina',
@@ -77,11 +79,47 @@ LmEdge class >> source: aNode target: anotherNode model: anObject [
 	^ self new setSource: aNode target: anotherNode model: anObject
 ]
 
+{ #category : 'private' }
+LmEdge >> clipping: anEnd in: aContainer other: theOtherEnd [
+
+	^ (aContainer isNotNil and: [ (anEnd isInside: aContainer) and: [ (theOtherEnd isInside: aContainer) not ] ])
+		  ifTrue: [ aContainer ]
+		  ifFalse: [ anEnd ]
+]
+
+{ #category : 'accessing' }
+LmEdge >> clippingSource [
+	"Answer the node whose border my route starts at: my tail container when it holds my source and not my target, my source otherwise."
+
+	^ self clipping: source in: tailContainer other: target
+]
+
+{ #category : 'accessing' }
+LmEdge >> clippingTarget [
+	"Answer the node whose border my route ends at: my head container when it holds my target and not my source, my target otherwise."
+
+	^ self clipping: target in: headContainer other: source
+]
+
 { #category : 'accessing' }
 LmEdge >> connects: aNode to: anotherNode [
 	"Answer whether I join the two nodes, in either direction."
 
 	^ (source == aNode and: [ target == anotherNode ]) or: [ source == anotherNode and: [ target == aNode ] ]
+]
+
+{ #category : 'accessing' }
+LmEdge >> headContainer [
+	"Answer the container at whose border my route ends instead of at my target (dot's lhead), or nil."
+
+	^ headContainer
+]
+
+{ #category : 'accessing' }
+LmEdge >> headContainer: aNode [
+	"End my route at the border of aNode, a container holding my target and not my source (dot's lhead); a container that does not is ignored when routing."
+
+	headContainer := aNode
 ]
 
 { #category : 'initialization' }
@@ -151,6 +189,20 @@ LmEdge >> setSource: aNode target: anotherNode model: anObject [
 LmEdge >> source [
 
 	^ source
+]
+
+{ #category : 'accessing' }
+LmEdge >> tailContainer [
+	"Answer the container at whose border my route starts instead of at my source (dot's ltail), or nil."
+
+	^ tailContainer
+]
+
+{ #category : 'accessing' }
+LmEdge >> tailContainer: aNode [
+	"Start my route at the border of aNode, a container holding my source and not my target (dot's ltail); a container that does not is ignored when routing."
+
+	tailContainer := aNode
 ]
 
 { #category : 'accessing' }
