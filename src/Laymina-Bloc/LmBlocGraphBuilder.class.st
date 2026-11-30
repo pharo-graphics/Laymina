@@ -298,6 +298,14 @@ LmBlocGraphBuilder class >> exampleRectanglePack [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleRotatedFlow [
+	"Rotated flow: the classes of Laymina in a square flow whose rows rise by 30 degrees; the boxes stay upright."
+
+	<example>
+	^ self open: self instanceRotatedFlow titled: 'Laymina: rotated flow'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleStress [
 	"Stress layout: the ring of twelve numbers with two chords, symmetric and without randomness in the result."
 
@@ -850,6 +858,16 @@ LmBlocGraphBuilder class >> instanceRectanglePack [
 			yourself ].
 	builder nodes: ('Laymina' asPackage definedClasses asArray sorted: [ :a :b | a name <= b name ]).
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceRotatedFlow [
+	"A builder with a square flow rising by 30 degrees: the classes of Laymina, each drawn as a box as high as its number of methods."
+
+	<sampleInstance>
+	^ self instanceRectanglePack
+		  layout: LmRotatedLayout instanceTiltedFlow;
+		  yourself
 ]
 
 { #category : 'instances' }
