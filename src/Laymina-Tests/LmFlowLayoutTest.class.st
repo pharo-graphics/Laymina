@@ -331,6 +331,44 @@ LmFlowLayoutTest >> testNodesPerLineWrapsAfterThatManyNodes [
 	self assert: (result boundsOfModel: 4) origin equals: 0 @ 10
 ]
 
+{ #category : 'tests' }
+LmFlowLayoutTest >> testStretchAlignmentGrowsNodesToTheThicknessOfTheirRow [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 alignment: #stretch;
+		 gap: 0;
+		 yourself).
+	graph addNode: #tall extent: 10 @ 40.
+	graph addNode: #small extent: 20 @ 10.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #small) equals: (10 @ 0 extent: 20 @ 40).
+	self assert: (result boundsOfModel: #tall) equals: (0 @ 0 extent: 10 @ 40)
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testStretchAlignmentGrowsNodesToTheWidthOfTheirColumn [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 direction: #columns;
+		 alignment: #stretch;
+		 gap: 0;
+		 yourself).
+	graph addNode: #wide extent: 40 @ 10.
+	graph addNode: #narrow extent: 10 @ 20.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #narrow) equals: (0 @ 10 extent: 40 @ 20)
+]
+
+{ #category : 'tests' }
+LmFlowLayoutTest >> testStretchIsOneOfTheAlignmentChoices [
+
+	self assert: ((LmFlowLayout parameters detect: [ :each | each selector = #alignment ]) choices includes: #stretch)
+]
+
 { #category : 'helpers' }
 LmFlowLayoutTest >> topOfSmallIn: aLayout [
 	"Lay out with aLayout a row of a 10 @ 40 node and a 10 @ 10 one, then a 10 @ 10 node on the next row; answer the top of the small node of the first row and the top of the second row."

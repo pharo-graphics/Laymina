@@ -322,6 +322,14 @@ LmBlocGraphBuilder class >> exampleStressGrid [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleStretchedCells [
+	"Stretched cells: the classes of Laymina, six per row, each box stretched to the height of the highest box of its row."
+
+	<example>
+	^ self open: self instanceStretchedCells titled: 'Laymina: stretched cells'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleSugiyama [
 	"Sugiyama (layered) layout: a small dependency graph; the edge closing the cycle points back up."
 
@@ -893,6 +901,19 @@ LmBlocGraphBuilder class >> instanceStressGrid [
 		each \\ 6 = 0 ifFalse: [ builder graph addEdgeFromModel: each toModel: each + 1 ].
 		each <= 30 ifTrue: [ builder graph addEdgeFromModel: each toModel: each + 6 ] ].
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceStretchedCells [
+	"A builder with a flow of rows of six nodes each, every node as high as its row: the classes of Laymina, each drawn as a box as high as its number of methods at least."
+
+	<sampleInstance>
+	^ self instanceRectanglePack
+		  layout: (LmFlowLayout new
+			   nodesPerLine: 6;
+			   alignment: #stretch;
+			   yourself);
+		  yourself
 ]
 
 { #category : 'instances' }

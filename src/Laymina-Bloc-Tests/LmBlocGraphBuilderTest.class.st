@@ -319,6 +319,25 @@ LmBlocGraphBuilderTest >> testHoveringALeafHighlightsIt [
 ]
 
 { #category : 'tests' }
+LmBlocGraphBuilderTest >> testLeafElementTakesTheExtentAStretchingFlowGivesIt [
+
+	| builder |
+	builder := LmBlocGraphBuilder new.
+	builder nodeShape: [ :each |
+		BlElement new
+			extent: (each = #tall
+				 ifTrue: [ 20 @ 30 ]
+				 ifFalse: [ 20 @ 10 ]);
+			yourself ].
+	builder layout: (LmFlowLayout new
+		 alignment: #stretch;
+		 yourself).
+	builder nodes: #( #tall #small ).
+	builder build forceLayout.
+	self assert: (builder elementFor: #small) extent equals: 20 @ 30
+]
+
+{ #category : 'tests' }
 LmBlocGraphBuilderTest >> testLeafElementTakesTheExtentATreeMapGivesIt [
 
 	| builder |

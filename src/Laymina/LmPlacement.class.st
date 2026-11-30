@@ -1,5 +1,5 @@
 "
-I am what a layout algorithm answers for an `LmLevel`: the top-left position of each node and, optionally, waypoints for edges (points an edge should pass through, such as the bends of a layered layout).
+I am what a layout algorithm answers for an `LmLevel`: the top-left position of each node, optionally another extent than its own for a node the layout stretches, and, optionally, waypoints for edges (points an edge should pass through, such as the bends of a layered layout).
 
 ## Examples
 
@@ -10,12 +10,13 @@ LmPlacement exampleDiagonalBounds
 ## Design Rationale
 
 - Positions may use any origin: `LmLayoutEngine` translates the placement so that its `bounds` start at the padding of the container. Layouts therefore never care about where their level ends up.
+- **Extents are given only when they change.** A node keeps the extent of the level unless the layout gives it another one (`at:put:extent:`, used by `LmFlowLayout` to stretch nodes); `boundsOf:`, `centerOf:` and `bounds` then use it, so the engine and the grouping layouts see the stretched node without knowing about stretching.
 - Waypoints are hints for the router, kept in the coordinates of the level; an edge without waypoint answers an empty array.
 
 ## Usage
 
-1. A layout creates me with `on:` in `place:` and fills me with `at:put:`, `centerAt:put:` and `waypointsAt:put:`.
-2. `LmComponentPacker` merges placements of components (`translateBy:`, `addAll:`).
+1. A layout creates me with `on:` in `place:` and fills me with `at:put:`, `at:put:extent:`, `centerAt:put:` and `waypointsAt:put:`.
+2. `LmComponentPacker` and `LmGroupingLayout` merge placements of parts (`translateBy:`, `addAll:`, which also copies the given extents).
 3. `LmLayoutEngine>>layOut:` translates me and copies my bounds and waypoints into the `LmLayoutResult`.
 
 I am mutable while a layout fills me and not used afterwards.
@@ -26,7 +27,8 @@ Class {
 	#instVars : [
 		'level',
 		'positions',
-		'waypoints'
+		'waypoints',
+		'extents'
 	],
 	#category : 'Laymina-Engine',
 	#package : 'Laymina',
@@ -62,9 +64,10 @@ LmPlacement class >> on: aLevel [
 
 { #category : 'transforming' }
 LmPlacement >> addAll: aPlacement [
-	"Copy the positions and waypoints of aPlacement into me."
+	"Copy the positions, the extents given by a layout and the waypoints of aPlacement into me."
 
 	aPlacement positionsDo: [ :node :point | positions at: node put: point ].
+	aPlacement givenExtentsDo: [ :node :extent | extents at: node put: extent ].
 	aPlacement waypointsDo: [ :edge :points | waypoints at: edge put: points ]
 ]
 
@@ -73,6 +76,16 @@ LmPlacement >> at: aNode put: aPoint [
 	"Place the top-left corner of aNode at aPoint."
 
 	positions at: aNode put: aPoint
+]
+
+{ #category : 'accessing' }
+LmPlacement >> at: aNode put: aPoint extent: anExtent [
+	"Place the top-left corner of aNode at aPoint with anExtent; a layout stretching aNode gives it another extent than its own, which I then keep."
+
+	positions at: aNode put: aPoint.
+	anExtent = (level extentOf: aNode)
+		ifTrue: [ extents removeKey: aNode ifAbsent: [ ] ]
+		ifFalse: [ extents at: aNode put: anExtent ]
 ]
 
 { #category : 'accessing' }
@@ -90,20 +103,34 @@ LmPlacement >> bounds [
 { #category : 'accessing' }
 LmPlacement >> boundsOf: aNode [
 
-	^ (positions at: aNode) extent: (level extentOf: aNode)
+	^ (positions at: aNode) extent: (self extentOf: aNode)
 ]
 
 { #category : 'accessing' }
 LmPlacement >> centerAt: aNode put: aPoint [
 	"Place the center of aNode at aPoint."
 
-	positions at: aNode put: aPoint - ((level extentOf: aNode) / 2)
+	positions at: aNode put: aPoint - ((self extentOf: aNode) / 2)
 ]
 
 { #category : 'accessing' }
 LmPlacement >> centerOf: aNode [
 
-	^ (positions at: aNode) + ((level extentOf: aNode) / 2)
+	^ (positions at: aNode) + ((self extentOf: aNode) / 2)
+]
+
+{ #category : 'accessing' }
+LmPlacement >> extentOf: aNode [
+	"Answer the extent aNode takes in me: the one a layout gave it, otherwise its own extent in my level."
+
+	^ extents at: aNode ifAbsent: [ level extentOf: aNode ]
+]
+
+{ #category : 'enumerating' }
+LmPlacement >> givenExtentsDo: aBlock [
+	"Evaluate aBlock with each node a layout gave another extent than its own, and that extent."
+
+	extents keysAndValuesDo: aBlock
 ]
 
 { #category : 'accessing' }
@@ -135,6 +162,7 @@ LmPlacement >> setLevel: aLevel [
 
 	level := aLevel.
 	positions := IdentityDictionary new.
+	extents := IdentityDictionary new.
 	waypoints := IdentityDictionary new
 ]
 

@@ -31,6 +31,7 @@ LmBlocGraphBuilder exampleRotatedFlow
 ## Invariants and Assumptions
 
 - My layout places nodes of given extents: a layout that sizes its nodes (`sizesNodes`, such as `LmTreeMapLayout`) cannot be turned; the layout studio does not offer it.
+- Nodes keep their own extent: when my layout stretches a node (`LmFlowLayout` with `#stretch`), the node is centered where its stretched box went, as with `#center`.
 - The edges my layout sees are those of my level: an edge filter set on my layout is not applied (`usesEdgesSatisfying:` belongs on me).
 "
 Class {

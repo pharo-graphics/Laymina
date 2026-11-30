@@ -1,5 +1,5 @@
 "
-I put the nodes of a level in lines, in level order: rows filled from left to right and stacked downward, or columns filled from top to bottom and stacked rightward (`direction`). A line is wrapped after `nodesPerLine` nodes when it is positive (cells), otherwise before the next node would make it longer than the line length: `maximumLength`, or, when `aspectRatio` is positive, the length that brings the whole block closest to that width divided by height. Nodes are aligned across their line (`alignment`). See `LmLayout` for what all layouts share.
+I put the nodes of a level in lines, in level order: rows filled from left to right and stacked downward, or columns filled from top to bottom and stacked rightward (`direction`). A line is wrapped after `nodesPerLine` nodes when it is positive (cells), otherwise before the next node would make it longer than the line length: `maximumLength`, or, when `aspectRatio` is positive, the length that brings the whole block closest to that width divided by height. Nodes are aligned across their line, or stretched to its thickness (`alignment`). See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -15,6 +15,7 @@ LmBlocGraphBuilder exampleColumns
 - **One layout for Roassal's four.** Roassal has a flow (rows wrapped at a width), a horizontal flow (columns wrapped at a height), a cell layout (rows of a fixed count) and a vertical cell layout (columns of a fixed count). They differ only by the axis and by the wrapping rule, so I take both as parameters: `direction` and `nodesPerLine`. The placement is written once along and across a line (`lengthOf:`, `thicknessOf:`, `pointAlong:across:`).
 - **Gaps keep their screen meaning.** `horizontalGap` is always horizontal: between two nodes of a row, or between two columns; `verticalGap` likewise. Turning rows into columns therefore does not swap the gaps a user set.
 - **An aspect ratio searches the line length; it does not simulate.** Telescope estimates the block with a separate simulator that its own code flags as approximate. I bisect the line length and run my own wrapping pass on each try, so the lines I keep are exactly the lines I place. Unlike `LmRectanglePackLayout>>aspectRatio`, which packs the nodes largest first, the nodes keep their order.
+- **Stretching is an alignment.** Telescope marks single nodes with `occupyMaxSpace`; I offer it as a fourth `alignment`, for the whole layout, as UI-like rows of buttons or cells need. It is the only case where I change the extent of a node, which I record in the placement (`LmPlacement>>at:put:extent:`); the engine copies it into the result and `LmBlocGraphBuilder` resizes the element.
 - **A too long node is not split nor shrunk:** it starts a line of its own, which is then longer than `maximumLength`.
 - Edges are ignored by the placement and drawn by the router.
 
@@ -27,18 +28,19 @@ LmBlocGraphBuilder exampleColumns
 	- `maximumLength` (400): width of a row or height of a column a line may not exceed, unless it holds a single node. Unused when `nodesPerLine` or `aspectRatio` is positive.
 	- `nodesPerLine` (0): when positive, the number of nodes of every line but the last.
 	- `aspectRatio` (0): when positive, the width divided by the height the whole block should come closest to (1 for a square); it replaces `maximumLength`. Unused when `nodesPerLine` is positive.
-	- `alignment` (`#start`): where a node thinner than its line goes, `#start` (top of a row, left of a column), `#center` or `#end`.
+	- `alignment` (`#start`): where a node thinner than its line goes, `#start` (top of a row, left of a column), `#center` or `#end`; `#stretch` makes it as thick as its line instead (as high as its row, as wide as its column), keeping its length.
 3. I keep no state between two calls of `place:`. `maximumWidth:` is the deprecated name of `maximumLength:`.
 
 ## Implementation Notes
 
 1. **Lines** (`linesOf:`): a pass keeps the length of the current line. A node that is not first in its line starts a new one when `wraps:before:` says so: the line holds `nodesPerLine` nodes already, or the node would end past the line length (`linesOf:within:`). With `aspectRatio`, `linesFittingAspectRatioOf:` bisects that length between the longest node and the whole level in one line: a longer length never makes more lines, so the block's length over thickness grows with it. It keeps the closest block met, measuring how far it is from the ratio with a logarithm so that twice too wide and twice too high count the same. The pass is greedy: lines are filled as much as possible and never balanced afterwards.
-2. **Placement** (`place:`): each line is as thick as its thickest node and starts one gap after the previous one; a node is moved across its line as `alignment` says (`LmLayout>>offsetOf:in:aligned:`).
+2. **Placement** (`place:`): each line is as thick as its thickest node and starts one gap after the previous one; a node is moved across its line as `alignment` says (`LmLayout>>offsetOf:in:aligned:`), or stretched to the thickness of its line (`boundsOf:at:inLineAt:thick:`).
 
 Costs: two passes over the nodes, linear; with `aspectRatio`, one more pass per bisection step, about log2 of the whole level's length in steps.
 
 ## Invariants and Assumptions
 
+- Nodes keep their extent, unless `alignment` is `#stretch`: then only their thickness across the line changes.
 - Nodes never overlap; every line but a line holding a single node fits in `maximumLength`, unless `nodesPerLine` or `aspectRatio` is positive.
 - `direction` is `#rows` or `#columns`; any other value is taken as `#columns`.
 "
@@ -121,6 +123,16 @@ LmFlowLayout class >> instanceSpacedRows [
 ]
 
 { #category : 'instances' }
+LmFlowLayout class >> instanceStretched [
+	"Rows whose nodes are all as high as their row, like the cells of a toolbar (Telescope's occupyMaxSpace)."
+
+	<sampleInstance>
+	^ self new
+		  alignment: #stretch;
+		  yourself
+]
+
+{ #category : 'instances' }
 LmFlowLayout class >> instanceWide [
 	"Rows wrapped so that the whole block is about twice as wide as high, whatever the sizes of the nodes (Telescope's ratio)."
 
@@ -175,9 +187,10 @@ LmFlowLayout class >> parametersOn: aBuilder [
 			'When positive, lines are wrapped so that the whole block comes closest to this width divided by height (1 for a square, 1.78 for 16:9, 2 for twice as wide as high), whatever the maximum length; 0 wraps at the maximum length. Unused when nodes per line is positive.'.
 	(aBuilder choice: #alignment)
 		label: 'Alignment';
-		choices: #( #start #center #end );
+		choices: #( #start #center #end #stretch );
 		default: #start;
-		help: 'Where a node thinner than its line goes: top, center or bottom of a row; left, center or right of a column.'
+		help:
+			'Where a node thinner than its line goes: top, center or bottom of a row; left, center or right of a column. Stretch makes it as thick as its line instead: as high as its row, or as wide as its column.'
 ]
 
 { #category : 'describing' }
@@ -209,6 +222,17 @@ LmFlowLayout >> aspectRatio [
 LmFlowLayout >> aspectRatio: aNumber [
 
 	aspectRatio := aNumber
+]
+
+{ #category : 'private' }
+LmFlowLayout >> boundsOf: anExtent at: aLength inLineAt: aThickness thick: aLineThickness [
+	"Answer the rectangle a node of anExtent takes at aLength along a line that starts at aThickness across the lines and is aLineThickness thick: moved across the line as alignment says, or stretched to its thickness."
+
+	alignment = #stretch ifTrue: [
+		^ (self pointAlong: aLength across: aThickness) extent: (self pointAlong: (self lengthOf: anExtent) across: aLineThickness) ].
+	^ (self
+		   pointAlong: aLength
+		   across: aThickness + (self offsetOf: (self thicknessOf: anExtent) in: aLineThickness aligned: alignment)) extent: anExtent
 ]
 
 { #category : 'accessing' }
@@ -423,7 +447,7 @@ LmFlowLayout >> nodesPerLine: anInteger [
 
 { #category : 'placing' }
 LmFlowLayout >> place: aLevel [
-	"Fill lines (rows or columns, as direction says) one after the other, wrapping them as nodesPerLine, aspectRatio or maximumLength says; nodes are aligned across their line as alignment says."
+	"Fill lines (rows or columns, as direction says) one after the other, wrapping them as nodesPerLine, aspectRatio or maximumLength says; nodes are aligned across their line as alignment says, or stretched to its thickness."
 
 	| placement across |
 	placement := LmPlacement on: aLevel.
@@ -433,11 +457,14 @@ LmFlowLayout >> place: aLevel [
 		along := 0.
 		thickness := self thicknessOfLine: line in: aLevel.
 		line do: [ :each |
-			| extent |
+			| extent bounds |
 			extent := aLevel extentOf: each.
-			placement
-				at: each
-				put: (self pointAlong: along across: across + (self offsetOf: (self thicknessOf: extent) in: thickness aligned: alignment)).
+			bounds := self
+				          boundsOf: extent
+				          at: along
+				          inLineAt: across
+				          thick: thickness.
+			placement at: each put: bounds origin extent: bounds extent.
 			along := along + (self lengthOf: extent) + self gapInLine ].
 		across := across + thickness + self gapBetweenLines ].
 	^ placement
