@@ -273,6 +273,18 @@ LmLayoutStudioPresenterTest >> testPreviewIsShownInTheWindow [
 	self assert: studio previewPresenter blocElement contentElement identicalTo: studio previewElement
 ]
 
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testPreviewZoomsWithTheMouseWheel [
+
+	| preview scale |
+	studio selectLayoutClass: LmGridLayout.
+	preview := studio previewPresenter blocElement.
+	BlSpace simulate: preview during: [  ].
+	scale := preview scale.
+	BlSpace simulate: preview during: [ preview eventSimulator mouseWheelBy: 0 @ 1 ].
+	self assert: preview scale > scale
+]
+
 { #category : 'tests - preview' }
 LmLayoutStudioPresenterTest >> testRelayoutKeepsTheElementsAndLaysThemOutAgain [
 
