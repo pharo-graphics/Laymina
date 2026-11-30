@@ -30,6 +30,7 @@ LmSugiyamaLayout exampleLayerers
 	- `layerGap` (40): space between two layers, along the edges.
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
+	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Experimental: the layers keep within it, but coordinate assignment spreads them again, and a node with many children cannot fit, since the edges passing through a layer take room too; the drawing gets narrower, not as narrow as asked.
 	`childrenSortBlock:` (a block on two models, not a parameter) sorts the nodes before layering: each layer starts in that order and keeps it where crossing reduction finds no better one (Roassal's sort block).
 3. Phases are changed with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
 4. Each edge says how it wants to be laid out: `LmEdge>>weight:` (how hard I try to keep it short and straight) and `LmEdge>>minimumLength:` (how many layers it crosses at least).
@@ -65,7 +66,8 @@ Class {
 		'crossingReducer',
 		'coordinateAssigner',
 		'orientation',
-		'nodeOrder'
+		'nodeOrder',
+		'maximumLayerWidth'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -385,6 +387,15 @@ LmSugiyamaLayout >> cycleRemover: aPhase [
 	cycleRemover := aPhase
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> effectiveLayerer [
+	"Answer the layerer to use: one keeping layers within maximumLayerWidth when it is positive, my layerer otherwise."
+
+	^ maximumLayerWidth > 0
+		  ifTrue: [ LmWidthBoundedLayerer maximumWidth: maximumLayerWidth nodeGap: nodeGap ]
+		  ifFalse: [ layerer ]
+]
+
 { #category : 'initialization' }
 LmSugiyamaLayout >> initialize [
 
@@ -393,6 +404,7 @@ LmSugiyamaLayout >> initialize [
 	nodeGap := 20.
 	sweeps := 8.
 	orientation := #topDown.
+	maximumLayerWidth := 0.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
@@ -433,6 +445,19 @@ LmSugiyamaLayout >> layerer: aPhase [
 ]
 
 { #category : 'accessing' }
+LmSugiyamaLayout >> maximumLayerWidth [
+	"Answer the width a layer may not exceed (its height when layers are columns), or 0 for no limit."
+
+	^ maximumLayerWidth
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> maximumLayerWidth: aNumber [
+
+	maximumLayerWidth := aNumber
+]
+
+{ #category : 'accessing' }
 LmSugiyamaLayout >> nodeGap [
 
 	^ nodeGap
@@ -468,9 +493,13 @@ LmSugiyamaLayout >> orientation: aSymbol [
 
 { #category : 'placing' }
 LmSugiyamaLayout >> place: aLevel [
-	"Each connected component is laid out alone, then they are put side by side."
+	"Each connected component is laid out alone, then they are put side by side, in rows no wider than maximumLayerWidth when it bounds the width of rows of layers."
 
-	^ LmComponentPacker new place: aLevel componentsWith: [ :each | self placeComponent: each ]
+	^ (LmComponentPacker new
+		   maximumWidth: (self isVertical ifTrue: [ maximumLayerWidth ] ifFalse: [ 0 ]);
+		   yourself)
+		  place: aLevel
+		  componentsWith: [ :each | self placeComponent: each ]
 ]
 
 { #category : 'private' }
@@ -484,7 +513,10 @@ LmSugiyamaLayout >> placeComponent: aLevel [
 		            ifFalse: [ sorted transposed ].
 	mapping := cycleRemover acyclicConnectionsOf: oriented.
 	acyclic := (oriented connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
-	layering := LmLayering level: oriented layers: (layerer layersOf: oriented connections: acyclic) connections: acyclic.
+	layering := LmLayering
+		            level: oriented
+		            layers: (self effectiveLayerer layersOf: oriented connections: acyclic)
+		            connections: acyclic.
 	crossingReducer reduce: layering sweeps: sweeps.
 	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
 	placement := LmPlacement on: aLevel.

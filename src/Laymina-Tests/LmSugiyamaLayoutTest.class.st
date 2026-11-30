@@ -8,6 +8,17 @@ Class {
 	#package : 'Laymina-Tests'
 }
 
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> binaryTreeOf: anExtent [
+	"Answer a complete binary tree of 15 nodes of anExtent, numbered as in a heap: node i has children 2i and 2i + 1."
+
+	| graph |
+	graph := LmGraph new.
+	1 to: 15 do: [ :each | graph addNode: each extent: anExtent ].
+	2 to: 15 do: [ :each | graph addEdgeFromModel: each // 2 toModel: each ].
+	^ graph
+]
+
 { #category : 'tests - layering' }
 LmSugiyamaLayoutTest >> chainWithAMinimumLength [
 	"A chain a -> b -> c whose edge from a to b must cross three layers."
@@ -168,6 +179,18 @@ LmSugiyamaLayoutTest >> testChildrenSortBlockSortsTheNodesOfALayer [
 		equals: #( #a #b #c )
 ]
 
+{ #category : 'tests - maximum layer width' }
+LmSugiyamaLayoutTest >> testComponentsWrapAtTheMaximumLayerWidth [
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: (1 to: 10) extent: [ :each | 30 @ 20 ].
+	graph layout: (LmSugiyamaLayout new
+		 maximumLayerWidth: 100;
+		 yourself).
+	self assert: graph computeLayout extent x <= 100
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testCoordinatesAreNotFractions [
 
@@ -301,6 +324,22 @@ LmSugiyamaLayoutTest >> testLeftRightLongEdgeBendsFollowTheColumns [
 	self assert: (points second x - (result boundsOfModel: #b) floatCenter x) abs < 0.001
 ]
 
+{ #category : 'tests - maximum layer width' }
+LmSugiyamaLayoutTest >> testLeftRightMaximumLayerWidthNarrowsTheHeight [
+
+	| bounded free |
+	bounded := self binaryTreeOf: 20 @ 30.
+	bounded layout: (LmSugiyamaLayout new
+		 orientation: #leftRight;
+		 maximumLayerWidth: 300;
+		 yourself).
+	free := self binaryTreeOf: 20 @ 30.
+	free layout: (LmSugiyamaLayout new
+		 orientation: #leftRight;
+		 yourself).
+	self assert: bounded computeLayout extent y < free computeLayout extent y
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testLeftRightOrientationPutsLayersInColumns [
 
@@ -341,6 +380,21 @@ LmSugiyamaLayoutTest >> testLongestPathPutsANodeBelowItsDeepestPredecessor [
 	level := LmLevel childrenOf: graph.
 	layers := LmLongestPathLayerer new layersOf: level connections: level connections.
 	self assert: (#( #a #b #c ) collect: [ :each | layers at: (graph nodeFor: each) ]) equals: #( 1 2 3 )
+]
+
+{ #category : 'tests - maximum layer width' }
+LmSugiyamaLayoutTest >> testMaximumLayerWidthIsUnusedByDefault [
+
+	self assert: LmSugiyamaLayout new maximumLayerWidth equals: 0
+]
+
+{ #category : 'tests - maximum layer width' }
+LmSugiyamaLayoutTest >> testMaximumLayerWidthNarrowsAWideGraph [
+	"The layers keep within the width, but the coordinates spread them again: the drawing is narrower than without a limit, not as narrow as the limit (see the plan of the layout advisor)."
+
+	self assert: (self widthOf: (self binaryTreeOf: 30 @ 20) with: (LmSugiyamaLayout new
+		  maximumLayerWidth: 300;
+		  yourself)) < (self widthOf: (self binaryTreeOf: 30 @ 20) with: LmSugiyamaLayout new)
 ]
 
 { #category : 'tests' }
@@ -427,4 +481,11 @@ LmSugiyamaLayoutTest >> totalLengthOf: aDictionary in: aLevel [
 	"Answer the number of layers crossed by all the connections of aLevel, given the layers of aDictionary."
 
 	^ aLevel connections inject: 0 into: [ :sum :each | sum + ((aDictionary at: each value) - (aDictionary at: each key)) abs ]
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> widthOf: aGraph with: aLayout [
+
+	aGraph layout: aLayout.
+	^ aGraph computeLayout extent x
 ]

@@ -1,5 +1,5 @@
 "
-I put the placements of the connected components of a level side by side, left to right, top aligned, with a gap between them.
+I put the placements of the connected components of a level side by side, left to right, top aligned, with a gap between them; with a positive `maximumWidth`, rows are wrapped before they get wider, as `LmSugiyamaLayout` does with its `maximumLayerWidth`.
 
 ## Examples
 
@@ -20,7 +20,8 @@ Class {
 	#name : 'LmComponentPacker',
 	#superclass : 'Object',
 	#instVars : [
-		'gap'
+		'gap',
+		'maximumWidth'
 	],
 	#category : 'Laymina-Engine',
 	#package : 'Laymina',
@@ -66,22 +67,43 @@ LmComponentPacker >> gap: aNumber [
 LmComponentPacker >> initialize [
 
 	super initialize.
-	gap := 20
+	gap := 20.
+	maximumWidth := 0
+]
+
+{ #category : 'accessing' }
+LmComponentPacker >> maximumWidth [
+	"Answer the width a row of components may not exceed, unless it holds a single component, or 0 to put all of them in one row."
+
+	^ maximumWidth
+]
+
+{ #category : 'accessing' }
+LmComponentPacker >> maximumWidth: aNumber [
+
+	maximumWidth := aNumber
 ]
 
 { #category : 'packing' }
 LmComponentPacker >> pack: aCollectionOfPlacements in: aLevel [
-	"Answer one placement for aLevel holding the placements of its components side by side, left to right, top aligned, in the order given."
+	"Answer one placement for aLevel holding the placements of its components side by side, left to right, top aligned, in the order given; a row is wrapped before it gets wider than maximumWidth when it is positive."
 
-	| result x |
+	| result x y rowHeight |
 	result := LmPlacement on: aLevel.
 	x := 0.
+	y := 0.
+	rowHeight := 0.
 	aCollectionOfPlacements do: [ :each |
 		| bounds |
 		bounds := each bounds.
-		each translateBy: x @ 0 - bounds origin.
+		(x > 0 and: [ maximumWidth > 0 and: [ x + bounds width > maximumWidth ] ]) ifTrue: [
+			x := 0.
+			y := y + rowHeight + gap.
+			rowHeight := 0 ].
+		each translateBy: (x @ y) - bounds origin.
 		result addAll: each.
-		x := x + bounds width + gap ].
+		x := x + bounds width + gap.
+		rowHeight := rowHeight max: bounds height ].
 	^ result
 ]
 
