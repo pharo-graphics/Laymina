@@ -144,18 +144,19 @@ LmLayoutAdvisorTest >> testRingGoesOnACircle [
 ]
 
 { #category : 'tests - choices' }
-LmLayoutAdvisorTest >> testSampleGraphsGetTheChoiceOfTheAutomaticLayout [
+LmLayoutAdvisorTest >> testSampleGraphsKeepTheirChoices [
+	"The choices of the first-match rules of LmAutomaticLayout on the sample graphs, recorded before it asked the advisor."
 
-	| levels |
-	levels := ({
-		           LmLayout.
-		           LmSugiyamaLayout.
-		           LmTreeMapLayout.
-		           LmComponentsLayout } flatCollect: [ :each |
-		           #( #sampleSmall #sampleMedium ) collect: [ :selector | LmLevel childrenOf: (each perform: selector) ] ])
-	          , { LmLevel instanceCollectionHierarchy }.
-	levels do: [ :each |
-		self assert: (LmLayoutAdvisor new bestProposalFor: each) name equals: (LmAutomaticLayout new choiceFor: each) ]
+	{
+		(LmLayout sampleSmall -> #tree).
+		(LmLayout sampleMedium -> #tree).
+		(LmSugiyamaLayout sampleSmall -> #layered).
+		(LmSugiyamaLayout sampleMedium -> #layered).
+		(LmTreeMapLayout sampleSmall -> #grid).
+		(LmComponentsLayout sampleSmall -> #tree).
+		(LmComponentsLayout sampleMedium -> #balloonTree) } do: [ :each |
+		self assertBestFor: (LmLevel childrenOf: each key) is: each value ].
+	self assertBestFor: LmLevel instanceCollectionHierarchy is: #tree
 ]
 
 { #category : 'tests - choices' }

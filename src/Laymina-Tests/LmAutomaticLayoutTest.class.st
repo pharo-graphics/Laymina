@@ -37,6 +37,22 @@ LmAutomaticLayoutTest >> testBushyTreeGoesInBalloons [
 ]
 
 { #category : 'tests' }
+LmAutomaticLayoutTest >> testChoiceIsTheBestProposalOfItsAdvisor [
+
+	| layout ring |
+	ring := self levelOf: 8 edges: ((1 to: 8) collect: [ :each |
+		         {
+			         each.
+			         (each \\ 8 + 1) } ]).
+	layout := LmAutomaticLayout new.
+	layout advisor: (LmLayoutAdvisor new
+		 selectors: { LmStressLayoutSelector new };
+		 yourself).
+	self assert: (layout choiceFor: ring) equals: #stress.
+	self assert: (layout layoutFor: ring) class equals: LmStressLayout
+]
+
+{ #category : 'tests' }
 LmAutomaticLayoutTest >> testCyclicGraphGetsStress [
 
 	| edges |

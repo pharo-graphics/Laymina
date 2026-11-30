@@ -1,5 +1,5 @@
 "
-I choose a layout for each level from the shape of its graph, then let it place the level: a user who does not know which layout fits gets a reasonable one, and a compound graph whose parts have different shapes gets a different layout per part. My rules are those of GraphDrawing's layout picker. See `LmLayout` for what all layouts share.
+I choose a layout for each level from the shape of its graph, then let it place the level: a user who does not know which layout fits gets a reasonable one, and a compound graph whose parts have different shapes gets a different layout per part. I choose the best proposal of my `LmLayoutAdvisor`. See `LmLayout` for what all layouts share.
 
 ## Examples
 
@@ -10,31 +10,27 @@ LmBlocGraphBuilder exampleAutomatic
 
 ## Design Rationale
 
-- **The first matching rule wins** (`choiceFor:`), cheapest tests first:
-	1. fewer than 3 nodes, or no edge: `#grid` (`LmGridLayout`);
-	2. 1000 nodes or more: `#force` (`LmForceLayout`), the only layout here that scales;
-	3. a ring, every node joined to two others in one component: `#circle` (`LmCircleLayout`);
-	4. a node joined to at least nine tenths of the others: `#centeredCircle` (`LmCenteredCircleLayout`);
-	5. a forest, no cycle when edges are taken both ways: `#balloonTree` (`LmBalloonTreeLayout`) when four fifths of the nodes are leaves, `#tree` (`LmTreeLayout`) otherwise;
-	6. at most a quarter of the edges going back in a depth-first walk: `#layered` (`LmSugiyamaLayout`);
-	7. otherwise `#stress` (`LmStressLayout`, GraphDrawing's Kamada-Kawai) up to 300 nodes, `#force` beyond.
+- **The knowledge is in the selectors.** I used to hold GraphDrawing's layout picker as a chain of rules, first match wins. Each rule is now the score of a subclass of `LmLayoutSelector` (see its comment), and the rules that came first score higher, so my choices did not change: few nodes or no edge, a grid; 1000 nodes or more, force; a ring, a circle; a hub, a centered circle; a forest, a balloon tree or a tree; few edges going back, layered; otherwise stress, or force beyond 300 nodes.
 - **A choice per level.** I decide in `place:`, from the level I am given, so the same instance shared by many containers (layout inheritance) picks for each one: in `exampleAutomatic`, the boxes are in a grid since they have no edge between them, and each box gets the layout of its shape.
-- **Chosen layouts have their default parameters** (`layoutNamed:`); a user who wants other parameters gives that layout directly. I have no parameter of my own.
-- Edge directions count only for rule 6.
+- **The advisor can be replaced** (`advisor:`), to restrict the layouts I choose among or to add selectors; by default it asks every selector.
+- **Chosen layouts are configured by their selector**, with default parameters today; a user who wants other parameters gives that layout directly.
 
 ## Usage
 
 1. Users create me (`LmAutomaticLayout new`) and give me to a container with `LmNodeContainer>>layout:`.
-2. `choiceFor:` answers the name of my choice for a level, `layoutFor:` the layout itself; tools and tests read them.
+2. `choiceFor:` answers the kind of my choice for a level (`#grid`, `#layered`, ...), `layoutFor:` the layout itself; tools and tests read them. `LmLayoutAdvisor>>proposalsFor:` gives the other proposals, with their scores and reasons.
 3. I keep no state between two calls of `place:`; the chosen layout is made for each call and thrown away.
 
 ## Implementation Notes
 
-The degrees (number of distinct neighbors, edges taken both ways) are computed once and shared by the rules; a forest is recognized by its edge count, one less than its nodes per component (`isForest:degrees:`); back edges are those `LmDepthFirstCycleRemover` reverses (`backEdgeCountOf:`). The cost is linear in the nodes and edges, then the cost of the chosen layout.
+Choosing costs one `LmGraphProfile` of the level (linear passes, a depth-first walk and a longest-path layering), then the cost of the chosen layout.
 "
 Class {
 	#name : 'LmAutomaticLayout',
 	#superclass : 'LmLayout',
+	#instVars : [
+		'advisor'
+	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
 	#tag : 'Layouts'
@@ -118,78 +114,37 @@ LmAutomaticLayout class >> shapeGraphEdges [
 		  ('cyclic' -> cyclic asArray) }
 ]
 
-{ #category : 'private' }
-LmAutomaticLayout >> backEdgeCountOf: aLevel [
-	"Answer the number of connections of aLevel that go back to a node being visited in a depth-first walk: the edges a layered layout reverses."
+{ #category : 'accessing' }
+LmAutomaticLayout >> advisor [
 
-	^ (LmDepthFirstCycleRemover new acyclicConnectionsOf: aLevel) associations count: [ :each | each key ~= each value ]
+	^ advisor
+]
+
+{ #category : 'accessing' }
+LmAutomaticLayout >> advisor: anAdvisor [
+
+	advisor := anAdvisor
 ]
 
 { #category : 'choosing' }
 LmAutomaticLayout >> choiceFor: aLevel [
-	"Answer the name of the kind of layout I choose for aLevel, from its shape, with the rules of GraphDrawing's layout picker, first match wins (see layoutNamed: for the layouts): few nodes or no edge, many nodes, a ring, a hub joined to nine tenths of the other nodes at least, then the structure of the edges (choiceForEdgesOf:degrees:)."
+	"Answer the name of the kind of layout I choose for aLevel: the kind of the best proposal of my advisor."
 
-	| size others degrees |
-	size := aLevel size.
-	others := size - 1.
-	degrees := aLevel nodes collect: [ :each | (aLevel neighborsOf: each) size ].
-	(size < 3 or: [ degrees allSatisfy: [ :each | each = 0 ] ]) ifTrue: [ ^ #grid ].
-	size >= 1000 ifTrue: [ ^ #force ].
-	(self isRing: aLevel degrees: degrees) ifTrue: [ ^ #circle ].
-	(degrees anySatisfy: [ :each | each >= (others * 0.9) ]) ifTrue: [ ^ #centeredCircle ].
-	^ self choiceForEdgesOf: aLevel degrees: degrees
+	^ (advisor bestProposalFor: aLevel) name
 ]
 
-{ #category : 'private' }
-LmAutomaticLayout >> choiceForEdgesOf: aLevel degrees: aCollection [
-	"Answer the choice for aLevel from the structure of its edges: a forest is a balloon tree when most nodes are leaves, a tree otherwise; a graph with few edges going backward is layered; other graphs get stress, or force when large."
+{ #category : 'initialization' }
+LmAutomaticLayout >> initialize [
 
-	(self isForest: aLevel degrees: aCollection) ifTrue: [
-		^ (aCollection count: [ :each | each <= 1 ]) >= (aLevel size * 0.8)
-			  ifTrue: [ #balloonTree ]
-			  ifFalse: [ #tree ] ].
-	(self backEdgeCountOf: aLevel) <= (aLevel connections size * 0.25) ifTrue: [ ^ #layered ].
-	^ aLevel size <= 300
-		  ifTrue: [ #stress ]
-		  ifFalse: [ #force ]
-]
-
-{ #category : 'private' }
-LmAutomaticLayout >> isForest: aLevel degrees: aCollection [
-	"Answer whether aLevel has no cycle when edges are taken in both directions: each component of k nodes has k - 1 edges."
-
-	| undirectedEdges |
-	undirectedEdges := (aCollection inject: 0 into: [ :sum :each | sum + each ]) / 2.
-	^ undirectedEdges = (aLevel size - aLevel components size)
-]
-
-{ #category : 'private' }
-LmAutomaticLayout >> isRing: aLevel degrees: aCollection [
-	"Answer whether aLevel is a single cycle: connected, every node joined to exactly two others."
-
-	^ (aCollection allSatisfy: [ :each | each = 2 ]) and: [ aLevel components size = 1 ]
+	super initialize.
+	advisor := LmLayoutAdvisor new
 ]
 
 { #category : 'choosing' }
 LmAutomaticLayout >> layoutFor: aLevel [
-	"Answer the layout I choose for aLevel."
+	"Answer the layout I choose for aLevel: the one of the best proposal of my advisor."
 
-	^ self layoutNamed: (self choiceFor: aLevel)
-]
-
-{ #category : 'choosing' }
-LmAutomaticLayout >> layoutNamed: aSymbol [
-	"Answer a new layout of the kind aSymbol names, with its default parameters."
-
-	aSymbol = #grid ifTrue: [ ^ LmGridLayout new ].
-	aSymbol = #circle ifTrue: [ ^ LmCircleLayout new ].
-	aSymbol = #centeredCircle ifTrue: [ ^ LmCenteredCircleLayout new ].
-	aSymbol = #balloonTree ifTrue: [ ^ LmBalloonTreeLayout new ].
-	aSymbol = #tree ifTrue: [ ^ LmTreeLayout new ].
-	aSymbol = #layered ifTrue: [ ^ LmSugiyamaLayout new ].
-	aSymbol = #stress ifTrue: [ ^ LmStressLayout new ].
-	aSymbol = #force ifTrue: [ ^ LmForceLayout new ].
-	^ self error: 'No layout named ' , aSymbol
+	^ (advisor bestProposalFor: aLevel) layout
 ]
 
 { #category : 'placing' }
