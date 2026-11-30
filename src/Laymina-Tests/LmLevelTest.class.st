@@ -100,6 +100,31 @@ LmLevelTest >> testRestrictedToKeepsTheNodesInOrderAndTheEdgesBetweenThem [
 ]
 
 { #category : 'tests' }
+LmLevelTest >> testReversedFollowsEdgesFromTargetToSource [
+
+	| graph level reversed a b c |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c ) extent: [ :each | 10 @ 10 ].
+	graph addEdgeFromModel: #a toModel: #b.
+	graph addEdgeFromModel: #a toModel: #c.
+	level := LmLevel childrenOf: graph.
+	a := graph nodeFor: #a.
+	b := graph nodeFor: #b.
+	c := graph nodeFor: #c.
+	reversed := level reversed.
+	self assert: (reversed successorsOf: b) asArray equals: { a }.
+	self assert: (reversed successorsOf: a) isEmpty.
+	self assert: (reversed predecessorsOf: a) asArray equals: {
+		b.
+		c }.
+	self assert: reversed connections asArray equals: {
+		(b -> a).
+		(c -> a) }.
+	self assert: reversed nodes asArray equals: level nodes asArray.
+	self assert: (reversed extentOf: a) equals: 10 @ 10
+]
+
+{ #category : 'tests' }
 LmLevelTest >> testTransposedSwapsExtentsAndKeepsNodesAndEdges [
 
 	| graph level transposed |

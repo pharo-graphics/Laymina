@@ -1,11 +1,12 @@
 "
-I am the root of the layouts drawing a spanning forest of a level: `LmTreeLayout`, `LmClusterTreeLayout`, `LmNonLayeredTreeLayout` and `LmRadialTreeLayout`. I hold what decides the shape of the forest, which predecessor a node hangs under (`parents`) and in which order roots and siblings come (`childrenSortBlock:`), and I build the forest with `forestOf:` (see `LmSpanningForest`). My subclasses decide where its nodes go. See `LmLayout` for what all layouts share.
+I am the root of the layouts drawing a spanning forest of a level: `LmTreeLayout`, `LmClusterTreeLayout`, `LmNonLayeredTreeLayout` and `LmRadialTreeLayout`. I hold what decides the shape of the forest, in which direction the edges are followed (`edgeDirection`), which predecessor a node hangs under (`parents`) and in which order roots and siblings come (`childrenSortBlock:`), and I build the forest with `forestOf:` (see `LmSpanningForest`). My subclasses decide where its nodes go. See `LmLayout` for what all layouts share.
 
 ## Examples
 
 ```
 LmForestLayout exampleDeepestParents.
-LmForestLayout exampleSortedChildren
+LmForestLayout exampleSortedChildren.
+LmForestLayout exampleBackwardEdges
 ```
 
 `LmBlocGraphBuilder exampleTreeDeepestParentsLarge` and `LmBlocGraphBuilder exampleTreeSortedChildren` (package `Laymina-Bloc`) show the drawings.
@@ -13,13 +14,14 @@ LmForestLayout exampleSortedChildren
 ## Design Rationale
 
 - **Two parent choices.** `#first` (the default) keeps the first predecessor reaching a node in a depth-first walk, following the order of the edges. `#deepest` keeps the predecessor on the deepest layer of a longest-path layering: in a dependency graph, a node then hangs under the last node depending on it, and shortcuts (edges skipping layers) no longer flatten the tree. This is what Roassal calls a dominance tree; it is not the dominator tree of graph theory.
+- **Backward edges for trees drawn from their targets.** With `edgeDirection: #backward` (Telescope's default, `useIncomingLinks`), the forest is built on `LmLevel>>reversed`: roots are the nodes without outgoing edge and a node hangs under one of its targets. For a pure tree, `orientation: #bottomUp` draws the same picture; once a node has several parents, it does not: followed backward, every parent of a node hangs under it, while followed forward only one of them keeps the node. Reversing the level, not the forest, lets `#first` and `#deepest` work unchanged in both directions.
 - **A parameter for parents, a block for the order.** `parents` is an `LmParameter`, so a layout studio can offer it. The children order compares models with a block, which is not pure data, so it stays out of `parameters`.
 - **Keep the graph order by default.** Without `childrenSortBlock:`, roots and siblings keep the order of the graph: my default order is a block answering the nodes it receives.
 - **Stable sort.** Siblings comparing equal keep their graph order, since `sort:` is a merge sort.
 
 ## Usage
 
-1. Users set `parents:` and `childrenSortBlock:` on an instance of a subclass, with its other parameters.
+1. Users set `edgeDirection:`, `parents:` and `childrenSortBlock:` on an instance of a subclass, with its other parameters.
 2. A subclass asks `forestOf:` once per level: `LmRadialTreeLayout>>place:` and `LmTreeLayoutRun>>buildForest` (also used by `LmClusterTreeLayoutRun` and `LmNonLayeredTreeLayoutRun`).
 3. I keep no state between two calls of `forestOf:`, so one instance can serve many containers.
 
@@ -33,12 +35,24 @@ Class {
 	#superclass : 'LmLayout',
 	#instVars : [
 		'parents',
-		'childrenOrder'
+		'childrenOrder',
+		'edgeDirection'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
 	#tag : 'Layouts'
 }
+
+{ #category : 'examples' }
+LmForestLayout class >> exampleBackwardEdges [
+	"Inspect the dependencies of the Bloc packages laid out from the packages they use: the base packages are the roots, and each package hangs under one package it uses."
+
+	<example>
+	| graph |
+	graph := self packageDependencies.
+	graph layout: self instanceBackwardEdges.
+	^ graph computeLayout inspect
+]
 
 { #category : 'examples' }
 LmForestLayout class >> exampleDeepestParents [
@@ -60,6 +74,16 @@ LmForestLayout class >> exampleSortedChildren [
 	graph := self notATreeGraph.
 	graph layout: self instanceSortedChildren.
 	^ graph computeLayout inspect
+]
+
+{ #category : 'instances' }
+LmForestLayout class >> instanceBackwardEdges [
+	"A layout building its tree from the targets of the edges: in a dependency graph, the base packages, which use no other package, become the roots, and each package hangs under a package it uses."
+
+	<sampleInstance>
+	^ self instanceDefault
+		  edgeDirection: #backward;
+		  yourself
 ]
 
 { #category : 'instances' }
@@ -97,7 +121,13 @@ LmForestLayout class >> parametersOn: aBuilder [
 		choices: #( #first #deepest );
 		default: #first;
 		help:
-			'Which predecessor a node hangs under: the first one reaching it in a depth-first walk, or the one on the deepest layer (a dominance tree of a dependency graph).'
+			'Which predecessor a node hangs under: the first one reaching it in a depth-first walk, or the one on the deepest layer (a dominance tree of a dependency graph).'.
+	(aBuilder choice: #edgeDirection)
+		label: 'Edge direction';
+		choices: #( #forward #backward );
+		default: #forward;
+		help:
+			'Forward builds the tree from source to target: roots are the nodes without incoming edge. Backward builds it from target to source: roots are the nodes without outgoing edge, and a node hangs under one of its targets.'
 ]
 
 { #category : 'private - demo' }
@@ -118,11 +148,29 @@ LmForestLayout >> childrenSortBlock: aBlock [
 	childrenOrder := [ :nodes | nodes asArray sort: [ :p :q | aBlock value: p model value: q model ] ]
 ]
 
+{ #category : 'accessing' }
+LmForestLayout >> edgeDirection [
+	"Answer #forward when the forest follows the edges from source to target (roots are the nodes without incoming edge), #backward when it follows them from target to source (roots are the nodes without outgoing edge)."
+
+	^ edgeDirection
+]
+
+{ #category : 'accessing' }
+LmForestLayout >> edgeDirection: aSymbol [
+
+	edgeDirection := aSymbol
+]
+
 { #category : 'placing' }
 LmForestLayout >> forestOf: aLevel [
-	"Answer the spanning forest of aLevel that I lay out, built with my parent choice and children order."
+	"Answer the spanning forest of aLevel that I lay out, built with my parent choice and children order, following the edges in my edge direction."
 
-	^ LmSpanningForest of: aLevel parents: parents order: childrenOrder
+	^ LmSpanningForest
+		  of: (edgeDirection = #backward
+			   ifTrue: [ aLevel reversed ]
+			   ifFalse: [ aLevel ])
+		  parents: parents
+		  order: childrenOrder
 ]
 
 { #category : 'initialization' }
@@ -130,6 +178,7 @@ LmForestLayout >> initialize [
 
 	super initialize.
 	parents := #first.
+	edgeDirection := #forward.
 	childrenOrder := [ :nodes | nodes ]
 ]
 

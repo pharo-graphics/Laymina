@@ -218,6 +218,13 @@ LmLevel >> restrictedTo: aCollectionOfNodes [
 		  edges: (edges select: [ :each | (members includes: each source) and: [ members includes: each target ] ])
 ]
 
+{ #category : 'converting' }
+LmLevel >> reversed [
+	"Answer a level with my nodes, extents and edges where every edge is followed from its target to its source: successors and predecessors are swapped, so that a layout written for one direction of the edges can follow the other one. The edges themselves are kept as they are."
+
+	^ (self class nodes: nodes extents: extents edges: edges) swapDirections
+]
+
 { #category : 'initialization' }
 LmLevel >> setNodes: aSequence extents: aDictionary edges: anEdgeSequence [
 
@@ -238,6 +245,16 @@ LmLevel >> successorsOf: aNode [
 	"Answer the distinct nodes aNode has an edge to, in edge order, loops excluded."
 
 	^ successors at: aNode
+]
+
+{ #category : 'private' }
+LmLevel >> swapDirections [
+	"Follow every edge from its target to its source. Weights and minimum lengths are kept in both directions already."
+
+	| formerSuccessors |
+	formerSuccessors := successors.
+	successors := predecessors.
+	predecessors := formerSuccessors
 ]
 
 { #category : 'converting' }

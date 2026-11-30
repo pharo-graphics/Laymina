@@ -66,7 +66,7 @@ LmParameterBuilderTest >> testLayoutParametersComeSuperclassFirst [
 
 	self
 		assert: (LmTreeLayout parameters collect: [ :each | each selector ] as: Array)
-		equals: #( #parents #horizontalGap #verticalGap #orientation )
+		equals: #( #parents #edgeDirection #horizontalGap #verticalGap #orientation )
 ]
 
 { #category : 'tests' }
