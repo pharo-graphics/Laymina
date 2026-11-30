@@ -184,6 +184,15 @@ LmParameterPresenterTest >> testEnteringAChoiceSetsTheLayout [
 ]
 
 { #category : 'tests' }
+LmParameterPresenterTest >> testEnteringADecimalAspectRatioOfAFlowKeepsItsDecimals [
+
+	| layout |
+	layout := LmFlowLayout new.
+	(self editorOf: #aspectRatio in: layout) enter: 1.5.
+	self assert: layout aspectRatio equals: 1.5
+]
+
+{ #category : 'tests' }
 LmParameterPresenterTest >> testEnteringANumberBelowTheMinimumKeepsTheLayout [
 
 	| layout |

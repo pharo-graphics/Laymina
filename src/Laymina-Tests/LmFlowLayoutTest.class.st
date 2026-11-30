@@ -8,6 +8,130 @@ Class {
 	#package : 'Laymina-Tests'
 }
 
+{ #category : 'private' }
+LmFlowLayoutTest >> originsOf: aCollection laidOutWith: aLayout extent: aPoint [
+	"Lay out with aLayout a node of extent aPoint for each element of aCollection; answer the origin of every node, in order."
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: aLayout.
+	graph nodes: aCollection extent: [ :each | aPoint ].
+	result := graph computeLayout.
+	^ aCollection collect: [ :each | (result boundsOfModel: each) origin ]
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioCountsTheGaps [
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 9)
+		           laidOutWith: (LmFlowLayout new
+			            aspectRatio: 1;
+			            gap: 10;
+			            yourself)
+		           extent: 10 @ 10.
+	self assert: (origins at: 3) equals: 40 @ 0.
+	self assert: (origins at: 4) equals: 0 @ 20
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioIgnoresTheMaximumLength [
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 4)
+		           laidOutWith: (LmFlowLayout new
+			            aspectRatio: 1;
+			            maximumLength: 5;
+			            gap: 0;
+			            yourself)
+		           extent: 10 @ 10.
+	self assert: (origins at: 2) equals: 10 @ 0.
+	self assert: (origins at: 3) equals: 0 @ 10
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioIsTheWidthOverTheHeightOfColumns [
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 16)
+		           laidOutWith: (LmFlowLayout new
+			            direction: #columns;
+			            aspectRatio: 4;
+			            gap: 0;
+			            yourself)
+		           extent: 10 @ 10.
+	self assert: (origins at: 2) equals: 0 @ 10.
+	self assert: (origins at: 3) equals: 10 @ 0.
+	self assert: origins last equals: 70 @ 10
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioIsUnusedByDefault [
+
+	self assert: LmFlowLayout new aspectRatio isZero
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioMakesAWideBlock [
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 16)
+		           laidOutWith: (LmFlowLayout new
+			            aspectRatio: 4;
+			            gap: 0;
+			            yourself)
+		           extent: 10 @ 10.
+	self assert: (origins at: 8) equals: 70 @ 0.
+	self assert: (origins at: 9) equals: 0 @ 10
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioOfOneMakesASquareBlock [
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 16)
+		           laidOutWith: (LmFlowLayout new
+			            aspectRatio: 1;
+			            gap: 0;
+			            yourself)
+		           extent: 10 @ 10.
+	self assert: (origins at: 4) equals: 30 @ 0.
+	self assert: (origins at: 5) equals: 0 @ 10.
+	self assert: origins last equals: 30 @ 30
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioUsesTheShapeOfTheNodes [
+	"Nodes four times as high as wide: a square block needs four times more nodes per row than rows."
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 16)
+		           laidOutWith: (LmFlowLayout new
+			            aspectRatio: 1;
+			            gap: 0;
+			            yourself)
+		           extent: 10 @ 40.
+	self assert: (origins at: 8) equals: 70 @ 0.
+	self assert: (origins at: 9) equals: 0 @ 40
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testAspectRatioWithoutNodes [
+
+	self assert: (self
+		 originsOf: #(  )
+		 laidOutWith: (LmFlowLayout new
+			  aspectRatio: 1;
+			  yourself)
+		 extent: 10 @ 10) isEmpty
+]
+
 { #category : 'tests' }
 LmFlowLayoutTest >> testCenterAlignmentCentersNodesInTheirRow [
 
@@ -159,6 +283,21 @@ LmFlowLayoutTest >> testNodesPerLineFillsColumns [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: 2) origin equals: 0 @ 10.
 	self assert: (result boundsOfModel: 3) origin equals: 10 @ 0
+]
+
+{ #category : 'tests - aspect ratio' }
+LmFlowLayoutTest >> testNodesPerLineIgnoresTheAspectRatio [
+
+	| origins |
+	origins := self
+		           originsOf: (1 to: 4)
+		           laidOutWith: (LmFlowLayout new
+			            nodesPerLine: 1;
+			            aspectRatio: 1;
+			            gap: 0;
+			            yourself)
+		           extent: 10 @ 10.
+	self assert: (origins at: 2) equals: 0 @ 10
 ]
 
 { #category : 'tests' }
