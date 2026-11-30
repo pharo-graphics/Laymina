@@ -27,6 +27,7 @@ LmSugiyamaLayout exampleCrossingReducers
 - **The default, on measures.** With the other phases unchanged and measured with `LmLayoutMetrics`, I give fewer crossings than `LmBarycenterCrossingReducer` on ten of fourteen graphs of the image (the three samples of `LmSugiyamaLayout` and eleven package reference graphs): the 400 Bloc classes go from 4165 to 2307 crossings, Toplo from 1805 to 1094, Microdown from 65 to 19. On two small graphs I do slightly worse (Roassal 0 to 2, Spec2-Adapters-Morphic 15 to 17). Bends hardly change; edge length goes either way. I take two to four times longer (327 ms instead of 123 for the 400 classes, 118 instead of 30 for Spec2-Core).
 - **Heavy edges count more.** Each neighbor counts as many times as the weight of its edge (`LmLayering>>weightBetween:and:`), so a vertex lines up under its heavy edges; an edge of weight 0 does not count.
 - **A vertex without neighbor on the side looked at keeps its place**, as in dot; the other vertices share the remaining places. Ties keep the current order, so the same layering always gives the same result.
+- Transpose never swaps two vertices the layering keeps in order (`LmLayering>>keepsOrderOf:and:`).
 - Transpose swaps only when it strictly lowers the crossings, so it ends; it only visits again the layers next to a change.
 - I keep the best order met, so I never answer more crossings than I was given.
 - dot also tries two initial orders and handles flat edges and clusters; these are not done (flat edges and clusters need other parts of `LmSugiyamaLayout` first).
@@ -222,7 +223,7 @@ LmMedianCrossingReducer >> transpose: aLayering [
 
 { #category : 'private - transposing' }
 LmMedianCrossingReducer >> transposeLayer: anIndex of: aLayering positions: aDictionary [
-	"Swap each two neighbors of layer anIndex whose edges cross less the other way round, keeping aDictionary (vertex -> position in its layer) up to date. Answer whether anything was swapped."
+	"Swap each two neighbors of layer anIndex whose edges cross less the other way round, unless the layering keeps their order, keeping aDictionary (vertex -> position in its layer) up to date. Answer whether anything was swapped."
 
 	| layer swapped |
 	layer := (aLayering layers at: anIndex) asArray.
@@ -231,11 +232,12 @@ LmMedianCrossingReducer >> transposeLayer: anIndex of: aLayering positions: aDic
 		| left right |
 		left := layer at: index.
 		right := layer at: index + 1.
-		(self
-			 swapLowersCrossingsOf: left
-			 and: right
-			 in: aLayering
-			 positions: aDictionary) ifTrue: [
+		((aLayering keepsOrderOf: left and: right) not and: [
+			 self
+				 swapLowersCrossingsOf: left
+				 and: right
+				 in: aLayering
+				 positions: aDictionary ]) ifTrue: [
 				layer swap: index with: index + 1.
 				aDictionary
 					at: left put: index + 1;

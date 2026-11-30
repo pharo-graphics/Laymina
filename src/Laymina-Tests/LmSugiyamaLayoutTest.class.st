@@ -82,6 +82,24 @@ LmSugiyamaLayoutTest >> graphWithEdges: anArray [
 	^ graph
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> graphWithEdges: anArrayOfPairs nodes: anArrayOfModels [
+	"Answer a graph of the models of anArrayOfModels, in that order, 20 @ 20 each, with an edge for each pair, in order."
+
+	| graph |
+	graph := LmGraph new.
+	anArrayOfModels do: [ :each | graph addNode: each extent: 20 @ 20 ].
+	anArrayOfPairs do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> incomingGraph [
+	"t gets its edge from b before its edge from a; b also points to u, right of t, so crossing reduction puts a left of b."
+
+	^ self graphWithEdges: #( #( #b #t ) #( #a #t ) #( #b #u ) ) nodes: #( #a #b #t #u )
+]
+
 { #category : 'helpers' }
 LmSugiyamaLayoutTest >> isAcyclic: aCollectionOfConnections [
 	"Answer whether the connections (source -> target) have no cycle: removing sources one by one removes every node."
@@ -128,6 +146,13 @@ LmSugiyamaLayoutTest >> layersOf: aGraph with: aLayerer [
 			  yourself ]
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> outgoingGraph [
+	"r adds its edge to b before its edge to a; s, left of r, also points to a, so crossing reduction puts a left of b."
+
+	^ self graphWithEdges: #( #( #r #b ) #( #r #a ) #( #s #a ) ) nodes: #( #s #r #a #b )
+]
+
 { #category : 'helpers' }
 LmSugiyamaLayoutTest >> pairwiseCrossingCountBelow: anIndex of: aLayering [
 	"Count the crossings between layer anIndex and the next by comparing every pair of segments, each segment as (upper position @ lower position)."
@@ -151,6 +176,20 @@ LmSugiyamaLayoutTest >> reversedIn: aMapping [
 		   select: [ :each | each key ~= each value ]
 		   thenCollect: [ :each | each key key model -> each key value model ]) asArray sorted: [ :x :y |
 		  x key < y key or: [ x key = y key and: [ x value <= y value ] ] ]
+]
+
+{ #category : 'tests - groups' }
+LmSugiyamaLayoutTest >> testAGroupedLongEdgeIsStraight [
+	"a and c in one group, joined by a long edge through a bend: the edge goes straight down."
+
+	| graph result route |
+	graph := self graphWithEdges: #( #( #a #c ) #( #a #b ) #( #b #c ) #( #p #b ) #( #p #q ) #( #q #c ) ) nodes: #( #p #a #q #b #c ).
+	graph layout: (LmSugiyamaLayout new
+		 groupBlock: [ :model | (#( #a #c ) includes: model) ifTrue: [ #g ] ];
+		 yourself).
+	result := graph computeLayout.
+	route := result routeOf: (graph edges detect: [ :each | each source model = #a and: [ each target model = #c ] ]).
+	self assert: (route points collect: [ :each | each x ] as: Set) size equals: 1
 ]
 
 { #category : 'tests' }
@@ -177,6 +216,22 @@ LmSugiyamaLayoutTest >> testChildrenSortBlockSortsTheNodesOfALayer [
 			  childrenSortBlock: [ :x :y | x <= y ];
 			  yourself)) asArray
 		equals: #( #a #b #c )
+]
+
+{ #category : 'tests - phases' }
+LmSugiyamaLayoutTest >> testChoosingAPhaseByNameSetsANewPhaseOfThatKind [
+
+	| layout |
+	layout := LmSugiyamaLayout new.
+	layout
+		cycleRemoval: #greedy;
+		layering: #shortEdges;
+		crossingReduction: #barycenter;
+		coordinateAssignment: #simple.
+	self assert: layout cycleRemover class equals: LmGreedyCycleRemover.
+	self assert: layout layerer class equals: LmShortEdgesLayerer.
+	self assert: layout crossingReducer class equals: LmBarycenterCrossingReducer.
+	self assert: layout coordinateAssigner class equals: LmSimpleCoordinateAssigner
 ]
 
 { #category : 'tests - maximum layer width' }
@@ -253,6 +308,38 @@ LmSugiyamaLayoutTest >> testDepthFirstCycleRemoverReversesTwoEdgesToBreakTwoCycl
 	self assert: (self reversedIn: mapping) size equals: 2
 ]
 
+{ #category : 'tests - edge order' }
+LmSugiyamaLayoutTest >> testEdgeOrderIsAChoiceParameter [
+
+	| parameter |
+	parameter := LmSugiyamaLayout parameters detect: [ :each | each selector = #edgeOrder ].
+	self assert: parameter choices asArray equals: #( #free #outgoing #incoming )
+]
+
+{ #category : 'tests - edge order' }
+LmSugiyamaLayoutTest >> testEdgeOrderIsFreeByDefault [
+
+	self assert: LmSugiyamaLayout new edgeOrder equals: #free.
+	self assert: (self xOf: #a in: self outgoingGraph with: LmSugiyamaLayout new)
+		< (self xOf: #b in: self outgoingGraph with: LmSugiyamaLayout new)
+]
+
+{ #category : 'tests - groups' }
+LmSugiyamaLayoutTest >> testEdgesLeavingAGroupAreNotStraightened [
+	"Only edges whose ends are both in one group count: a and b are in two groups."
+
+	| layout |
+	layout := LmSugiyamaLayout new
+		          groupBlock: [ :model |
+			          model = #a
+				          ifTrue: [ #one ]
+				          ifFalse: [ model = #b ifTrue: [ #two ] ] ];
+		          yourself.
+	self
+		assert: (self xsOf: #( #a #b #c ) in: self zigzagGraph with: layout)
+		equals: (self xsOf: #( #a #b #c ) in: self zigzagGraph with: LmSugiyamaLayout new)
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testEdgesPointDownward [
 
@@ -296,6 +383,18 @@ LmSugiyamaLayoutTest >> testGreedyCycleRemoverReversesOneEdgeBreakingTwoCycles [
 	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #a ) #( #b #d ) #( #d #a ) ).
 	mapping := LmGreedyCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
 	self assert: (self reversedIn: mapping) equals: { (#a -> #b) }
+]
+
+{ #category : 'tests - edge order' }
+LmSugiyamaLayoutTest >> testIncomingEdgeOrderKeepsTheSourcesInTheOrderOfTheEdges [
+
+	| free layout |
+	free := LmSugiyamaLayout new.
+	self assert: (self xOf: #a in: self incomingGraph with: free) < (self xOf: #b in: self incomingGraph with: free).
+	layout := LmSugiyamaLayout new
+		          edgeOrder: #incoming;
+		          yourself.
+	self assert: (self xOf: #b in: self incomingGraph with: layout) < (self xOf: #a in: self incomingGraph with: layout)
 ]
 
 { #category : 'tests' }
@@ -407,6 +506,16 @@ LmSugiyamaLayoutTest >> testNoSweepKeepsTheOrderOfTheGraph [
 	self assert: (result boundsOfModel: #b1) left < (result boundsOfModel: #b2) left
 ]
 
+{ #category : 'tests - groups' }
+LmSugiyamaLayoutTest >> testNodesOfAGroupAreAligned [
+
+	| layout |
+	layout := LmSugiyamaLayout new
+		          groupBlock: [ :model | (#( #a #b #c ) includes: model) ifTrue: [ #chain ] ];
+		          yourself.
+	self assert: (self xsOf: #( #a #b #c ) in: self zigzagGraph with: layout) asSet size equals: 1
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testNodesOfALayerKeepTheGap [
 
@@ -415,6 +524,73 @@ LmSugiyamaLayoutTest >> testNodesOfALayerKeepTheGap [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: #b) left - (result boundsOfModel: #a) right >= 10.
 	self assert: (result boundsOfModel: #c) left - (result boundsOfModel: #b) right >= 10
+]
+
+{ #category : 'tests - edge order' }
+LmSugiyamaLayoutTest >> testOutgoingEdgeOrderHoldsForLongEdges [
+	"r points to c, two layers down, before b: its edge passes left of b."
+
+	| graph result route |
+	graph := self graphWithEdges: #( #( #r #c ) #( #r #b ) #( #s #b ) #( #b #c ) #( #s #x ) ) nodes: #( #s #r #x #b #c ).
+	graph layout: (LmSugiyamaLayout new
+		 edgeOrder: #outgoing;
+		 yourself).
+	result := graph computeLayout.
+	route := result routeOf: (graph edges detect: [ :each | each source model = #r and: [ each target model = #c ] ]).
+	self assert: (self xOf: route points atY: (result boundsOfModel: #b) center y) < (result boundsOfModel: #b) center x
+]
+
+{ #category : 'tests - edge order' }
+LmSugiyamaLayoutTest >> testOutgoingEdgeOrderHoldsWithTheBarycenterReducer [
+
+	| layout |
+	layout := LmSugiyamaLayout instanceBarycenter
+		          edgeOrder: #outgoing;
+		          yourself.
+	self assert: (self xOf: #b in: self outgoingGraph with: layout) < (self xOf: #a in: self outgoingGraph with: layout)
+]
+
+{ #category : 'tests - edge order' }
+LmSugiyamaLayoutTest >> testOutgoingEdgeOrderKeepsTheTargetsInTheOrderOfTheEdges [
+
+	| layout |
+	layout := LmSugiyamaLayout new
+		          edgeOrder: #outgoing;
+		          yourself.
+	self assert: (self xOf: #b in: self outgoingGraph with: layout) < (self xOf: #a in: self outgoingGraph with: layout)
+]
+
+{ #category : 'tests - phases' }
+LmSugiyamaLayoutTest >> testPhaseNameFollowsThePhaseGiven [
+
+	| layout |
+	layout := LmSugiyamaLayout new.
+	layout layerer: LmLongestPathLayerer new.
+	self assert: layout layering equals: #longestPath
+]
+
+{ #category : 'tests - phases' }
+LmSugiyamaLayoutTest >> testPhasesAreChoiceParameters [
+
+	| parameters |
+	parameters := LmSugiyamaLayout parameters.
+	{
+		(#cycleRemoval -> #( #depthFirst #greedy )).
+		(#layering -> #( #networkSimplex #longestPath #shortEdges )).
+		(#crossingReduction -> #( #median #barycenter )).
+		(#coordinateAssignment -> #( #brandesKoepf #simple )) } do: [ :each |
+		self assert: (parameters detect: [ :parameter | parameter selector = each key ]) choices asArray equals: each value ]
+]
+
+{ #category : 'tests - phases' }
+LmSugiyamaLayoutTest >> testPhasesOfANewLayoutHaveTheirDefaultNames [
+
+	| layout |
+	layout := LmSugiyamaLayout new.
+	self assert: layout cycleRemoval equals: #depthFirst.
+	self assert: layout layering equals: #networkSimplex.
+	self assert: layout crossingReduction equals: #median.
+	self assert: layout coordinateAssignment equals: #brandesKoepf
 ]
 
 { #category : 'tests' }
@@ -476,6 +652,12 @@ LmSugiyamaLayoutTest >> testShortEdgesLayererStartsAtLayerOne [
 	self assert: (layers values inject: layers values first into: [ :min :each | min min: each ]) equals: 1
 ]
 
+{ #category : 'tests - groups' }
+LmSugiyamaLayoutTest >> testWithoutGroupsTheChainZigzags [
+
+	self assert: (self xsOf: #( #a #b #c ) in: self zigzagGraph with: LmSugiyamaLayout new) asSet size > 1
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> totalLengthOf: aDictionary in: aLevel [
 	"Answer the number of layers crossed by all the connections of aLevel, given the layers of aDictionary."
@@ -488,4 +670,40 @@ LmSugiyamaLayoutTest >> widthOf: aGraph with: aLayout [
 
 	aGraph layout: aLayout.
 	^ aGraph computeLayout extent x
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> xOf: aSequenceOfPoints atY: aNumber [
+	"Answer the x of the polyline aSequenceOfPoints where it crosses the height aNumber."
+
+	aSequenceOfPoints overlappingPairsDo: [ :p :q |
+		(aNumber between: (p y min: q y) and: (p y max: q y)) ifTrue: [
+			p y = q y ifTrue: [ ^ p x ].
+			^ p x + ((q x - p x) * ((aNumber - p y) / (q y - p y))) ] ].
+	^ self error: 'The polyline does not reach this height'
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> xOf: aModel in: aGraph with: aLayout [
+
+	aGraph layout: aLayout.
+	^ (aGraph computeLayout boundsOfModel: aModel) center x
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> xsOf: aCollectionOfModels in: aGraph with: aLayout [
+
+	| result |
+	aGraph layout: aLayout.
+	result := aGraph computeLayout.
+	^ aCollectionOfModels collect: [ :each | (result boundsOfModel: each) center x ]
+]
+
+{ #category : 'private' }
+LmSugiyamaLayoutTest >> zigzagGraph [
+	"a -> b -> c, pulled apart by p, q, r and s: without groups, a, b and c are at different x."
+
+	^ self
+		  graphWithEdges: #( #( #a #b ) #( #b #c ) #( #p #b ) #( #p #q ) #( #p #r ) #( #q #c ) #( #r #c ) #( #a #s ) #( #s #c ) )
+		  nodes: #( #a #p #b #q #r #s #c )
 ]

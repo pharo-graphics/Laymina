@@ -30,9 +30,11 @@ LmSugiyamaLayout exampleLayerers
 	- `layerGap` (40): space between two layers, along the edges.
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
+	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
 	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Experimental: the layers keep within it, but coordinate assignment spreads them again, and a node with many children cannot fit, since the edges passing through a layer take room too; the drawing gets narrower, not as narrow as asked.
+	`groupBlock:` (a block answering the group of a model, nil for none; not a parameter) puts nodes in groups, as dot's group: an edge whose ends are in one group weighs a hundred times more in crossing reduction and is kept straight by coordinate assignment, which aligns a vertex with a grouped neighbor first (`LmLayering>>group:`, `instanceGroupedByPackage`).
 	`childrenSortBlock:` (a block on two models, not a parameter) sorts the nodes before layering: each layer starts in that order and keeps it where crossing reduction finds no better one (Roassal's sort block).
-3. Phases are changed with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
+3. Phases are chosen by name in the studio, as choice parameters (`cycleRemoval`, `layering`, `crossingReduction`, `coordinateAssignment`; the names are in the class-side phases protocol), or given as objects with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
 4. Each edge says how it wants to be laid out: `LmEdge>>weight:` (how hard I try to keep it short and straight) and `LmEdge>>minimumLength:` (how many layers it crosses at least).
 5. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
 
@@ -67,7 +69,9 @@ Class {
 		'coordinateAssigner',
 		'orientation',
 		'nodeOrder',
-		'maximumLayerWidth'
+		'maximumLayerWidth',
+		'edgeOrder',
+		'groupBlock'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -86,6 +90,33 @@ LmSugiyamaLayout class >> compilerPipelineGraph [
 	   #( #profile #run ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
 	graph router: LmPolylineRouter new.
 	^ graph
+]
+
+{ #category : 'phases' }
+LmSugiyamaLayout class >> coordinateAssignmentChoices [
+	"Answer the coordinate assignment phases the studio offers, by name."
+
+	^ {
+		  (#brandesKoepf -> LmBrandesKoepfCoordinateAssigner).
+		  (#simple -> LmSimpleCoordinateAssigner) }
+]
+
+{ #category : 'phases' }
+LmSugiyamaLayout class >> crossingReductionChoices [
+	"Answer the crossing reduction phases the studio offers, by name."
+
+	^ {
+		  (#median -> LmMedianCrossingReducer).
+		  (#barycenter -> LmBarycenterCrossingReducer) }
+]
+
+{ #category : 'phases' }
+LmSugiyamaLayout class >> cycleRemovalChoices [
+	"Answer the cycle removal phases the studio offers, by name."
+
+	^ {
+		  (#depthFirst -> LmDepthFirstCycleRemover).
+		  (#greedy -> LmGreedyCycleRemover) }
 ]
 
 { #category : 'describing' }
@@ -213,6 +244,16 @@ LmSugiyamaLayout class >> instanceGreedyCycleRemoval [
 ]
 
 { #category : 'instances' }
+LmSugiyamaLayout class >> instanceGroupedByPackage [
+	"A layered layout for graphs of classes keeping straight the edges between two classes of one package (dot's group)."
+
+	<sampleInstance>
+	^ self new
+		  groupBlock: [ :model | model isClass ifTrue: [ model package ] ];
+		  yourself
+]
+
+{ #category : 'instances' }
 LmSugiyamaLayout class >> instanceLeftRight [
 	"A layered layout whose layers are columns and whose edges point to the right, as dot's rankdir=LR."
 
@@ -230,6 +271,16 @@ LmSugiyamaLayout class >> instanceLongestPath [
 	<sampleInstance>
 	^ self new
 		  layerer: LmLongestPathLayerer new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceOutgoingEdgeOrder [
+	"A layered layout keeping the edges leaving each node in the order they were added, as dot's ordering=out: children appear in the order the program gave them."
+
+	<sampleInstance>
+	^ self new
+		  edgeOrder: #outgoing;
 		  yourself
 ]
 
@@ -265,6 +316,16 @@ LmSugiyamaLayout class >> instanceVersion1Phases [
 		  yourself
 ]
 
+{ #category : 'phases' }
+LmSugiyamaLayout class >> layeringChoices [
+	"Answer the layering phases the studio offers, by name; LmWidthBoundedLayerer is chosen through maximumLayerWidth instead."
+
+	^ {
+		  (#networkSimplex -> LmNetworkSimplexLayerer).
+		  (#longestPath -> LmLongestPathLayerer).
+		  (#shortEdges -> LmShortEdgesLayerer) }
+]
+
 { #category : 'describing' }
 LmSugiyamaLayout class >> layoutName [
 
@@ -295,7 +356,44 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		label: 'Orientation';
 		choices: #( #topDown #bottomUp #leftRight #rightLeft );
 		default: #topDown;
-		help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.'
+		help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.'.
+	(aBuilder choice: #edgeOrder)
+		label: 'Edge order';
+		choices: #( #free #outgoing #incoming );
+		default: #free;
+		help:
+			'Whether crossing reduction may reorder the edges of a node: outgoing keeps the edges leaving each node in the order they were added, incoming those entering it (dot''s ordering=out and ordering=in); free lets it reorder them to cross less.'.
+	self phaseParametersOn: aBuilder
+]
+
+{ #category : 'describing' }
+LmSugiyamaLayout class >> phaseParametersOn: aBuilder [
+	"Describe the choice of each phase, by name (see the class-side phases protocol)."
+
+	(aBuilder choice: #cycleRemoval)
+		label: 'Cycle removal';
+		choices: (self cycleRemovalChoices collect: [ :each | each key ]);
+		default: #depthFirst;
+		help:
+			'How cycles are broken: depthFirst reverses the edges going back in a depth-first walk; greedy (Eades, Lin and Smyth) reverses fewer of them.'.
+	(aBuilder choice: #layering)
+		label: 'Layering';
+		choices: (self layeringChoices collect: [ :each | each key ]);
+		default: #networkSimplex;
+		help:
+			'How nodes get their layers: networkSimplex (as dot) makes edges as short as possible; longestPath puts every source on the first layer; shortEdges is a fast heuristic. Ignored when the maximum layer width is set.'.
+	(aBuilder choice: #crossingReduction)
+		label: 'Crossing reduction';
+		choices: (self crossingReductionChoices collect: [ :each | each key ]);
+		default: #median;
+		help:
+			'How layers are reordered: median (as dot, with transpose) leaves fewer crossings; barycenter is two to four times faster.'.
+	(aBuilder choice: #coordinateAssignment)
+		label: 'Coordinates';
+		choices: (self coordinateAssignmentChoices collect: [ :each | each key ]);
+		default: #brandesKoepf;
+		help:
+			'How nodes get their positions in a layer: brandesKoepf keeps long edges straight; simple is more compact, but long edges zigzag.'
 ]
 
 { #category : 'samples' }
@@ -348,6 +446,22 @@ LmSugiyamaLayout >> childrenSortBlock: aBlock [
 	nodeOrder := [ :nodes | nodes asArray sort: [ :p :q | aBlock value: p model value: q model ] ]
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> connectionsOf: aCollectionOfEdges mapping: aMapping [
+	"Answer the connections laid out for aCollectionOfEdges, loops left out, in the order of the edges, each once."
+
+	^ ((aCollectionOfEdges reject: [ :each | each isLoop ]) collect: [ :each |
+		   aMapping at: each source -> each target ifAbsent: [ aMapping at: each target -> each source ] ] as: OrderedCollection) removeDuplicates
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> constrain: aLayering level: aLevel mapping: aMapping [
+	"Give aLayering the constraints of my edge order and my groups, before crossing reduction."
+
+	self keepEdgeOrderIn: aLayering edges: aLevel edges mapping: aMapping.
+	self groupEdgesIn: aLayering connections: (self connectionsOf: aLevel edges mapping: aMapping)
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> coordinateAssigner [
 
@@ -359,6 +473,19 @@ LmSugiyamaLayout >> coordinateAssigner: aPhase [
 	"aPhase answers centersOf: aLayering nodeGap: aNumber layerGap: aNumber."
 
 	coordinateAssigner := aPhase
+]
+
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> coordinateAssignment [
+	"Answer the name of my coordinate assignment phase (see coordinateAssignmentChoices), nil for another phase."
+
+	^ self nameOf: coordinateAssigner among: self class coordinateAssignmentChoices
+]
+
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> coordinateAssignment: aSymbol [
+
+	coordinateAssigner := self phaseNamed: aSymbol among: self class coordinateAssignmentChoices
 ]
 
 { #category : 'accessing' }
@@ -374,6 +501,32 @@ LmSugiyamaLayout >> crossingReducer: aPhase [
 	crossingReducer := aPhase
 ]
 
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> crossingReduction [
+	"Answer the name of my crossing reduction phase (see crossingReductionChoices), nil for another phase."
+
+	^ self nameOf: crossingReducer among: self class crossingReductionChoices
+]
+
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> crossingReduction: aSymbol [
+
+	crossingReducer := self phaseNamed: aSymbol among: self class crossingReductionChoices
+]
+
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> cycleRemoval [
+	"Answer the name of my cycle removal phase (see cycleRemovalChoices), nil for another phase."
+
+	^ self nameOf: cycleRemover among: self class cycleRemovalChoices
+]
+
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> cycleRemoval: aSymbol [
+
+	cycleRemover := self phaseNamed: aSymbol among: self class cycleRemovalChoices
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> cycleRemover [
 
@@ -387,6 +540,18 @@ LmSugiyamaLayout >> cycleRemover: aPhase [
 	cycleRemover := aPhase
 ]
 
+{ #category : 'accessing' }
+LmSugiyamaLayout >> edgeOrder [
+
+	^ edgeOrder
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> edgeOrder: aSymbol [
+
+	edgeOrder := aSymbol
+]
+
 { #category : 'private' }
 LmSugiyamaLayout >> effectiveLayerer [
 	"Answer the layerer to use: one keeping layers within maximumLayerWidth when it is positive, my layerer otherwise."
@@ -394,6 +559,23 @@ LmSugiyamaLayout >> effectiveLayerer [
 	^ maximumLayerWidth > 0
 		  ifTrue: [ LmWidthBoundedLayerer maximumWidth: maximumLayerWidth nodeGap: nodeGap ]
 		  ifFalse: [ layerer ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> groupBlock: aBlock [
+	"Put the nodes in groups with aBlock, which answers the group of a model, nil for none: an edge whose ends are in one group weighs a hundred times more in crossing reduction and is kept straight (dot's group)."
+
+	groupBlock := aBlock
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> groupEdgesIn: aLayering connections: aCollectionOfConnections [
+	"Group, in aLayering, each connection whose ends are in one group."
+
+	aCollectionOfConnections do: [ :each |
+		| group |
+		group := groupBlock value: each key model.
+		(group isNotNil and: [ group = (groupBlock value: each value model) ]) ifTrue: [ aLayering group: each ] ]
 ]
 
 { #category : 'initialization' }
@@ -404,12 +586,14 @@ LmSugiyamaLayout >> initialize [
 	nodeGap := 20.
 	sweeps := 8.
 	orientation := #topDown.
+	edgeOrder := #free.
 	maximumLayerWidth := 0.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
 	coordinateAssigner := LmBrandesKoepfCoordinateAssigner new.
-	nodeOrder := [ :nodes | nodes ]
+	nodeOrder := [ :nodes | nodes ].
+	groupBlock := [ :model | nil ]
 ]
 
 { #category : 'private' }
@@ -417,6 +601,22 @@ LmSugiyamaLayout >> isVertical [
 	"Answer whether layers are rows (edges go down or up)."
 
 	^ #( #topDown #bottomUp ) includes: orientation
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> keepEdgeOrderIn: aLayering edges: aCollectionOfEdges mapping: aMapping [
+	"Unless my edge order is free, keep in order, in aLayering, the first vertex of the edges leaving each node (#outgoing), or the last one before each node of the edges entering it (#incoming), in the order of aCollectionOfEdges, the edges of the level; aMapping answers the connection laid out for each edge, cycles broken."
+
+	| groups |
+	edgeOrder = #free ifTrue: [ ^ self ].
+	groups := OrderedDictionary new.
+	(self connectionsOf: aCollectionOfEdges mapping: aMapping) do: [ :each |
+		| chain |
+		chain := aLayering chainOf: each.
+		edgeOrder = #outgoing
+			ifTrue: [ (groups at: each key ifAbsentPut: [ OrderedCollection new ]) add: (chain at: 2) ]
+			ifFalse: [ (groups at: each value ifAbsentPut: [ OrderedCollection new ]) add: (chain at: chain size - 1) ] ].
+	groups do: [ :each | aLayering keepInOrder: each asArray ]
 ]
 
 { #category : 'accessing' }
@@ -444,6 +644,19 @@ LmSugiyamaLayout >> layerer: aPhase [
 	layerer := aPhase
 ]
 
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> layering [
+	"Answer the name of my layering phase (see layeringChoices), nil for another phase."
+
+	^ self nameOf: layerer among: self class layeringChoices
+]
+
+{ #category : 'accessing - phases by name' }
+LmSugiyamaLayout >> layering: aSymbol [
+
+	layerer := self phaseNamed: aSymbol among: self class layeringChoices
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> maximumLayerWidth [
 	"Answer the width a layer may not exceed (its height when layers are columns), or 0 for no limit."
@@ -455,6 +668,13 @@ LmSugiyamaLayout >> maximumLayerWidth [
 LmSugiyamaLayout >> maximumLayerWidth: aNumber [
 
 	maximumLayerWidth := aNumber
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> nameOf: aPhase among: aCollectionOfAssociations [
+	"Answer the name of aPhase among aCollectionOfAssociations (name -> phase class), nil for a phase that is not among them."
+
+	^ (aCollectionOfAssociations detect: [ :each | aPhase class == each value ] ifNone: [ ^ nil ]) key
 ]
 
 { #category : 'accessing' }
@@ -491,6 +711,13 @@ LmSugiyamaLayout >> orientation: aSymbol [
 	orientation := aSymbol
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> phaseNamed: aSymbol among: aCollectionOfAssociations [
+	"Answer a new phase of the class named aSymbol among aCollectionOfAssociations (name -> phase class)."
+
+	^ (aCollectionOfAssociations detect: [ :each | each key = aSymbol ]) value new
+]
+
 { #category : 'placing' }
 LmSugiyamaLayout >> place: aLevel [
 	"Each connected component is laid out alone, then they are put side by side, in rows no wider than maximumLayerWidth when it bounds the width of rows of layers."
@@ -506,25 +733,34 @@ LmSugiyamaLayout >> place: aLevel [
 LmSugiyamaLayout >> placeComponent: aLevel [
 	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends."
 
-	| sorted oriented mapping acyclic layering centers placement |
+	| sorted oriented mapping acyclic layering |
 	sorted := aLevel reorderedAs: (nodeOrder value: aLevel nodes).
 	oriented := self isVertical
 		            ifTrue: [ sorted ]
 		            ifFalse: [ sorted transposed ].
 	mapping := cycleRemover acyclicConnectionsOf: oriented.
 	acyclic := (oriented connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
-	layering := LmLayering
-		            level: oriented
-		            layers: (self effectiveLayerer layersOf: oriented connections: acyclic)
-		            connections: acyclic.
+	layering := LmLayering level: oriented layers: (self effectiveLayerer layersOf: oriented connections: acyclic) connections: acyclic.
+	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.
-	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
+	^ self
+		  placementOf: aLevel
+		  centers: (coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap)
+		  layering: layering
+		  mapping: mapping
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> placementOf: aLevel centers: aDictionary layering: aLayering mapping: aMapping [
+	"Answer the placement of aLevel from the centers of the vertices of aLayering, oriented: its nodes, and the bends of its edges (aMapping answers the connection laid out for each edge)."
+
+	| placement |
 	placement := LmPlacement on: aLevel.
-	aLevel nodes do: [ :each | placement centerAt: each put: (self orient: (centers at: each)) ].
+	aLevel nodes do: [ :each | placement centerAt: each put: (self orient: (aDictionary at: each)) ].
 	aLevel edges do: [ :each |
 		each isLoop ifFalse: [
 			| points |
-			points := (self bendsOf: each in: layering mapping: mapping) collect: [ :vertex | self orient: (centers at: vertex) ].
+			points := (self bendsOf: each in: aLayering mapping: aMapping) collect: [ :vertex | self orient: (aDictionary at: vertex) ].
 			points ifNotEmpty: [ placement waypointsAt: each put: points ] ] ].
 	^ placement
 ]

@@ -10,6 +10,8 @@ LmLayering exampleLayers
 ## Design Rationale
 
 - With dummy vertices every segment joins consecutive layers, so crossing reduction and coordinate assignment only reason about adjacent rows, and the dummies give the bends of long edges.
+- **Vertices kept in order** (`keepInOrder:`): groups of vertices of one layer that must stay left to right in a given order, for the edge order of `LmSugiyamaLayout`. `layerAt:put:` puts them back in their order in the places they take, so a crossing reducer obeys without knowing it; one that swaps neighbors asks `keepsOrderOf:and:` first. A vertex belongs to one group at most, so groups never conflict.
+- **Grouped segments** (`group:`): the segments of a connection whose ends are in one group of `LmSugiyamaLayout`. `weightBetween:and:` multiplies their weight by `groupWeightFactor` (100, as dot), so crossing reduction keeps them short; coordinate assignment asks `isGrouped:with:` to align them first.
 - `crossingCount` counts crossings exactly. Between two layers, the segments are sorted by their upper then lower end; a crossing is then a pair whose lower ends come in the wrong order, counted with an accumulator (Fenwick) tree over the positions of the lower layer, after Barth, Juenger and Mutzel (2004): about E log V per pair of layers instead of E squared.
 
 ## Usage
@@ -27,7 +29,9 @@ Class {
 		'successors',
 		'predecessors',
 		'chains',
-		'dummyWeights'
+		'dummyWeights',
+		'orderedGroups',
+		'groupedSegments'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -142,10 +146,74 @@ LmLayering >> extentOf: aVertex [
 	^ extents at: aVertex
 ]
 
+{ #category : 'grouping' }
+LmLayering >> group: aConnection [
+	"Mark the segments of the chain of aConnection as grouped: its ends are in one group, so its edge weighs more in crossing reduction and coordinate assignment keeps it straight."
+
+	(chains at: aConnection) overlappingPairsDo: [ :upper :lower |
+		(groupedSegments at: upper ifAbsentPut: [ IdentitySet new ]) add: lower.
+		(groupedSegments at: lower ifAbsentPut: [ IdentitySet new ]) add: upper ]
+]
+
+{ #category : 'grouping' }
+LmLayering >> groupWeightFactor [
+	"Answer how many times more a grouped segment weighs: dot's factor for edges inside a group."
+
+	^ 100
+]
+
+{ #category : 'ordering' }
+LmLayering >> inOrder: anArray [
+	"Answer a copy of anArray, a layer, with the vertices kept in order put back in their order, in the places they take."
+
+	| layer groups |
+	layer := anArray copy.
+	groups := IdentitySet new.
+	layer do: [ :each | orderedGroups at: each ifPresent: [ :group | groups add: group ] ].
+	groups do: [ :group |
+		| places |
+		places := (group collect: [ :each | layer identityIndexOf: each ]) sorted.
+		places with: group do: [ :place :each | layer at: place put: each ] ].
+	^ layer
+]
+
+{ #category : 'grouping' }
+LmLayering >> isGrouped: aVertex with: anotherVertex [
+	"Answer whether the segment joining two vertices of consecutive layers belongs to a grouped connection."
+
+	^ (groupedSegments at: aVertex ifAbsent: [ ^ false ]) includes: anotherVertex
+]
+
+{ #category : 'ordering' }
+LmLayering >> isKeptInOrder: aVertex [
+
+	^ orderedGroups includesKey: aVertex
+]
+
+{ #category : 'ordering' }
+LmLayering >> keepInOrder: aSequenceOfVertices [
+	"From now on, keep the vertices of aSequenceOfVertices, all in one layer, left to right in that order, whatever order crossing reduction gives the layer; a vertex already kept in order with others is left out. The layer is put in that order at once."
+
+	| group index |
+	group := aSequenceOfVertices reject: [ :each | self isKeptInOrder: each ].
+	group size < 2 ifTrue: [ ^ self ].
+	index := layerOf at: group first.
+	1 to: group size do: [ :each | orderedGroups at: (group at: each) put: group ].
+	self layerAt: index put: (layers at: index)
+]
+
+{ #category : 'ordering' }
+LmLayering >> keepsOrderOf: aVertex and: anotherVertex [
+	"Answer whether aVertex and anotherVertex must keep their order, being kept in order together."
+
+	^ (orderedGroups at: aVertex ifAbsent: [ ^ false ]) == (orderedGroups at: anotherVertex ifAbsent: [ ^ false ])
+]
+
 { #category : 'accessing' }
 LmLayering >> layerAt: anInteger put: aSequence [
+	"Put aSequence as layer anInteger, the vertices kept in order (keepInOrder:) put back in their order."
 
-	layers at: anInteger put: aSequence asOrderedCollection
+	layers at: anInteger put: (self inOrder: aSequence asArray) asOrderedCollection
 ]
 
 { #category : 'accessing' }
@@ -178,6 +246,8 @@ LmLayering >> setLevel: aLevel layers: aDictionary connections: aCollection [
 	predecessors := IdentityDictionary new.
 	chains := Dictionary new.
 	dummyWeights := IdentityDictionary new.
+	orderedGroups := IdentityDictionary new.
+	groupedSegments := IdentityDictionary new.
 	layerCount := aDictionary inject: 1 into: [ :max :each | max max: each ].
 	layers := (1 to: layerCount) collect: [ :each | OrderedCollection new ].
 	aLevel nodes do: [ :each | self addVertex: each extent: (aLevel extentOf: each) layer: (aDictionary at: each) ].
@@ -211,9 +281,13 @@ LmLayering >> vertexCount [
 
 { #category : 'accessing' }
 LmLayering >> weightBetween: aVertex and: anotherVertex [
-	"Answer the weight of the segment joining two vertices of consecutive layers: the weight of the edges between the two nodes, or of the edges whose chain goes through a dummy vertex."
+	"Answer the weight of the segment joining two vertices of consecutive layers: the weight of the edges between the two nodes, or of the edges whose chain goes through a dummy vertex, times groupWeightFactor for a grouped segment."
 
-	^ dummyWeights
-		  at: aVertex
-		  ifAbsent: [ dummyWeights at: anotherVertex ifAbsent: [ level weightBetween: aVertex and: anotherVertex ] ]
+	| weight |
+	weight := dummyWeights
+		          at: aVertex
+		          ifAbsent: [ dummyWeights at: anotherVertex ifAbsent: [ level weightBetween: aVertex and: anotherVertex ] ].
+	^ (self isGrouped: aVertex with: anotherVertex)
+		  ifTrue: [ weight * self groupWeightFactor ]
+		  ifFalse: [ weight ]
 ]

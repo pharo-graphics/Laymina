@@ -19,7 +19,7 @@ LmBrandesKoepfRun exampleDownwardLeftToRight
 ## Implementation Notes
 
 - `markConflicts` is algorithm 1 of Brandes and Koepf: between two vertices ending an inner segment, every segment whose upper end lies outside the span of the two inner segments crosses one of them and is marked.
-- `alignVertically` is algorithm 2: a vertex takes its left median neighbor above, or the right one with an even number of neighbors, when the segment is not marked and that neighbor is right of the last alignment of the layer. `roots` maps a vertex to the top of its block, `aligns` to the next vertex down, the bottom one back to the root.
+- `alignVertically` is algorithm 2: a vertex takes its left median neighbor above, or the right one with an even number of neighbors, when the segment is not marked and that neighbor is right of the last alignment of the layer. The medians are taken among the neighbors joined by a grouped segment when there are some (`alignmentCandidatesOf:`), so that the edges of a group of `LmSugiyamaLayout` are straight. `roots` maps a vertex to the top of its block, `aligns` to the next vertex down, the bottom one back to the root.
 - `compact` places blocks on a graph of blocks (see `LmBrandesKoepfCoordinateAssigner`), in topological order, then pulls them right in reverse order.
 
 ## Invariants and Assumptions
@@ -78,10 +78,10 @@ LmBrandesKoepfRun class >> on: aLayering gap: aGap downward: isDownward leftToRi
 
 { #category : 'private - alignment' }
 LmBrandesKoepfRun >> align: aVertex after: aPosition [
-	"Align aVertex with its median neighbor above, or with the right one of its two medians when the left one cannot be taken, if that neighbor is right of aPosition, the position of the last alignment made in the layer above. Answer the position of the last alignment."
+	"Align aVertex with its median neighbor above, or with the right one of its two medians when the left one cannot be taken, if that neighbor is right of aPosition, the position of the last alignment made in the layer above; the medians are taken among the grouped neighbors when aVertex has some (LmLayering>>isGrouped:with:). Answer the position of the last alignment."
 
 	| neighbors size reached |
-	neighbors := self upperNeighborsOf: aVertex.
+	neighbors := self alignmentCandidatesOf: aVertex.
 	size := neighbors size.
 	reached := aPosition.
 	size isZero ifTrue: [ ^ reached ].
@@ -109,6 +109,16 @@ LmBrandesKoepfRun >> alignVertically [
 		| reached |
 		reached := 0.
 		layer do: [ :vertex | reached := self align: vertex after: reached ] ]
+]
+
+{ #category : 'private - alignment' }
+LmBrandesKoepfRun >> alignmentCandidatesOf: aVertex [
+	"Answer the neighbors above aVertex it may be aligned with, in their order: those joined to it by a grouped segment if any, all of them otherwise."
+
+	| neighbors grouped |
+	neighbors := self upperNeighborsOf: aVertex.
+	grouped := neighbors select: [ :each | layering isGrouped: each with: aVertex ].
+	^ grouped ifEmpty: [ neighbors ]
 ]
 
 { #category : 'private - compaction' }
