@@ -212,6 +212,18 @@ LmLayoutStudioPresenterTest >> testLayoutRowOfTheNestedSampleIsThatOfTheTopLevel
 ]
 
 { #category : 'tests' }
+LmLayoutStudioPresenterTest >> testMaximumLayerWidthNarrowsThePreview [
+
+	| before |
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio selectSampleSize: #sampleMedium.
+	before := studio previewElement extent x.
+	(studio editors detect: [ :each | each parameter selector = #maximumLayerWidth ]) enter: 800.
+	self assert: studio editedLayout maximumLayerWidth equals: 800.
+	self assert: studio previewElement extent x < before
+]
+
+{ #category : 'tests' }
 LmLayoutStudioPresenterTest >> testNestedEditorsAreChildrenOfTheirLayoutEditor [
 
 	| componentEditor |

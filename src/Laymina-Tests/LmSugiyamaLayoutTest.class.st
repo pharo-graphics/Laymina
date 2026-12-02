@@ -481,6 +481,16 @@ LmSugiyamaLayoutTest >> testLongestPathPutsANodeBelowItsDeepestPredecessor [
 	self assert: (#( #a #b #c ) collect: [ :each | layers at: (graph nodeFor: each) ]) equals: #( 1 2 3 )
 ]
 
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testMaximumLayerWidthIsANumberParameterOffByDefault [
+
+	| parameter |
+	parameter := LmSugiyamaLayout parameters detect: [ :each | each selector = #maximumLayerWidth ].
+	self assert: parameter kind equals: #number.
+	self assert: parameter default equals: 0.
+	self assert: parameter minimum equals: 0
+]
+
 { #category : 'tests - maximum layer width' }
 LmSugiyamaLayoutTest >> testMaximumLayerWidthIsUnusedByDefault [
 

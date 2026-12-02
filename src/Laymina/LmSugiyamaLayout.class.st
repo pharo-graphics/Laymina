@@ -346,6 +346,12 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		default: 20;
 		minimum: 0;
 		help: 'Smallest space between two neighbors of a layer, edge bends included.'.
+	(aBuilder number: #maximumLayerWidth)
+		label: 'Maximum layer width';
+		default: 0;
+		minimum: 0;
+		help:
+			'Width a layer may not exceed (its height when layers are columns), for wide and flat graphs; 0 for no limit. When set, it replaces the layering phase, and with rows of layers it also wraps the components. Experimental: a node with many children cannot fit, as its edges pass through every layer below it, and coordinates may spread a layer wider.'.
 	(aBuilder number: #sweeps)
 		label: 'Sweeps';
 		default: 8;
