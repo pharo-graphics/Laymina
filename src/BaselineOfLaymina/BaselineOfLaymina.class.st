@@ -46,5 +46,5 @@ BaselineOfLaymina >> baseline: spec [
 { #category : 'baselines' }
 BaselineOfLaymina >> bloc: spec [
 
-	spec baseline: 'Bloc' with: [ spec repository: 'github://pharo-graphics/Bloc:v3.1.0/src' ]
+	spec baseline: 'Bloc' with: [ spec repository: 'github://pharo-graphics/Bloc:v3.1.1/src' ]
 ]
