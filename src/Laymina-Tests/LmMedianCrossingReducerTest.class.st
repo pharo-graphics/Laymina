@@ -17,6 +17,39 @@ LmMedianCrossingReducerTest >> farNeighborLayering [
 		  edges: #( #( #n1 #p ) #( #n2 #p ) #( #n3 #p ) #( #n10 #p ) #( #n4 #q ) )
 ]
 
+{ #category : 'helpers' }
+LmMedianCrossingReducerTest >> pairsToSwapIn: aLayering [
+	"Answer how many pairs of neighbors in a layer of aLayering, not kept in order, would cross less the other way round."
+
+	| reducer positions |
+	reducer := LmMedianCrossingReducer new.
+	positions := IdentityDictionary new.
+	aLayering layers do: [ :each | positions addAll: (reducer positionsIn: each) ].
+	^ aLayering layers inject: 0 into: [ :sum :layer |
+		  (1 to: layer size - 1) inject: sum into: [ :count :index |
+			  | left right |
+			  left := layer at: index.
+			  right := layer at: index + 1.
+			  ((aLayering keepsOrderOf: left and: right) not and: [
+				   reducer
+					   swapLowersCrossingsOf: left
+					   and: right
+					   in: aLayering
+					   positions: positions ])
+				  ifTrue: [ count + 1 ]
+				  ifFalse: [ count ] ] ]
+]
+
+{ #category : 'helpers' }
+LmMedianCrossingReducerTest >> randomLayeringOnSeed: anInteger [
+	"Answer the layering of a random acyclic graph of 80 nodes and 200 edges, its layers sorted once downward by median, so that transposing has work to do."
+
+	| layering |
+	layering := LmSugiyamaLayoutTest new layeringOf: (LmSugiyamaBenchmark nodes: 80 edges: 200 seed: anInteger) graph.
+	LmMedianCrossingReducer new sweepDown: layering.
+	^ layering
+]
+
 { #category : 'tests' }
 LmMedianCrossingReducerTest >> testHeavyEdgeDrawsItsEndUnderIt [
 	"x has neighbors at positions 1, 2 and 3, y one at 2: alike, x comes first. With weight 3, the edge from c counts three times and x goes right of y."
@@ -70,12 +103,35 @@ LmMedianCrossingReducerTest >> testReductionNeverAnswersMoreCrossings [
 ]
 
 { #category : 'tests' }
+LmMedianCrossingReducerTest >> testTransposeLeavesNoPairToSwap [
+
+	1 to: 5 do: [ :seed |
+		| layering |
+		layering := self randomLayeringOnSeed: seed.
+		self assert: (self pairsToSwapIn: layering) > 0.
+		LmMedianCrossingReducer new transpose: layering.
+		self assert: (self pairsToSwapIn: layering) equals: 0 ]
+]
+
+{ #category : 'tests' }
 LmMedianCrossingReducerTest >> testTransposeSwapsTwoCrossingNeighbors [
 
 	| layering |
 	layering := self layeringOf: #( #( #a #b ) #( #x #y ) ) edges: #( #( #a #y ) #( #b #x ) ).
 	LmMedianCrossingReducer new transpose: layering.
 	self assert: layering crossingCount equals: 0
+]
+
+{ #category : 'tests' }
+LmMedianCrossingReducerTest >> testTransposeTestsAgainThePairsAboveASwap [
+	"In the first round, u v has nothing to gain, then x y swap for the layer below; this makes u v cross, so u v must be tested again."
+
+	| layering |
+	layering := self
+		            layeringOf: #( #( #u #v ) #( #x #y ) #( #p #q1 #q2 ) )
+		            edges: #( #( #u #x ) #( #v #y ) #( #x #q1 ) #( #x #q2 ) #( #y #p ) ).
+	LmMedianCrossingReducer new transpose: layering.
+	self assert: (self namesOfLayersOf: layering) equals: #( #( #v #u ) #( #y #x ) #( #p #q1 #q2 ) )
 ]
 
 { #category : 'tests' }
