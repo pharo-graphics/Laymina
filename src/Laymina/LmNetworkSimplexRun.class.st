@@ -10,6 +10,7 @@ LmNetworkSimplexRun exampleHangingNode
 ## Design Rationale
 
 - I hold the state of one computation (the tree, its postorder numbering, the cut values), hence a run object rather than method temporaries passed around; the layerer stays stateless.
+- `start` and `step` expose the computation one exchange at a time (`run` is `start`, `step` until it answers false, then the finishing), so it can be followed or checked between exchanges.
 
 ## Usage
 
@@ -17,13 +18,15 @@ LmNetworkSimplexRun exampleHangingNode
 
 ## Implementation Notes
 
-- `low` and `lim` number the tree in postorder from the first node: a node is below another when its lim lies in the low .. lim range of the other. `cutValueAbove:` computes the cut value of the tree edge above a node from those below it (as in dagre).
-- `enteringEdgeFor:` takes, among the connections going into the part below the leaving edge (or out of it, depending on the direction of the edge), the one with the least slack.
-- Each exchange recomputes the numbering, the cut values and the layers for the whole tree.
+- `low` and `lim` number the tree in postorder from the first node: a node is below another when its lim lies in the low .. lim range of the other, and the nodes below a node are `nodeAtLim` from its low to its lim. `cutValueAbove:` computes the cut value of the tree edge above a node from those below it (as in dagre), once, in `start`.
+- An exchange is incremental, as in dot (Gansner et al. 1993, and dot's `update`): the smaller side of the cut of the leaving edge moves so that the entering edge becomes tight (`shiftAcross:toTighten:`); the cut values change only along the tree path joining the ends of the entering edge (`addCut:from:towards:forTails:`); only the subtrees of the nodes on that path are numbered again, the others keeping their numbers when they start at the same one (`invalidateFrom:upTo:`, `number:through:from:`).
+- The leaving edge is searched in `treeList` from where the previous search stopped, taking the most negative of the first `searchSize` found (dot's `leave_edge`); the entering edge only among the connections of the nodes below the leaving edge, stopping at the first tight one.
+- Ties are broken by these search orders, so among equally short layerings the one found can differ from a search over all edges.
 
 ## Invariants and Assumptions
 
 - The nodes I am given are connected by the connections, which are acyclic, and the layers I am given keep every minimum length.
+- Between steps, every tree edge is tight and each cut value is that of the current tree.
 "
 Class {
 	#name : 'LmNetworkSimplexRun',
@@ -39,9 +42,10 @@ Class {
 		'parents',
 		'low',
 		'lim',
-		'postorder',
 		'cutValues',
-		'counter'
+		'treeList',
+		'nodeAtLim',
+		'searchIndex'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -83,6 +87,22 @@ LmNetworkSimplexRun class >> on: aLevel nodes: aCollectionOfNodes connections: a
 		  layers: aDictionary
 ]
 
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> addCut: aCut from: aNode towards: anotherNode forTails: aBoolean [
+	"Walk up the tree from aNode to the lowest node also above anotherNode, and answer it. On the way, add aCut to the cut value of each tree edge whose lower end is its tail when aBoolean is true (its head when false), and subtract it from the others (dot's treeupdate)."
+
+	| node |
+	node := aNode.
+	[ self is: anotherNode below: node ] whileFalse: [
+		| edge |
+		edge := parents at: node.
+		cutValues at: edge put: (edge key == node = aBoolean
+			 ifTrue: [ (cutValues at: edge) + aCut ]
+			 ifFalse: [ (cutValues at: edge) - aCut ]).
+		node := self otherEndOf: edge from: node ].
+	^ node
+]
+
 { #category : 'initialization' }
 LmNetworkSimplexRun >> addIncident: aConnection [
 
@@ -110,23 +130,32 @@ LmNetworkSimplexRun >> balance [
 ]
 
 { #category : 'private - cut values' }
-LmNetworkSimplexRun >> computeTree [
-	"Number the tree in postorder from the first node (low and lim: a node is below another when its lim is in the low .. lim range of the other), then compute the cut value of every tree edge, children first."
+LmNetworkSimplexRun >> collectTreeEdges [
+	"Gather the tree edges in treeList, where the search for a leaving edge goes round, and in the tree adjacency of each node."
 
-	treeAdjacency := IdentityDictionary new.
-	nodes do: [ :each | treeAdjacency at: each put: OrderedCollection new ].
-	edges do: [ :each |
-		(treeEdges includes: each) ifTrue: [
-			(treeAdjacency at: each key) add: each.
-			(treeAdjacency at: each value) add: each ] ].
+	treeList := (edges select: [ :each | treeEdges includes: each ]) asArray.
+	treeAdjacency := IdentityDictionary newFrom: (nodes collect: [ :each | each -> OrderedCollection new ]).
+	treeList do: [ :each |
+		(treeAdjacency at: each key) add: each.
+		(treeAdjacency at: each value) add: each ].
+	searchIndex := 1
+]
+
+{ #category : 'private - cut values' }
+LmNetworkSimplexRun >> computeTree [
+	"Number the whole tree in postorder from the first node (low and lim: a node is below another when its lim is in the low .. lim range of the other), then compute the cut value of every tree edge, children first."
+
+	self collectTreeEdges.
 	parents := IdentityDictionary new.
 	low := IdentityDictionary new.
 	lim := IdentityDictionary new.
-	postorder := OrderedCollection new.
-	counter := 1.
-	self visit: nodes first.
+	nodeAtLim := Array new: nodes size.
+	self number: nodes first through: nil from: 1.
 	cutValues := IdentityDictionary new.
-	postorder allButLast do: [ :each | cutValues at: (parents at: each) put: (self cutValueAbove: each) ]
+	1 to: nodes size - 1 do: [ :index |
+		| node |
+		node := nodeAtLim at: index.
+		cutValues at: (parents at: node) put: (self cutValueAbove: node) ]
 ]
 
 { #category : 'private - cut values' }
@@ -152,40 +181,71 @@ LmNetworkSimplexRun >> cutValueAbove: aChild [
 	^ cut
 ]
 
-{ #category : 'private - exchanges' }
-LmNetworkSimplexRun >> enteringEdgeFor: aTreeEdge [
-	"Answer the connection with the least slack that crosses the cut of aTreeEdge in the opposite direction."
+{ #category : 'accessing' }
+LmNetworkSimplexRun >> cutValueOf: aTreeEdge [
+	"Answer the cut value of aTreeEdge: the weight of the connections going from its tail side of the tree to its head side, minus the weight of those going back."
 
-	| child flip |
-	(lim at: aTreeEdge key) > (lim at: aTreeEdge value)
-		ifTrue: [
-			child := aTreeEdge value.
-			flip := true ]
-		ifFalse: [
-			child := aTreeEdge key.
-			flip := false ].
-	^ (edges select: [ :each | flip = (self is: each key below: child) and: [ flip ~= (self is: each value below: child) ] ])
-		  detectMin: [ :each | self slackOf: each ]
+	^ cutValues at: aTreeEdge
 ]
 
 { #category : 'private - exchanges' }
-LmNetworkSimplexRun >> exchange: aLeavingEdge with: anEnteringEdge [
+LmNetworkSimplexRun >> enteringEdgeFor: aTreeEdge [
+	"Answer the connection with the least slack that crosses the cut of aTreeEdge in the opposite direction: into the part below aTreeEdge when aTreeEdge goes out of it, out of it otherwise. Only the connections of the nodes below aTreeEdge are looked at (their numbers form the low .. lim range of its lower end), and the first tight one is taken."
 
+	| child outward best bestSlack |
+	child := self lowerEndOf: aTreeEdge.
+	outward := child == aTreeEdge value.
+	best := nil.
+	bestSlack := Float infinity.
+	(low at: child) to: (lim at: child) do: [ :index |
+		| node |
+		node := nodeAtLim at: index.
+		(incident at: node) do: [ :each |
+			(self
+				 is: each
+				 leaving: node
+				 outward: outward
+				 below: child) ifTrue: [
+					| slack |
+					slack := self slackOf: each.
+					slack < bestSlack ifTrue: [
+						slack = 0 ifTrue: [ ^ each ].
+						best := each.
+						bestSlack := slack ] ] ] ].
+	^ best
+]
+
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> exchange: aLeavingEdge with: anEnteringEdge at: anIndex [
+	"Put anEnteringEdge in the tree in place of aLeavingEdge (at anIndex in treeList), as dot does: move one side of the cut so that anEnteringEdge becomes tight, update the cut values only along the tree path joining the ends of anEnteringEdge, and number again only the subtrees of the nodes on that path."
+
+	| cut ancestor ancestorLow |
+	self shiftAcross: aLeavingEdge toTighten: anEnteringEdge.
+	cut := cutValues at: aLeavingEdge.
+	ancestor := self
+		            addCut: cut
+		            from: anEnteringEdge key
+		            towards: anEnteringEdge value
+		            forTails: true.
+	self
+		addCut: cut
+		from: anEnteringEdge value
+		towards: anEnteringEdge key
+		forTails: false.
+	ancestorLow := low at: ancestor.
+	self invalidateFrom: anEnteringEdge key upTo: ancestor.
+	self invalidateFrom: anEnteringEdge value upTo: ancestor.
+	cutValues removeKey: aLeavingEdge.
+	cutValues at: anEnteringEdge put: cut negated.
 	treeEdges
 		remove: aLeavingEdge;
 		add: anEnteringEdge.
-	self computeTree.
-	self updateLayers
-]
-
-{ #category : 'private - exchanges' }
-LmNetworkSimplexRun >> exchangeOnce [
-	"Replace a tree edge with a negative cut value, if any, by the connection crossing its cut the other way with the least slack, and answer whether one was replaced."
-
-	edges detect: [ :each | (treeEdges includes: each) and: [ (cutValues at: each) < 0 ] ] ifFound: [ :leaving |
-		self exchange: leaving with: (self enteringEdgeFor: leaving).
-		^ true ].
-	^ false
+	treeList at: anIndex put: anEnteringEdge.
+	(treeAdjacency at: aLeavingEdge key) remove: aLeavingEdge.
+	(treeAdjacency at: aLeavingEdge value) remove: aLeavingEdge.
+	(treeAdjacency at: anEnteringEdge key) add: anEnteringEdge.
+	(treeAdjacency at: anEnteringEdge value) add: anEnteringEdge.
+	self number: ancestor through: (parents at: ancestor) from: ancestorLow
 ]
 
 { #category : 'private - feasible tree' }
@@ -225,10 +285,30 @@ LmNetworkSimplexRun >> incomingWeightOf: aNode [
 			  ifFalse: [ sum ] ]
 ]
 
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> invalidateFrom: aNode upTo: anAncestor [
+	"Mark the numbers of the nodes from aNode up to anAncestor as stale, so that number:through:from: does not keep their subtrees (dot's invalidate_path)."
+
+	| node |
+	node := aNode.
+	[
+		low at: node put: 0.
+		node == anAncestor ] whileFalse: [ node := self otherEndOf: (parents at: node) from: node ]
+]
+
 { #category : 'private - cut values' }
 LmNetworkSimplexRun >> is: aNode below: anotherNode [
 
 	^ (lim at: aNode) between: (low at: anotherNode) and: (lim at: anotherNode)
+]
+
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> is: aConnection leaving: aNode outward: aBoolean below: aChild [
+	"Answer whether aConnection of aNode, a node below aChild, joins a node that is not below aChild, going out of aNode when aBoolean is true, into it otherwise."
+
+	^ (aBoolean
+		   ifTrue: [ aConnection key == aNode ]
+		   ifFalse: [ aConnection value == aNode ]) and: [ (self is: (self otherEndOf: aConnection from: aNode) below: aChild) not ]
 ]
 
 { #category : 'accessing' }
@@ -242,6 +322,35 @@ LmNetworkSimplexRun >> layers [
 LmNetworkSimplexRun >> leastSlackEdgeLeaving: aSet [
 
 	^ (edges select: [ :each | (aSet includes: each key) ~= (aSet includes: each value) ]) detectMin: [ :each | self slackOf: each ]
+]
+
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> leavingEdgeIndex [
+	"Answer the index in treeList of a tree edge with a negative cut value, or 0 if none: as dot, look from where the previous search stopped, going round, and take the most negative of the first ones found (searchSize)."
+
+	| best found index |
+	best := 0.
+	found := 0.
+	index := searchIndex.
+	treeList size timesRepeat: [
+		(cutValues at: (treeList at: index)) < 0 ifTrue: [
+			(best = 0 or: [ (cutValues at: (treeList at: index)) < (cutValues at: (treeList at: best)) ]) ifTrue: [ best := index ].
+			found := found + 1.
+			found >= self searchSize ifTrue: [
+				searchIndex := index.
+				^ best ] ].
+		index := index \\ treeList size + 1 ].
+	searchIndex := index.
+	^ best
+]
+
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> lowerEndOf: aTreeEdge [
+	"Answer the end of aTreeEdge that is below the other one in the tree."
+
+	^ (lim at: aTreeEdge key) < (lim at: aTreeEdge value)
+		  ifTrue: [ aTreeEdge key ]
+		  ifFalse: [ aTreeEdge value ]
 ]
 
 { #category : 'private - finishing' }
@@ -294,6 +403,22 @@ LmNetworkSimplexRun >> normalize [
 	nodes do: [ :each | layers at: each put: (layers at: each) - shift ]
 ]
 
+{ #category : 'private - cut values' }
+LmNetworkSimplexRun >> number: aNode through: aParentEdge from: aLow [
+	"Number aNode and the tree below it (away from aParentEdge, nil for the root) in postorder, starting at aLow, and answer the next free number. A subtree already numbered from aLow under the same parent edge is kept as it is (dot's dfs_range)."
+
+	| next |
+	((parents at: aNode ifAbsent: [ 0 ]) == aParentEdge and: [ (low at: aNode) = aLow ]) ifTrue: [ ^ (lim at: aNode) + 1 ].
+	next := aLow.
+	parents at: aNode put: aParentEdge.
+	(treeAdjacency at: aNode) do: [ :each |
+		each == aParentEdge ifFalse: [ next := self number: (self otherEndOf: each from: aNode) through: each from: next ] ].
+	low at: aNode put: aLow.
+	lim at: aNode put: next.
+	nodeAtLim at: next put: aNode.
+	^ next + 1
+]
+
 { #category : 'private - edges' }
 LmNetworkSimplexRun >> otherEndOf: aConnection from: aNode [
 
@@ -317,12 +442,18 @@ LmNetworkSimplexRun >> run [
 
 	| exchanges |
 	edges ifNotEmpty: [
-		self makeFeasibleTree.
-		self computeTree.
+		self start.
 		exchanges := 0.
-		[ exchanges < self maximumExchanges and: [ self exchangeOnce ] ] whileTrue: [ exchanges := exchanges + 1 ] ].
+		[ exchanges < self maximumExchanges and: [ self step ] ] whileTrue: [ exchanges := exchanges + 1 ] ].
 	self normalize.
 	self balance
+]
+
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> searchSize [
+	"Stop looking for a leaving edge after this many tree edges with a negative cut value, taking the most negative of them (dot's Search_size)."
+
+	^ 30
 ]
 
 { #category : 'initialization' }
@@ -337,6 +468,35 @@ LmNetworkSimplexRun >> setLevel: aLevel nodes: aCollectionOfNodes connections: a
 	edges do: [ :each | self addIncident: each ]
 ]
 
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> shiftAcross: aLeavingEdge toTighten: anEnteringEdge [
+	"Move the side of the cut of aLeavingEdge with fewer nodes by the slack of anEnteringEdge, so that anEnteringEdge becomes tight while the tree edges on each side stay tight."
+
+	| slack child delta belowCount |
+	slack := self slackOf: anEnteringEdge.
+	slack = 0 ifTrue: [ ^ self ].
+	child := self lowerEndOf: aLeavingEdge.
+	delta := (self is: anEnteringEdge value below: child)
+		         ifTrue: [ slack negated ]
+		         ifFalse: [ slack ].
+	belowCount := (lim at: child) - (low at: child) + 1.
+	belowCount * 2 <= nodes size
+		ifTrue: [ self shiftFrom: (low at: child) to: (lim at: child) by: delta ]
+		ifFalse: [
+			self shiftFrom: 1 to: (low at: child) - 1 by: delta negated.
+			self shiftFrom: (lim at: child) + 1 to: nodes size by: delta negated ]
+]
+
+{ #category : 'private - exchanges' }
+LmNetworkSimplexRun >> shiftFrom: aLow to: aLim by: anInteger [
+	"Move the nodes numbered aLow to aLim by anInteger layers."
+
+	aLow to: aLim do: [ :index |
+		| node |
+		node := nodeAtLim at: index.
+		layers at: node put: (layers at: node) + anInteger ]
+]
+
 { #category : 'private - edges' }
 LmNetworkSimplexRun >> slackOf: aConnection [
 	"Answer by how many layers aConnection is longer than its minimum length."
@@ -344,34 +504,31 @@ LmNetworkSimplexRun >> slackOf: aConnection [
 	^ (layers at: aConnection value) - (layers at: aConnection key) - (self minimumLengthOf: aConnection)
 ]
 
-{ #category : 'private - exchanges' }
-LmNetworkSimplexRun >> updateLayers [
-	"Put every node at its minimum length from its parent in the tree, from the root down, so that tree edges are tight."
+{ #category : 'running' }
+LmNetworkSimplexRun >> start [
+	"Build the first feasible tight spanning tree and its cut values; step then improves it."
 
-	postorder reversed allButFirst do: [ :each |
-		| edge parent |
-		edge := parents at: each.
-		parent := self otherEndOf: edge from: each.
-		layers at: each put: (edge value == each
-			 ifTrue: [ (layers at: parent) + (self minimumLengthOf: edge) ]
-			 ifFalse: [ (layers at: parent) - (self minimumLengthOf: edge) ]) ]
+	self makeFeasibleTree.
+	self computeTree
 ]
 
-{ #category : 'private - cut values' }
-LmNetworkSimplexRun >> visit: aNode [
+{ #category : 'running' }
+LmNetworkSimplexRun >> step [
+	"Replace a tree edge with a negative cut value, if any, by the connection crossing its cut the other way with the least slack, and answer whether one was replaced (false once the layers are optimal)."
 
-	| lowest |
-	lowest := counter.
-	(treeAdjacency at: aNode) do: [ :each |
-		((parents includesKey: aNode) and: [ (parents at: aNode) == each ]) ifFalse: [
-			| child |
-			child := self otherEndOf: each from: aNode.
-			parents at: child put: each.
-			self visit: child ] ].
-	low at: aNode put: lowest.
-	lim at: aNode put: counter.
-	counter := counter + 1.
-	postorder add: aNode
+	| index leaving |
+	index := self leavingEdgeIndex.
+	index = 0 ifTrue: [ ^ false ].
+	leaving := treeList at: index.
+	self exchange: leaving with: (self enteringEdgeFor: leaving) at: index.
+	^ true
+]
+
+{ #category : 'accessing' }
+LmNetworkSimplexRun >> treeEdges [
+	"Answer the connections of the current spanning tree."
+
+	^ treeEdges
 ]
 
 { #category : 'private - edges' }
