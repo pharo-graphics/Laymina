@@ -1,12 +1,13 @@
 "
-I put the nodes of a level in lines, in level order: rows filled from left to right and stacked downward, or columns filled from top to bottom and stacked rightward (`direction`). A line is wrapped after `nodesPerLine` nodes when it is positive (cells), otherwise before the next node would make it longer than the line length: `maximumLength`, or, when `aspectRatio` is positive, the length that brings the whole block closest to that width divided by height. Nodes are aligned across their line, or stretched to its thickness (`alignment`). See `LmLayout` for what all layouts share.
+I put the nodes of a level in lines, in level order: rows filled from left to right and stacked downward, or columns filled from top to bottom and stacked rightward (`direction`). A line is wrapped after `nodesPerLine` nodes when it is positive (cells), otherwise before the next node would make it longer than the line length: `maximumLength`, or, when `aspectRatio` is positive, the length that brings the whole block closest to that width divided by height. Nodes are aligned across their line, or stretched to its thickness (`alignment`). Every second line may run backward (`lineOrder`), as a snake. See `LmLayout` for what all layouts share.
 
 ## Examples
 
 ```
 LmFlowLayout exampleCollectionHierarchy.
 LmBlocGraphBuilder exampleCells.
-LmBlocGraphBuilder exampleColumns
+LmBlocGraphBuilder exampleColumns.
+LmBlocGraphBuilder exampleSnake
 ```
 
 ## Design Rationale
@@ -16,6 +17,7 @@ LmBlocGraphBuilder exampleColumns
 - **Gaps keep their screen meaning.** `horizontalGap` is always horizontal: between two nodes of a row, or between two columns; `verticalGap` likewise. Turning rows into columns therefore does not swap the gaps a user set.
 - **An aspect ratio searches the line length; it does not simulate.** Telescope estimates the block with a separate simulator that its own code flags as approximate. I bisect the line length and run my own wrapping pass on each try, so the lines I keep are exactly the lines I place. Unlike `LmRectanglePackLayout>>aspectRatio`, which packs the nodes largest first, the nodes keep their order.
 - **Stretching is an alignment.** Telescope marks single nodes with `occupyMaxSpace`; I offer it as a fourth `alignment`, for the whole layout, as UI-like rows of buttons or cells need. It is the only case where I change the extent of a node, which I record in the placement (`LmPlacement>>at:put:extent:`); the engine copies it into the result and `LmBlocGraphBuilder` resizes the element.
+- **A snake reverses lines; it does not reorder nodes.** With `lineOrder` `#alternate`, lines are cut exactly as without it, and every second line is mirrored within the length of the longest line, so it ends under the end of the line before it. The next node is then always next to the previous one, and edges between consecutive nodes stay short (AntV G6's snake layout). It is a choice rather than a new class, since only the placement of a line changes.
 - **A too long node is not split nor shrunk:** it starts a line of its own, which is then longer than `maximumLength`.
 - Edges are ignored by the placement and drawn by the router.
 
@@ -28,6 +30,7 @@ LmBlocGraphBuilder exampleColumns
 	- `maximumLength` (400): width of a row or height of a column a line may not exceed, unless it holds a single node. Unused when `nodesPerLine` or `aspectRatio` is positive.
 	- `nodesPerLine` (0): when positive, the number of nodes of every line but the last.
 	- `aspectRatio` (0): when positive, the width divided by the height the whole block should come closest to (1 for a square); it replaces `maximumLength`. Unused when `nodesPerLine` is positive.
+	- `lineOrder` (`#sameDirection`): `#alternate` makes every second line run backward, right to left for rows, bottom to top for columns.
 	- `alignment` (`#start`): where a node thinner than its line goes, `#start` (top of a row, left of a column), `#center` or `#end`; `#stretch` makes it as thick as its line instead (as high as its row, as wide as its column), keeping its length.
 3. I keep no state between two calls of `place:`. `maximumWidth:` is the deprecated name of `maximumLength:`.
 
@@ -54,7 +57,8 @@ Class {
 		'direction',
 		'nodesPerLine',
 		'maximumLength',
-		'aspectRatio'
+		'aspectRatio',
+		'lineOrder'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -111,6 +115,18 @@ LmFlowLayout class >> instanceNarrow [
 ]
 
 { #category : 'instances' }
+LmFlowLayout class >> instanceSnake [
+	"Rows of five nodes each, every second row running from right to left, so that the next node is always next to the previous one (AntV G6's snake layout)."
+
+	<sampleInstance>
+	^ self new
+		  nodesPerLine: 5;
+		  gap: 30;
+		  lineOrder: #alternate;
+		  yourself
+]
+
+{ #category : 'instances' }
 LmFlowLayout class >> instanceSpacedRows [
 	"Rows of at most 300 wide, nodes close together in a row, rows far apart."
 
@@ -157,6 +173,12 @@ LmFlowLayout class >> parametersOn: aBuilder [
 		choices: #( #rows #columns );
 		default: #rows;
 		help: 'Rows are filled from left to right and stacked downward; columns are filled from top to bottom and stacked rightward.'.
+	(aBuilder choice: #lineOrder)
+		label: 'Line order';
+		choices: #( #sameDirection #alternate );
+		default: #sameDirection;
+		help:
+			'Whether every line runs the same way, or every second line runs backward (right to left for rows, bottom to top for columns), so that the next node is always next to the previous one, as in a snake.'.
 	(aBuilder number: #horizontalGap)
 		label: 'Horizontal gap';
 		default: 10;
@@ -301,7 +323,8 @@ LmFlowLayout >> initialize [
 	maximumLength := 400.
 	nodesPerLine := 0.
 	aspectRatio := 0.0.
-	alignment := #start
+	alignment := #start.
+	lineOrder := #sameDirection
 ]
 
 { #category : 'private' }
@@ -325,6 +348,19 @@ LmFlowLayout >> lengthOfLine: someNodes in: aLevel [
 
 	^ (someNodes inject: 0 into: [ :sum :each | sum + (self lengthOf: (aLevel extentOf: each)) ])
 	  + ((someNodes size - 1) * self gapInLine)
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> lineOrder [
+	"Answer how consecutive lines run: #sameDirection, or #alternate for a snake."
+
+	^ lineOrder
+]
+
+{ #category : 'accessing' }
+LmFlowLayout >> lineOrder: aSymbol [
+
+	lineOrder := aSymbol
 ]
 
 { #category : 'private' }
@@ -447,21 +483,28 @@ LmFlowLayout >> nodesPerLine: anInteger [
 
 { #category : 'placing' }
 LmFlowLayout >> place: aLevel [
-	"Fill lines (rows or columns, as direction says) one after the other, wrapping them as nodesPerLine, aspectRatio or maximumLength says; nodes are aligned across their line as alignment says, or stretched to its thickness."
+	"Fill lines (rows or columns, as direction says) one after the other, wrapping them as nodesPerLine, aspectRatio or maximumLength says; with lineOrder #alternate, every second line runs backward from the end of the longest line. Nodes are aligned across their line as alignment says, or stretched to its thickness."
 
-	| placement across |
+	| placement lines blockLength across |
 	placement := LmPlacement on: aLevel.
+	lines := self linesOf: aLevel.
+	blockLength := lines inject: 0 into: [ :max :line | max max: (self lengthOfLine: line in: aLevel) ].
 	across := 0.
-	(self linesOf: aLevel) do: [ :line |
-		| along thickness |
+	lines doWithIndex: [ :line :index |
+		| along thickness backward |
 		along := 0.
 		thickness := self thicknessOfLine: line in: aLevel.
+		backward := self runsBackward: index.
 		line do: [ :each |
 			| extent bounds |
 			extent := aLevel extentOf: each.
 			bounds := self
 				          boundsOf: extent
-				          at: along
+				          at: (self
+					           startOf: extent
+					           at: along
+					           backward: backward
+					           within: blockLength)
 				          inLineAt: across
 				          thick: thickness.
 			placement at: each put: bounds origin extent: bounds extent.
@@ -497,6 +540,22 @@ LmFlowLayout >> ratioOf: someLines in: aLevel [
 	across := (someLines inject: 0 into: [ :sum :line | sum + (self thicknessOfLine: line in: aLevel) ])
 	          + ((someLines size - 1) * self gapBetweenLines).
 	^ (along max: 1) / (across max: 1)
+]
+
+{ #category : 'private' }
+LmFlowLayout >> runsBackward: anIndex [
+	"Answer whether line anIndex runs backward: every second line when lineOrder is #alternate, so that the next node is always next to the previous one (a snake)."
+
+	^ lineOrder = #alternate and: [ anIndex even ]
+]
+
+{ #category : 'private' }
+LmFlowLayout >> startOf: anExtent at: aLength backward: aBoolean within: aBlockLength [
+	"Answer where along its line a node of anExtent starts when the nodes before it in the line take aLength: from the start of the block, or, for a line running backward, from its end, aBlockLength away."
+
+	^ aBoolean
+		  ifTrue: [ aBlockLength - aLength - (self lengthOf: anExtent) ]
+		  ifFalse: [ aLength ]
 ]
 
 { #category : 'private' }

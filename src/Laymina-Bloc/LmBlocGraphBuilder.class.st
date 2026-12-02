@@ -306,6 +306,14 @@ LmBlocGraphBuilder class >> exampleRotatedFlow [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSnake [
+	"A chain of fourteen steps as a snake: every edge joins two neighbors, even where the rows turn."
+
+	<example>
+	^ self open: self instanceSnake titled: 'Laymina: snake'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleStress [
 	"Stress layout: the ring of twelve numbers with two chords, symmetric and without randomness in the result."
 
@@ -876,6 +884,19 @@ LmBlocGraphBuilder class >> instanceRotatedFlow [
 	^ self instanceRectanglePack
 		  layout: LmRotatedLayout instanceTiltedFlow;
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSnake [
+	"A builder on a chain of fourteen steps, each joined to the next, laid out as a snake: rows of five, every second row from right to left, so that every edge stays short."
+
+	<sampleInstance>
+	| graph |
+	graph := LmGraph new.
+	graph nodes: (1 to: 14) extent: [ :each | 60 @ 30 ].
+	1 to: 13 do: [ :each | graph addEdgeFromModel: each toModel: each + 1 ].
+	graph layout: LmFlowLayout instanceSnake.
+	^ self on: graph
 ]
 
 { #category : 'instances' }

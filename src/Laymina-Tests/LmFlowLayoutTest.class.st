@@ -20,6 +20,88 @@ LmFlowLayoutTest >> originsOf: aCollection laidOutWith: aLayout extent: aPoint [
 	^ aCollection collect: [ :each | (result boundsOfModel: each) origin ]
 ]
 
+{ #category : 'tests - line order' }
+LmFlowLayoutTest >> testAlternateColumnsRunUpward [
+
+	self
+		assert: (self
+			 originsOf: (1 to: 6)
+			 laidOutWith: (LmFlowLayout new
+				  direction: #columns;
+				  nodesPerLine: 3;
+				  gap: 0;
+				  lineOrder: #alternate;
+				  yourself)
+			 extent: 10 @ 10) asArray
+		equals: {
+			(0 @ 0).
+			(0 @ 10).
+			(0 @ 20).
+			(10 @ 20).
+			(10 @ 10).
+			(10 @ 0) }
+]
+
+{ #category : 'tests - line order' }
+LmFlowLayoutTest >> testAlternateRowEndsAtTheRightOfTheLongestRow [
+
+	| graph result |
+	graph := LmGraph new.
+	graph layout: (LmFlowLayout new
+		 maximumLength: 40;
+		 gap: 0;
+		 lineOrder: #alternate;
+		 yourself).
+	graph addNode: #a extent: 30 @ 10.
+	graph addNode: #b extent: 10 @ 10.
+	graph addNode: #c extent: 20 @ 10.
+	graph addNode: #d extent: 10 @ 10.
+	result := graph computeLayout.
+	self assert: (result boundsOfModel: #c) origin equals: 20 @ 10.
+	self assert: (result boundsOfModel: #d) origin equals: 10 @ 10
+]
+
+{ #category : 'tests - line order' }
+LmFlowLayoutTest >> testAlternateRowStartsUnderTheEndOfThePreviousRow [
+
+	self
+		assert: (self
+			 originsOf: (1 to: 5)
+			 laidOutWith: (LmFlowLayout new
+				  nodesPerLine: 3;
+				  gap: 0;
+				  lineOrder: #alternate;
+				  yourself)
+			 extent: 10 @ 10) asArray
+		equals: {
+			(0 @ 0).
+			(10 @ 0).
+			(20 @ 0).
+			(20 @ 10).
+			(10 @ 10) }
+]
+
+{ #category : 'tests - line order' }
+LmFlowLayoutTest >> testAlternateRowsRunBackward [
+
+	self
+		assert: (self
+			 originsOf: (1 to: 6)
+			 laidOutWith: (LmFlowLayout new
+				  nodesPerLine: 3;
+				  gap: 0;
+				  lineOrder: #alternate;
+				  yourself)
+			 extent: 10 @ 10) asArray
+		equals: {
+			(0 @ 0).
+			(10 @ 0).
+			(20 @ 0).
+			(20 @ 10).
+			(10 @ 10).
+			(0 @ 10) }
+]
+
 { #category : 'tests - aspect ratio' }
 LmFlowLayoutTest >> testAspectRatioCountsTheGaps [
 
@@ -245,6 +327,20 @@ LmFlowLayoutTest >> testHorizontalAndVerticalGapsAreSeparate [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: 2) origin equals: 15 @ 0.
 	self assert: (result boundsOfModel: 3) origin equals: 0 @ 30
+]
+
+{ #category : 'tests - line order' }
+LmFlowLayoutTest >> testLineOrderIsAChoiceParameter [
+
+	| parameter |
+	parameter := LmFlowLayout parameters detect: [ :each | each selector = #lineOrder ].
+	self assert: parameter choices asArray equals: #( #sameDirection #alternate )
+]
+
+{ #category : 'tests - line order' }
+LmFlowLayoutTest >> testLinesRunTheSameWayByDefault [
+
+	self assert: LmFlowLayout new lineOrder equals: #sameDirection
 ]
 
 { #category : 'tests' }
