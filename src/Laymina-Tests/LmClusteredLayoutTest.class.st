@@ -78,6 +78,19 @@ LmClusteredLayoutTest >> testEdgeIntoAClusterGetsNoWaypointsOutsideTheDrawing [
 		self assert: each y < (result absoluteBoundsOfModel: #d) top ]
 ]
 
+{ #category : 'tests - routing' }
+LmClusteredLayoutTest >> testEdgeWithAHeadContainerStopsAtTheClusterBorder [
+
+	| graph result edge points |
+	graph := self boxGraphWithClusters: true.
+	graph router: LmPolylineRouter new.
+	edge := graph addEdgeFromModel: #a toModel: #d.
+	edge headContainer: (graph nodeFor: #b).
+	result := graph computeLayout.
+	points := result absolutePointsOf: edge.
+	self assert: points last y equals: (result absoluteBoundsOfModel: #b) top
+]
+
 { #category : 'tests' }
 LmClusteredLayoutTest >> testGraphExtentEnclosesTheClusters [
 
@@ -128,6 +141,31 @@ LmClusteredLayoutTest >> testOpaqueBoxKeepsTheDrawingOfItsOwnLayout [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: #c) equals: (5 @ 5 extent: 20 @ 10).
 	self assert: (result boundsOfModel: #d) equals: (25 @ 5 extent: 20 @ 10)
+]
+
+{ #category : 'tests - routing' }
+LmClusteredLayoutTest >> testPolylineRouteOfAnEdgeIntoAClusterFollowsItsWaypoints [
+
+	| graph result edge points |
+	graph := self boxGraphWithClusters: true.
+	graph router: LmPolylineRouter new.
+	edge := graph addEdgeFromModel: #a toModel: #d.
+	result := graph computeLayout.
+	points := result absolutePointsOf: edge.
+	self assert: (points copyFrom: 2 to: points size - 1) asArray equals: (result absoluteWaypointsOf: edge) asArray
+]
+
+{ #category : 'tests - routing' }
+LmClusteredLayoutTest >> testPolylineRouteOfAnEdgeIntoAClusterLeavesItsSourceAndReachesItsTarget [
+
+	| graph result edge points |
+	graph := self boxGraphWithClusters: true.
+	graph router: LmPolylineRouter new.
+	edge := graph addEdgeFromModel: #a toModel: #d.
+	result := graph computeLayout.
+	points := result absolutePointsOf: edge.
+	self assert: points first y equals: (result absoluteBoundsOfModel: #a) bottom.
+	self assert: points last y equals: (result absoluteBoundsOfModel: #d) top
 ]
 
 { #category : 'tests' }
