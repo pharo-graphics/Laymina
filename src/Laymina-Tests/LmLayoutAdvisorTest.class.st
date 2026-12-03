@@ -27,6 +27,19 @@ LmLayoutAdvisorTest >> bidOf: aSelector for: aLevel [
 	^ basket best
 ]
 
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> hubsEdges: aHubCount size: aCount [
+	"Edges of aCount nodes: the first aHubCount nodes are hubs joined in a ring, every other node hangs under one hub."
+
+	^ ((1 to: aHubCount) collect: [ :each |
+		   {
+			   each.
+			   (each \\ aHubCount + 1) } ]) , ((aHubCount + 1 to: aCount) collect: [ :each |
+			   {
+				   (each \\ aHubCount + 1).
+				   each } ])
+]
+
 { #category : 'private' }
 LmLayoutAdvisorTest >> levelOf: aCount edges: aCollection [
 	"Answer the level of the numbers 1 to aCount, 10 @ 10 each, with an edge for each pair of aCollection."
@@ -94,6 +107,20 @@ LmLayoutAdvisorTest >> testBushyTreeGoesInBalloons [
 	self assertBestFor: (self levelOf: 21 edges: edges) is: #balloonTree
 ]
 
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testConcentricBidsNothingWithoutHubs [
+
+	| basket |
+	basket := LmLayoutBasket
+		          on: (LmGraphProfile on: (self levelOf: 12 edges: ((1 to: 11) collect: [ :each |
+			             {
+				             each.
+				             (each + 1) } ])))
+		          ranking: LmBidRanking byFit.
+	LmConcentricLayoutSelector new bidOn: basket.
+	self assert: basket bids isEmpty
+]
+
 { #category : 'tests - choices' }
 LmLayoutAdvisorTest >> testCyclicGraphGetsStress [
 
@@ -122,6 +149,12 @@ LmLayoutAdvisorTest >> testDeepTreeGoesInATree [
 				  each.
 				  (each + 1) } ]))
 		is: #tree
+]
+
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testFewHubsGoOnConcentricRings [
+
+	self assertBestFor: (self levelOf: 30 edges: (self hubsEdges: 3 size: 30)) is: #concentric
 ]
 
 { #category : 'tests - choices' }
@@ -209,6 +242,15 @@ LmLayoutAdvisorTest >> testThousandNodesGetForce [
 				  each.
 				  (each \\ 7 + 1) } ]))
 		is: #force
+]
+
+{ #category : 'tests' }
+LmLayoutAdvisorTest >> testTreeWithHubsDoesNotGoOnConcentricRings [
+
+	| edges |
+	edges := (self hubsEdges: 3 size: 30) allButFirst: 3.
+	edges := edges , #( #( 1 2 ) #( 1 3 ) ).
+	self deny: (LmLayoutAdvisor new bestBidFor: (self levelOf: 30 edges: edges)) name equals: #concentric
 ]
 
 { #category : 'tests - choices' }

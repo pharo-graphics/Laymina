@@ -115,6 +115,38 @@ LmGraphProfile >> hasHub [
 	^ degrees anySatisfy: [ :each | each >= ((self size - 1) * 0.9) ]
 ]
 
+{ #category : 'facts' }
+LmGraphProfile >> hubCount [
+	"Answer the number of nodes having many more neighbors than the others (see hubIndexes)."
+
+	^ self hubIndexes size
+]
+
+{ #category : 'facts' }
+LmGraphProfile >> hubCoverage [
+	"Answer the share of the nodes that are hubs or neighbors of a hub, from 0 to 1."
+
+	| covered |
+	degrees ifEmpty: [ ^ 0 ].
+	covered := IdentitySet new.
+	self hubIndexes do: [ :each |
+		| hub |
+		hub := level nodes at: each.
+		covered add: hub.
+		covered addAll: (level neighborsOf: hub) ].
+	^ covered size / degrees size
+]
+
+{ #category : 'facts' }
+LmGraphProfile >> hubIndexes [
+	"Answer the indexes of the hubs: nodes with four neighbors or more, and three times the average number of neighbors at least."
+
+	| threshold |
+	degrees ifEmpty: [ ^ #(  ) ].
+	threshold := degrees sum / degrees size * 3 max: 4.
+	^ (1 to: degrees size) select: [ :each | (degrees at: each) >= threshold ]
+]
+
 { #category : 'shape' }
 LmGraphProfile >> isForest [
 	"Answer whether there is no cycle when edges are taken both ways: each component of k nodes has k - 1 edges."
