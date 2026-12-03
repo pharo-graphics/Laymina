@@ -1,6 +1,16 @@
 "
 I am a point a long edge goes through in a layer it crosses, in an `LmLayering`. I have no extent; my center becomes a waypoint of the edge.
 
+```
+   layer 1    [a]
+               |
+   layer 2     .        <- me: the edge a -> d crosses layer 2
+               |
+   layer 3     .        <- another dummy
+               |
+   layer 4    [d]       my center becomes a waypoint of the edge
+```
+
 ## Examples
 
 ```

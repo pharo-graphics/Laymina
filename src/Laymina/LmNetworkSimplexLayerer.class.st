@@ -9,6 +9,16 @@ Choosing the layers is a linear program: minimize the sum of `weight * (layer of
 4. **Exchanges.** While a tree edge has a negative cut value, I replace it by the connection crossing its cut the other way with the least slack, and recompute the layers from the new tree. When no cut value is negative, the total length is the smallest possible.
 5. **Finishing.** Layers start at 1. A node whose incoming and outgoing connections weigh the same can go to any layer between its neighbors at the same cost: I put it on the least crowded one (balancing, as dot does).
 
+```
+   longest path                 network simplex
+   layer 1  a       x           layer 1  a
+   layer 2  b                   layer 2  b
+   layer 3  c                   layer 3  c       x
+   layer 4  d <---- x           layer 4  d <---- x
+   x -> d crosses 3 layers      x -> d crosses 1 layer: total edge
+   (2 dummies)                  length is the smallest possible
+```
+
 ## Examples
 
 ```

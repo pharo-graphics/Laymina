@@ -1,6 +1,13 @@
 "
 I am a crossing reduction phase of `LmSugiyamaLayout`, the classic one of Sugiyama, Tagawa and Toda: once the nodes are in layers, I reorder each layer so that edges cross less. Each sweep sorts every layer by the **mean** position (barycenter) of the neighbors of its vertices in the layer above, then in the layer below; I keep the order with the fewest crossings met. `LmMedianCrossingReducer` is the default; choose me with `crossingReducer:` (`LmSugiyamaLayout class>>instanceBarycenter`) when speed matters more than crossings.
 
+```
+   layer above:   1    2    3            layer above:   1    2    3
+                  |  \/ \  /       ->                   |    |   / |
+   layer:         [u]  [v] [w]           layer:        [v]  [u] [w]
+   keys (mean position above): u (1+3)/2 = 2, v 1.5, w 3: sorted v u w
+```
+
 ## Examples
 
 ```

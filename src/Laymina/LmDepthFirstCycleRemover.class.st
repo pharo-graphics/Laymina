@@ -1,6 +1,16 @@
 "
 I am the cycle removal phase of `LmSugiyamaLayout`: walking the level depth-first in level order, I reverse every connection leading back to a node still being visited, which makes the connections acyclic.
 
+```
+   a -> b -> c -> a           depth-first from a: c -> a leads back
+                              to a, still being visited: reversed
+   layered:   a               a
+              |               v
+              b               b
+              |               v
+              c --(drawn up)--+   c -> a keeps its arrow toward a
+```
+
 ## Examples
 
 ```

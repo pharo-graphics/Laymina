@@ -1,6 +1,15 @@
 "
 I am a layering phase of `LmSugiyamaLayout`, its default before `LmNetworkSimplexLayerer`: I start from the layers of `LmLongestPathLayerer`, then move nodes to shorten edges. A node with more successors than predecessors moves down as close to its successors as their minimum lengths allow; a node with more predecessors moves up as close to its predecessors. Fewer crossed layers mean fewer dummy vertices, so fewer bends and less width.
 
+```
+   longest path              short edges
+   layer 1  a    s           layer 1  a
+   layer 2  b                layer 2  b
+   layer 3  c                layer 3  c    s     s has more successors than
+   layer 4  d <- s           layer 4  d <- s     predecessors: it moves down
+                                                  next to its successor d
+```
+
 ## Examples
 
 ```

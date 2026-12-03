@@ -1,6 +1,17 @@
 "
 I place the vertices of an `LmLayering` in one of the four directions of `LmBrandesKoepfCoordinateAssigner` (see its comment for the method): aligning each vertex with its neighbors above or below, and packing blocks to the left or to the right. `xs` answers the x of each vertex.
 
+```
+   one of four runs: (up | down) x (left | right)
+   1. align each vertex with a median neighbor above (or below)
+      into vertical blocks         a       a
+                                   |       |
+                                   b   ->  b      (a block: a, b, c)
+                                    \      |
+                                     c     c
+   2. pack the blocks to the left (or right), nodeGap apart
+```
+
 ## Examples
 
 ```

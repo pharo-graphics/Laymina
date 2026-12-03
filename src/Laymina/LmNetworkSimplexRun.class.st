@@ -1,6 +1,14 @@
 "
 I compute the layers of one connected part of a level for `LmNetworkSimplexLayerer` (see its comment for the method): starting from feasible layers, I build a tight spanning tree and exchange tree edges with a negative cut value until none is left, then put the first layer at 1 and balance. `run` changes the layers in place.
 
+```
+   feasible layers -> tight spanning tree -> cut values
+        ^                                       |
+        |   exchange a tree edge with a         v
+        +-- negative cut value (layers move) <--+
+   until no cut value is negative; then layers from 1, balanced
+```
+
 ## Examples
 
 ```

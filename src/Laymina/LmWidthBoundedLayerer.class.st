@@ -1,6 +1,14 @@
 "
 I am a layering phase of `LmSugiyamaLayout` that keeps each layer within a maximum width, for wide and flat graphs: I answer the layer of each node, as the other layerers do (`layersOf:connections:`). `LmSugiyamaLayout` uses me when its `maximumLayerWidth` is positive.
 
+```
+   no limit (one wide layer)      maximumLayerWidth: 3
+   layer 1  r                      layer 1  r
+   layer 2  a b c d e f            layer 2  a b c
+                                   layer 3  d e f
+   layers kept within the width (the drawing may still spread)
+```
+
 ## Examples
 
 ```

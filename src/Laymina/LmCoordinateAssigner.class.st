@@ -1,6 +1,14 @@
 "
 I am the root of the coordinate assignment phases of `LmSugiyamaLayout`: once every layer has its order, a subclass chooses the x of each vertex, and I turn layers into rows, each as tall as its tallest vertex and the layer gap below the previous one (`centersFrom:of:layerGap:`).
 
+```
+   x: chosen by a subclass, in layer order, nodeGap apart
+   y: rows, each as tall as its tallest vertex
+   layer 1   [a]      [BB]        row height = height of BB
+             ...... layerGap (+ room for cluster borders) ......
+   layer 2      [c]  .  [d]       . = dummy vertex (a bend)
+```
+
 ## Examples
 
 ```

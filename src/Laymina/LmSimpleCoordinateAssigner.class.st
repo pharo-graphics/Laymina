@@ -1,6 +1,14 @@
 "
 I am a coordinate assignment phase of `LmSugiyamaLayout` (see `LmCoordinateAssigner`): within each layer the order is kept with at least the node gap between neighbors, and a few passes pull each vertex toward the mean x of its neighbors in the adjacent layer. `LmBrandesKoepfCoordinateAssigner` is the default; choose me (`LmSugiyamaLayout class>>instanceSimpleCoordinates`) for more compact drawings.
 
+```
+   layer above:   [a]          [b]
+                     \        /
+   layer:             [c]          c is pulled toward the mean x of a
+                                   and b, keeping its order and the
+                                   node gap with its neighbors
+```
+
 ## Examples
 
 ```

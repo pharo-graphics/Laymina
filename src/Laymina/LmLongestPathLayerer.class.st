@@ -1,6 +1,13 @@
 "
 I am the layering phase of `LmSugiyamaLayout`: nodes without predecessor are in layer 1 and every other node is as high as its predecessors allow, at least the minimum length of each edge below them (one layer by default).
 
+```
+   a -> b -> d,  a -> c,  c -> d
+   layer 1   a            every node as high as its
+   layer 2   b   c        predecessors allow, at least
+   layer 3   d            the minimum length of each edge
+```
+
 ## Examples
 
 ```
