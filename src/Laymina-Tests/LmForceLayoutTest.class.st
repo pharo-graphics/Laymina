@@ -25,6 +25,20 @@ LmForceLayoutTest >> chainGraph: aCount [
 	^ graph
 ]
 
+{ #category : 'tests - collision' }
+LmForceLayoutTest >> crowdedStarWith: aLayout [
+	"A hub with twelve large leaves on short springs: without collision the leaves overlap."
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: (0 to: 12) extent: [ :each | 60 @ 60 ].
+	1 to: 12 do: [ :each | graph addEdgeFromModel: 0 toModel: each ].
+	graph layout: (aLayout
+		 springLength: 1;
+		 yourself).
+	^ graph computeLayout
+]
+
 { #category : 'private' }
 LmForceLayoutTest >> largestMoveFrom: aPlacement in: aLevel alpha: aNumber [
 	"Run a force layout starting from aPlacement on aLevel with aNumber as starting temperature; answer how far the node moving most went."
@@ -38,6 +52,47 @@ LmForceLayoutTest >> largestMoveFrom: aPlacement in: aLevel alpha: aNumber [
 	^ aLevel nodes
 		  inject: 0
 		  into: [ :max :each | max max: ((stepper placement positionOf: each) distanceTo: (aPlacement positionOf: each)) ]
+]
+
+{ #category : 'tests - collision' }
+LmForceLayoutTest >> overlapsIn: aResult [
+	"Answer the number of pairs of nodes overlapping by more than a pixel."
+
+	| boxes count |
+	boxes := (0 to: 12) collect: [ :each | (aResult boundsOfModel: each) insetBy: 0.5 ].
+	count := 0.
+	1 to: boxes size do: [ :i |
+	i + 1 to: boxes size do: [ :j | ((boxes at: i) intersects: (boxes at: j)) ifTrue: [ count := count + 1 ] ] ].
+	^ count
+]
+
+{ #category : 'tests - collision' }
+LmForceLayoutTest >> testCollisionIsOffByDefault [
+
+	self assert: LmForceLayout new collisionStrength equals: 0.
+	self assert: (self overlapsIn: (self crowdedStarWith: LmForceLayout new)) > 0
+]
+
+{ #category : 'tests - collision' }
+LmForceLayoutTest >> testCollisionKeepsNodesFromOverlapping [
+
+	self
+		assert: (self overlapsIn: (self crowdedStarWith: (LmForceLayout new
+			   collisionStrength: 1;
+			   yourself)))
+		equals: 0
+]
+
+{ #category : 'tests - collision' }
+LmForceLayoutTest >> testCollisionPaddingKeepsAGap [
+
+	| result boxes |
+	result := self crowdedStarWith: (LmForceLayout new
+		           collisionStrength: 1;
+		           collisionPadding: 10;
+		           yourself).
+	boxes := (0 to: 12) collect: [ :each | (result boundsOfModel: each) expandBy: 4 ].
+	1 to: boxes size do: [ :i | i + 1 to: boxes size do: [ :j | self deny: ((boxes at: i) intersects: (boxes at: j)) ] ]
 ]
 
 { #category : 'tests' }

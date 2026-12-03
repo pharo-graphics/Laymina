@@ -26,7 +26,7 @@ LmForceLayoutStepper exampleTenSteps
 - **A fixed number of steps.** The simulation stops after `iterations` steps instead of waiting for a stable state, so its cost is known in advance.
 - **Hubs stay stable.** As in d3-force, a spring is weakened by the degree of its least connected end, and its pull is shared so that the more connected end moves less: a node with a hundred springs does not get a hundred full pulls per step.
 - **Stepping.** `stepperOn:` answers an `LmForceLayoutStepper` that advances one step at a time and answers a placement after each one, the basis for showing the simulation live; `place:` runs it to the end.
-- **Limits.** Repulsion treats nodes as points: sizes only enter through the rest length of springs and the size of the start square, so large nodes may overlap. Loops and parallel edges are ignored by the simulation and drawn by the router.
+- **Limits.** Repulsion treats nodes as points: sizes only enter through the rest length of springs and the size of the start square, so large nodes may overlap unless collision is on: `collisionStrength:` (0 by default) pushes overlapping boxes apart after each step, along the axis where they overlap least, `collisionPadding:` apart, and removes the overlaps left at the end (d3's forceCollide, on boxes instead of circles; nodes are swept by their left border, no quadtree). Loops and parallel edges are ignored by the simulation and drawn by the router.
 
 ## Usage
 
@@ -76,7 +76,9 @@ Class {
 		'friction',
 		'theta',
 		'initialLayout',
-		'alpha'
+		'alpha',
+		'collisionStrength',
+		'collisionPadding'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -108,6 +110,17 @@ LmForceLayout class >> instanceLongSprings [
 	^ self new
 		  springLength: 80;
 		  iterations: 500;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmForceLayout class >> instanceWithCollision [
+	"A force layout whose nodes do not overlap, however large they are."
+
+	<sampleInstance>
+	^ self new
+		  collisionStrength: 0.7;
+		  collisionPadding: 4;
 		  yourself
 ]
 
@@ -169,7 +182,19 @@ LmForceLayout class >> parametersOn: aBuilder [
 		default: 0.8;
 		minimum: 0;
 		help:
-			'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.'
+			'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.'.
+	(aBuilder number: #collisionStrength)
+		label: 'Collision';
+		default: 0;
+		minimum: 0;
+		maximum: 1;
+		help:
+			'How strongly overlapping nodes are pushed apart at each step, their boxes counted (d3''s forceCollide); 0 for none. When on, overlaps left at the end are removed.'.
+	(aBuilder number: #collisionPadding)
+		label: 'Collision padding';
+		default: 0;
+		minimum: 0;
+		help: 'Smallest space kept between two nodes when collision is on.'
 ]
 
 { #category : 'samples' }
@@ -225,6 +250,32 @@ LmForceLayout >> charge [
 LmForceLayout >> charge: aNumber [
 
 	charge := aNumber
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> collisionPadding [
+
+	^ collisionPadding ifNil: [ 0 ]
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> collisionPadding: aNumber [
+	"Keep at least aNumber between two nodes when collision is on."
+
+	collisionPadding := aNumber
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> collisionStrength [
+
+	^ collisionStrength ifNil: [ 0 ]
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> collisionStrength: aNumber [
+	"Push overlapping nodes apart by this share of their overlap at each step, from 0 (no collision, the default) to 1; once the simulation ends, overlaps left are removed (d3's forceCollide, on boxes)."
+
+	collisionStrength := aNumber
 ]
 
 { #category : 'simulating' }

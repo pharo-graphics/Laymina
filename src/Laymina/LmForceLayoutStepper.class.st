@@ -115,6 +115,36 @@ LmForceLayoutStepper >> addSpringsTo: aDictionary [
 		aDictionary at: target put: (aDictionary at: target) - (force * bias * 2) ]
 ]
 
+{ #category : 'private' }
+LmForceLayoutStepper >> boxOf: aNode grownBy: aNumber [
+	"Answer the box of aNode at its current position, grown by aNumber on each side."
+
+	^ ((positions at: aNode) - ((level extentOf: aNode) / 2) extent: (level extentOf: aNode)) expandBy: aNumber
+]
+
+{ #category : 'private' }
+LmForceLayoutStepper >> collide: aStrength [
+	"Push apart, by aStrength of their overlap, the pairs of nodes whose boxes, grown by half the collision padding, overlap. Answer whether a pair overlapped. Nodes are swept by their left border, so a node is only compared with the next ones starting before its right border."
+
+	| half boxes nodes collided |
+	half := layout collisionPadding / 2.
+	boxes := IdentityDictionary new.
+	level nodes do: [ :each | boxes at: each put: (self boxOf: each grownBy: half) ].
+	collided := false.
+	nodes := level nodes asArray sort: [ :a :b | (boxes at: a) left <= (boxes at: b) left ].
+	nodes doWithIndex: [ :node :index |
+		| other |
+		other := index + 1.
+		[ other <= nodes size and: [ (boxes at: (nodes at: other)) left < (boxes at: node) right ] ] whileTrue: [
+			(self
+				 separate: node
+				 from: (nodes at: other)
+				 by: aStrength
+				 in: boxes) ifTrue: [ collided := true ].
+			other := other + 1 ] ].
+	^ collided
+]
+
 { #category : 'stepping' }
 LmForceLayoutStepper >> isDone [
 
@@ -133,9 +163,38 @@ LmForceLayoutStepper >> placement [
 
 { #category : 'stepping' }
 LmForceLayoutStepper >> run [
-	"Step until the simulation is done."
+	"Step until the simulation is done; with collision on, then push apart the nodes still overlapping, a few hundred passes at most."
 
-	[ self isDone ] whileFalse: [ self step ]
+	[ self isDone ] whileFalse: [ self step ].
+	layout collisionStrength > 0 ifFalse: [ ^ self ].
+	1 to: 300 do: [ :each | (self collide: 1) ifFalse: [ ^ self ] ]
+]
+
+{ #category : 'private' }
+LmForceLayoutStepper >> separate: aNode from: anotherNode by: aStrength in: aDictionary [
+	"When the boxes of the two nodes in aDictionary overlap, move each one away from the other by half aStrength of the overlap, along the axis where they overlap least, updating aDictionary; answer whether they overlapped."
+
+	| box otherBox dx dy push |
+	box := aDictionary at: aNode.
+	otherBox := aDictionary at: anotherNode.
+	dx := (box right min: otherBox right) - (box left max: otherBox left).
+	dy := (box bottom min: otherBox bottom) - (box top max: otherBox top).
+	(dx > 0 and: [ dy > 0 ]) ifFalse: [ ^ false ].
+	push := dx <= dy
+		        ifTrue: [
+			        (box center x <= otherBox center x
+				         ifTrue: [ dx ]
+				         ifFalse: [ dx negated ]) @ 0 ]
+		        ifFalse: [
+			        0 @ (box center y <= otherBox center y
+				         ifTrue: [ dy ]
+				         ifFalse: [ dy negated ]) ].
+	push := push * aStrength / 2.
+	positions at: aNode put: (positions at: aNode) - push.
+	positions at: anotherNode put: (positions at: anotherNode) + push.
+	aDictionary at: aNode put: (box translateBy: push negated).
+	aDictionary at: anotherNode put: (otherBox translateBy: push).
+	^ true
 ]
 
 { #category : 'initialization' }
@@ -180,6 +239,7 @@ LmForceLayoutStepper >> step [
 		velocity := (velocities at: each) + ((forces at: each) * alpha) * layout friction.
 		velocities at: each put: velocity.
 		positions at: each put: (positions at: each) + velocity ].
+	layout collisionStrength > 0 ifTrue: [ self collide: layout collisionStrength ].
 	layout constrainCenters: positions in: level.
 	alpha := alpha * (1 - decay).
 	stepCount := stepCount + 1
