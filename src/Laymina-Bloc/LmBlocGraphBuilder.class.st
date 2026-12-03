@@ -224,6 +224,14 @@ LmBlocGraphBuilder class >> exampleHalfCircle [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleMindMap [
+	"Mind map: the root class in the middle, its subclasses split between its right and its left, each side a tidy tree."
+
+	<example>
+	^ self open: self instanceMindMap titled: 'Laymina: mind map'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleNestedLayouts [
 	"Nested layouts: package boxes holding their classes, each box with its own layout (Sugiyama, vertical line)."
 
@@ -729,6 +737,14 @@ LmBlocGraphBuilder class >> instanceHalfCircle [
 	^ self instanceForce
 		  layout: LmCircleLayout instanceHalfCircle;
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceMindMap [
+	"A builder on the medium sample of the mind map layout: the root in the middle, its subtrees on both sides."
+
+	<sampleInstance>
+	^ self on: LmMindMapLayout sampleMedium
 ]
 
 { #category : 'instances' }
