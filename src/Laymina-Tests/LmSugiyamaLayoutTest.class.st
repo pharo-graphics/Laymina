@@ -66,6 +66,20 @@ LmSugiyamaLayoutTest >> does: aSegment cross: anotherSegment [
 	^ upperDifference * lowerDifference < 0
 ]
 
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> gapBetweenAAndCWith: aLayout [
+
+	| result a c |
+	result := (self loopGraph
+		           layout: aLayout;
+		           yourself) computeLayout.
+	a := result boundsOfModel: #a.
+	c := result boundsOfModel: #c.
+	^ a left < c left
+		  ifTrue: [ c left - a right ]
+		  ifFalse: [ a left - c right ]
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> graphWithEdges: anArray [
 	"anArray holds pairs of models; every model gets a 20 @ 10 node, in order of appearance."
@@ -146,6 +160,19 @@ LmSugiyamaLayoutTest >> layersOf: aGraph with: aLayerer [
 			  yourself ]
 ]
 
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> loopGraph [
+	"a and c on the first layer, both above b; a has a loop."
+
+	| graph |
+	graph := LmGraph new.
+	#( #a #c #b ) do: [ :each | graph addNode: each extent: 20 @ 10 ].
+	graph addEdgeFromModel: #a toModel: #b.
+	graph addEdgeFromModel: #c toModel: #b.
+	graph addEdgeFromModel: #a toModel: #a.
+	^ graph
+]
+
 { #category : 'tests - edge gap' }
 LmSugiyamaLayoutTest >> middleLayerWidthWith: aLayout [
 	"Answer the distance between the outermost bends of the long edges."
@@ -216,6 +243,12 @@ LmSugiyamaLayoutTest >> testAGroupedLongEdgeIsStraight [
 	result := graph computeLayout.
 	route := result routeOf: (graph edges detect: [ :each | each source model = #a and: [ each target model = #c ] ]).
 	self assert: (route points collect: [ :each | each x ] as: Set) size equals: 1
+]
+
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> testALoopMakesRoomBesideItsNode [
+
+	self assert: (self gapBetweenAAndCWith: LmSugiyamaLayout new) >= (LmSugiyamaLayout new nodeGap + LmSugiyamaLayout new loopSize)
 ]
 
 { #category : 'tests - alignment' }
@@ -571,6 +604,16 @@ LmSugiyamaLayoutTest >> testMaximumLayerWidthNarrowsAWideGraph [
 		  yourself)) < (self widthOf: (self binaryTreeOf: 30 @ 20) with: LmSugiyamaLayout new)
 ]
 
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> testNoLoopRoomWithLoopSizeZero [
+
+	self
+		assert: (self gapBetweenAAndCWith: (LmSugiyamaLayout new
+			  loopSize: 0;
+			  yourself))
+		closeTo: LmSugiyamaLayout new nodeGap
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testNoSweepKeepsTheOrderOfTheGraph [
 
@@ -747,6 +790,18 @@ LmSugiyamaLayoutTest >> testSmallerEdgeGapPacksLongEdgesCloser [
 		           edgeGap: 2;
 		           yourself).
 	self assert: narrow < wide
+]
+
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> testTheLoopDoesNotCrossItsNeighbor [
+
+	| graph result c loop |
+	graph := self loopGraph.
+	graph layout: LmSugiyamaLayout new.
+	result := graph computeLayout.
+	c := result boundsOfModel: #c.
+	loop := graph edges detect: [ :each | each isLoop ].
+	(result absoluteWaypointsOf: loop) do: [ :each | self deny: (c containsPoint: each) ]
 ]
 
 { #category : 'tests - groups' }

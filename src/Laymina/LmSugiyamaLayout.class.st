@@ -96,7 +96,8 @@ Class {
 		'groupBlock',
 		'clusters',
 		'edgeGap',
-		'alignment'
+		'alignment',
+		'loopSize'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -409,6 +410,12 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		minimum: 0;
 		help:
 			'Smallest space beside the bends of long edges in a layer (dot''s nodesep for edges, dagre''s edgesep): smaller than the node gap, long edges pack closer.'.
+	(aBuilder number: #loopSize)
+		label: 'Loop size';
+		default: 20;
+		minimum: 0;
+		help:
+			'Room kept beside a node for each of its loops, so that loops do not cross a neighbor (layers as rows only); 0 keeps none.'.
 	(aBuilder number: #maximumLayerWidth)
 		label: 'Maximum layer width';
 		default: 0;
@@ -752,6 +759,15 @@ LmSugiyamaLayout >> keepEdgeOrderIn: aLayering edges: aCollectionOfEdges mapping
 	groups do: [ :each | aLayering keepInOrder: each asArray ]
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> keepLoopRoomIn: aLayering level: aLevel [
+	"Keep room beside each node with loops, loopSize per loop, when layers are rows: the router draws loops on the right of their node, inside the layer (dagre makes room for self-loops the same way). With layers as columns, loops go into the gap between layers."
+
+	(self isVertical and: [ self loopSize > 0 ]) ifFalse: [ ^ self ].
+	(aLevel edges select: [ :each | each isLoop ] thenCollect: [ :each | each source ]) asBag doWithOccurrences: [ :node :count |
+		aLayering loopRoom: self loopSize * count of: node ]
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> layerGap [
 
@@ -788,6 +804,19 @@ LmSugiyamaLayout >> layering [
 LmSugiyamaLayout >> layering: aSymbol [
 
 	layerer := self phaseNamed: aSymbol among: self class layeringChoices
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> loopSize [
+	"Answer the room kept beside a node for each of its loops, as wide as the loops the router draws."
+
+	^ loopSize ifNil: [ 20 ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> loopSize: aNumber [
+
+	loopSize := aNumber
 ]
 
 { #category : 'accessing' }
@@ -893,6 +922,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 		            layers: (self effectiveLayerer layersOf: oriented connections: acyclic)
 		            connections: acyclic.
 	layering edgeGap: self edgeGap.
+	self keepLoopRoomIn: layering level: aLevel.
 	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.

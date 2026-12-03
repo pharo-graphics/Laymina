@@ -72,7 +72,8 @@ Class {
 		'extraGaps',
 		'clusteredLevel',
 		'siblingRanks',
-		'edgeGap'
+		'edgeGap',
+		'loopRooms'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -425,6 +426,22 @@ LmLayering >> level [
 	^ level
 ]
 
+{ #category : 'accessing' }
+LmLayering >> loopRoom: aNumber of: aVertex [
+	"Keep aNumber of room beside aVertex for its loops."
+
+	loopRooms ifNil: [ loopRooms := IdentityDictionary new ].
+	loopRooms at: aVertex put: aNumber
+]
+
+{ #category : 'accessing' }
+LmLayering >> loopRoomOf: aVertex [
+	"Answer the room kept beside aVertex for its loops."
+
+	loopRooms ifNil: [ ^ 0 ].
+	^ loopRooms at: aVertex ifAbsent: [ 0 ]
+]
+
 { #category : 'private' }
 LmLayering >> orderOfParts: anOrderedDictionary positions: aDictionary [
 	"Answer the keys of anOrderedDictionary sorted by the mean position of their vertices, then with the clusters among them in the order of their rank once settled."
@@ -475,10 +492,10 @@ LmLayering >> separateClustersIn: aDictionary gap: aGap [
 
 { #category : 'accessing' }
 LmLayering >> separationBetween: aVertex and: anotherVertex nodeGap: aGap [
-	"Answer the smallest distance between the centers of two neighbors of a layer: half of each width, plus half of the gap each one keeps, aGap for a node, the edge gap for a dummy (dagre's nodesep and edgesep)."
+	"Answer the smallest distance between the centers of two neighbors of a layer: half of each width, plus half of the gap each one keeps, aGap for a node, the edge gap for a dummy (dagre's nodesep and edgesep), plus the room kept for the loops of each (on both sides, as the order of the two is not known here)."
 
 	^ (self extentOf: aVertex) x + (self extentOf: anotherVertex) x + (self gapOf: aVertex nodeGap: aGap)
-	  + (self gapOf: anotherVertex nodeGap: aGap) / 2.0
+	  + (self gapOf: anotherVertex nodeGap: aGap) / 2.0 + (self loopRoomOf: aVertex) + (self loopRoomOf: anotherVertex)
 ]
 
 { #category : 'initialization' }
