@@ -811,7 +811,7 @@ LmSugiyamaLayout >> placeComponent: aLevel [
 
 { #category : 'private' }
 LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
-	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends. aClusteredLevel, when not nil, gives the clusters holding the nodes of aLevel."
+	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends. aClusteredLevel, when not nil, gives the clusters holding the nodes of aLevel: their vertices stay together in each layer, and sibling clusters take one order in all layers."
 
 	| sorted oriented mapping acyclic layering |
 	sorted := aLevel reorderedAs: (nodeOrder value: aLevel nodes).
@@ -827,6 +827,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.
+	layering settleClusterOrder.
 	^ self
 		  placementOf: aLevel
 		  centers: (coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap)

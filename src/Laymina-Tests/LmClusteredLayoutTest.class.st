@@ -82,6 +82,12 @@ LmClusteredLayoutTest >> longEdgesLayering [
 		  connections: #( #( #c #d ) #( #d #e ) #( #c #e ) #( #a #e ) )
 ]
 
+{ #category : 'private' }
+LmClusteredLayoutTest >> modelsOf: aCollection [
+
+	^ aCollection collect: [ :each | each model ] as: Array
+]
+
 { #category : 'tests' }
 LmClusteredLayoutTest >> testAnEdgeIntoAClusterPutsItsTargetInALaterLayer [
 
@@ -175,6 +181,26 @@ LmClusteredLayoutTest >> testGraphExtentEnclosesTheClusters [
 ]
 
 { #category : 'tests - layering' }
+LmClusteredLayoutTest >> testLayerPutInterleavedKeepsTheMembersOfAClusterTogether [
+
+	| layering byModel |
+	layering := self twoBoxesLayering.
+	byModel := [ :model | layering level nodes detect: [ :each | each model = model ] ].
+	layering layerAt: 2 put: (#( #c1 #d1 #c2 #d2 ) collect: byModel).
+	self assert: (self modelsOf: (layering layers at: 2)) equals: #( #c1 #c2 #d1 #d2 )
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testLayerPutPlacesEachClusterWhereItsMembersAreOnAverage [
+
+	| layering byModel |
+	layering := self twoBoxesLayering.
+	byModel := [ :model | layering level nodes detect: [ :each | each model = model ] ].
+	layering layerAt: 2 put: (#( #d1 #c1 #d2 #c2 ) collect: byModel).
+	self assert: (self modelsOf: (layering layers at: 2)) equals: #( #d1 #d2 #c1 #c2 )
+]
+
+{ #category : 'tests - layering' }
 LmClusteredLayoutTest >> testLayeringWithoutClustersHasNoExtraGap [
 
 	| graph level |
@@ -209,6 +235,15 @@ LmClusteredLayoutTest >> testMemberBoundsAreRelativeToTheirCluster [
 	result := (self boxGraphWithClusters: true) computeLayout.
 	box := result absoluteBoundsOfModel: #b.
 	self assert: (result boundsOfModel: #c) equals: ((result absoluteBoundsOfModel: #c) translateBy: box origin negated)
+]
+
+{ #category : 'tests' }
+LmClusteredLayoutTest >> testMembersOfAClusterAreContiguousInTheDrawing [
+
+	| result row |
+	result := self twoBoxesGraph computeLayout.
+	row := #( #c1 #c2 #d1 #d2 ) sorted: [ :x :y | (result absoluteBoundsOfModel: x) left <= (result absoluteBoundsOfModel: y) left ].
+	self assert: ((row first: 2) asSet = #( #c1 #c2 ) asSet or: [ (row first: 2) asSet = #( #d1 #d2 ) asSet ])
 ]
 
 { #category : 'tests - layering' }
@@ -300,6 +335,45 @@ LmClusteredLayoutTest >> testPolylineRouteOfAnEdgeIntoAClusterLeavesItsSourceAnd
 ]
 
 { #category : 'tests' }
+LmClusteredLayoutTest >> testSiblingClustersDoNotOverlapInTheDrawing [
+
+	| result |
+	result := self twoBoxesGraph computeLayout.
+	self deny: ((result absoluteBoundsOfModel: #B) intersects: (result absoluteBoundsOfModel: #D))
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testSiblingClustersTakeOneOrderInEveryLayer [
+
+	| graph layering byModel |
+	graph := self twoBoxesGraph.
+	graph addNode: #c3 extent: 20 @ 10 in: (graph nodeFor: #B).
+	graph addNode: #d3 extent: 20 @ 10 in: (graph nodeFor: #D).
+	graph addEdgeFromModel: #c1 toModel: #c3.
+	graph addEdgeFromModel: #d1 toModel: #d3.
+	layering := self
+		            layeringOf: graph
+		            layers: #( #( #a 1 ) #( #b 1 ) #( #c1 2 ) #( #c2 2 ) #( #d1 2 ) #( #d2 2 ) #( #c3 3 ) #( #d3 3 ) )
+		            connections: #( #( #a #c1 ) #( #a #d2 ) #( #b #d1 ) #( #b #c2 ) #( #c1 #c3 ) #( #d1 #d3 ) ).
+	byModel := [ :model | layering level nodes detect: [ :each | each model = model ] ].
+	layering layerAt: 2 put: (#( #c1 #c2 #d1 #d2 ) collect: byModel).
+	layering layerAt: 3 put: (#( #d3 #c3 ) collect: byModel).
+	layering settleClusterOrder.
+	self assert: (self modelsOf: (layering layers at: 2)) equals: #( #c1 #c2 #d1 #d2 ).
+	self assert: (self modelsOf: (layering layers at: 3)) equals: #( #c3 #d3 )
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testVerticesOfDifferentClustersKeepTheirOrder [
+
+	| layering byModel |
+	layering := self twoBoxesLayering.
+	byModel := [ :model | layering level nodes detect: [ :each | each model = model ] ].
+	self assert: (layering keepsOrderOf: (byModel value: #c2) and: (byModel value: #d1)).
+	self deny: (layering keepsOrderOf: (byModel value: #c1) and: (byModel value: #c2))
+]
+
+{ #category : 'tests' }
 LmClusteredLayoutTest >> testWithoutClustersAnEdgeIntoABoxDoesNotChangeTheLayers [
 
 	| result |
@@ -313,4 +387,30 @@ LmClusteredLayoutTest >> testWithoutClustersThereIsNoCluster [
 	| graph |
 	graph := self boxGraphWithClusters: false.
 	self assert: (graph layout clusteredContainersBelow: graph) isEmpty
+]
+
+{ #category : 'private' }
+LmClusteredLayoutTest >> twoBoxesGraph [
+	"Two nodes a and b above two boxes B (c1, c2) and D (d1, d2), with crossing edges a->c1, a->d2, b->d1, b->c2: crossing reduction alone would interleave the members of B and D."
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	#( #a #b ) do: [ :each | graph addNode: each extent: 20 @ 10 ].
+	#( #( #B #( #c1 #c2 ) ) #( #D #( #d1 #d2 ) ) ) do: [ :each |
+		| box |
+		box := graph addNode: each first extent: 0 @ 0.
+		box padding: 5.
+		each last do: [ :member | graph addNode: member extent: 20 @ 10 in: box ] ].
+	#( #( #a #c1 ) #( #a #d2 ) #( #b #d1 ) #( #b #c2 ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
+{ #category : 'private' }
+LmClusteredLayoutTest >> twoBoxesLayering [
+
+	^ self
+		  layeringOf: self twoBoxesGraph
+		  layers: #( #( #a 1 ) #( #b 1 ) #( #c1 2 ) #( #c2 2 ) #( #d1 2 ) #( #d2 2 ) )
+		  connections: #( #( #a #c1 ) #( #a #d2 ) #( #b #d1 ) #( #b #c2 ) )
 ]

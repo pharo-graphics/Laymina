@@ -26,6 +26,14 @@ LmLayering exampleLayers
    layer 5   f
 ```
 
+- **Contiguous clusters** (step 4 of E11): once told the clusters, `layerAt:put:` gathers the vertices of each cluster in one block, recursively, whatever order a crossing reducer gives: each block goes where its vertices are on average. `keepsOrderOf:and:` forbids swapping two vertices of different clusters, so transposing never splits a block. After crossing reduction, `settleClusterOrder` ranks sibling clusters by the mean relative position of their vertices over all layers and keeps that order in every layer:
+
+```
+   given by a reducer      gathered            settled (B left of D
+   c1 d1 c2 d2             [c1 c2] [d1 d2]     in every layer)
+   d3 c3                   [d3] [c3]           [c3] [d3]
+```
+
 - `crossingCount` counts crossings exactly. Between two layers, the segments are sorted by their upper then lower end; a crossing is then a pair whose lower ends come in the wrong order, counted with an accumulator (Fenwick) tree over the positions of the lower layer, after Barth, Juenger and Mutzel (2004): about E log V per pair of layers instead of E squared.
 
 ## Usage
@@ -47,7 +55,9 @@ Class {
 		'orderedGroups',
 		'groupedSegments',
 		'clusterOf',
-		'extraGaps'
+		'extraGaps',
+		'clusteredLevel',
+		'siblingRanks'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -124,11 +134,34 @@ LmLayering >> addVertex: aVertex extent: aPoint layer: anInteger [
 	(layers at: anInteger) add: aVertex
 ]
 
+{ #category : 'private' }
+LmLayering >> arrange: aSequence under: aCluster positions: aDictionary [
+	"Answer the vertices of aSequence, all held by aCluster (nil for none), ordered as blocks: one per vertex directly held by aCluster, one per subcluster."
+
+	| parts |
+	parts := self partsOf: aSequence under: aCluster.
+	^ (self orderOfParts: parts positions: aDictionary) flatCollect: [ :child |
+		  (self isCluster: child)
+			  ifTrue: [ self arrange: (parts at: child) under: child positions: aDictionary ]
+			  ifFalse: [ { child } ] ]
+]
+
 { #category : 'accessing' }
 LmLayering >> chainOf: aConnection [
 	"Answer the vertices aConnection goes through, from its source to its target."
 
 	^ chains at: aConnection
+]
+
+{ #category : 'private' }
+LmLayering >> childOf: aCluster toward: aVertex [
+	"Answer aVertex when aCluster holds it directly, otherwise the cluster just below aCluster holding it."
+
+	| cluster |
+	cluster := self clusterOf: aVertex.
+	cluster == aCluster ifTrue: [ ^ aVertex ].
+	[ (clusteredLevel clusterOf: cluster) == aCluster ] whileFalse: [ cluster := clusteredLevel clusterOf: cluster ].
+	^ cluster
 ]
 
 { #category : 'clusters' }
@@ -140,15 +173,17 @@ LmLayering >> clusterOf: aVertex [
 
 { #category : 'clusters' }
 LmLayering >> clusters: aClusteredLevel [
-	"Give each vertex the cluster of aClusteredLevel holding it (a dummy, the deepest cluster holding both ends of its edge), and grow the gaps between layers by the padding of the clusters starting or ending there."
+	"Give each vertex the cluster of aClusteredLevel holding it (a dummy, the deepest cluster holding both ends of its edge), grow the gaps between layers by the padding of the clusters starting or ending there, and keep from now on the vertices of each cluster together in every layer."
 
+	clusteredLevel := aClusteredLevel.
 	clusterOf := IdentityDictionary new.
 	level nodes do: [ :each | clusterOf at: each put: (aClusteredLevel clusterOf: each) ].
 	chains do: [ :chain |
 		| cluster |
 		cluster := aClusteredLevel commonClusterOf: chain first and: chain last.
 		2 to: chain size - 1 do: [ :index | clusterOf at: (chain at: index) put: cluster ] ].
-	self growGapsAroundClustersOf: aClusteredLevel
+	self growGapsAroundClustersOf: aClusteredLevel.
+	self putLayersBack
 ]
 
 { #category : 'crossings' }
@@ -187,6 +222,17 @@ LmLayering >> extraGapBelow: aLayerIndex [
 	"Answer the room cluster borders need between the layer at aLayerIndex and the next one, besides the layer gap."
 
 	^ extraGaps ifNil: [ 0 ] ifNotNil: [ extraGaps at: aLayerIndex ifAbsent: [ 0 ] ]
+]
+
+{ #category : 'private' }
+LmLayering >> gathered: anArray [
+	"Answer the vertices of anArray, a layer, with the vertices of each cluster in one block, recursively: each block goes where its vertices are on average, and sibling clusters follow their rank once settled (settleClusterOrder)."
+
+	| positions |
+	clusteredLevel ifNil: [ ^ anArray ].
+	positions := IdentityDictionary new.
+	anArray doWithIndex: [ :each :index | positions at: each put: index ].
+	^ (self arrange: anArray under: nil positions: positions) asArray
 ]
 
 { #category : 'grouping' }
@@ -247,6 +293,12 @@ LmLayering >> inOrder: anArray [
 	^ layer
 ]
 
+{ #category : 'private' }
+LmLayering >> isCluster: anObject [
+
+	^ clusteredLevel clusters identityIncludes: anObject
+]
+
 { #category : 'grouping' }
 LmLayering >> isGrouped: aVertex with: anotherVertex [
 	"Answer whether the segment joining two vertices of consecutive layers belongs to a grouped connection."
@@ -274,16 +326,17 @@ LmLayering >> keepInOrder: aSequenceOfVertices [
 
 { #category : 'ordering' }
 LmLayering >> keepsOrderOf: aVertex and: anotherVertex [
-	"Answer whether aVertex and anotherVertex must keep their order, being kept in order together."
+	"Answer whether aVertex and anotherVertex must keep their order: they are in different clusters, so swapping them would split a cluster, or they are kept in order together."
 
+	(self clusterOf: aVertex) == (self clusterOf: anotherVertex) ifFalse: [ ^ true ].
 	^ (orderedGroups at: aVertex ifAbsent: [ ^ false ]) == (orderedGroups at: anotherVertex ifAbsent: [ ^ false ])
 ]
 
 { #category : 'accessing' }
 LmLayering >> layerAt: anInteger put: aSequence [
-	"Put aSequence as layer anInteger, the vertices kept in order (keepInOrder:) put back in their order."
+	"Put aSequence as layer anInteger, the vertices of each cluster gathered in one block (clusters:), the vertices kept in order (keepInOrder:) put back in their order."
 
-	layers at: anInteger put: (self inOrder: aSequence asArray) asOrderedCollection
+	layers at: anInteger put: (self inOrder: (self gathered: aSequence asArray)) asOrderedCollection
 ]
 
 { #category : 'accessing' }
@@ -299,10 +352,44 @@ LmLayering >> level [
 	^ level
 ]
 
+{ #category : 'private' }
+LmLayering >> orderOfParts: anOrderedDictionary positions: aDictionary [
+	"Answer the keys of anOrderedDictionary sorted by the mean position of their vertices, then with the clusters among them in the order of their rank once settled."
+
+	| keys children clusterSlots |
+	keys := IdentityDictionary new.
+	anOrderedDictionary keysAndValuesDo: [ :child :vertices |
+		keys at: child put: (vertices inject: 0 into: [ :sum :each | sum + (aDictionary at: each) ]) / vertices size ].
+	children := anOrderedDictionary keys asArray sort: [ :a :b | (keys at: a) <= (keys at: b) ].
+	siblingRanks ifNil: [ ^ children ].
+	clusterSlots := (1 to: children size) select: [ :index | self isCluster: (children at: index) ].
+	clusterSlots
+		with:
+		((clusterSlots collect: [ :index | children at: index ] as: Array) sort: [ :a :b | (siblingRanks at: a) <= (siblingRanks at: b) ])
+		do: [ :index :cluster | children at: index put: cluster ].
+	^ children
+]
+
+{ #category : 'private' }
+LmLayering >> partsOf: aSequence under: aCluster [
+	"Answer an OrderedDictionary from each vertex directly held by aCluster, or subcluster of it, to the vertices of aSequence it stands for."
+
+	| parts |
+	parts := OrderedDictionary new.
+	aSequence do: [ :each | (parts at: (self childOf: aCluster toward: each) ifAbsentPut: [ OrderedCollection new ]) add: each ].
+	^ parts
+]
+
 { #category : 'accessing' }
 LmLayering >> predecessorsOf: aVertex [
 
 	^ predecessors at: aVertex
+]
+
+{ #category : 'private' }
+LmLayering >> putLayersBack [
+
+	1 to: layers size do: [ :each | self layerAt: each put: (layers at: each) ]
 ]
 
 { #category : 'initialization' }
@@ -322,6 +409,27 @@ LmLayering >> setLevel: aLevel layers: aDictionary connections: aCollection [
 	layers := (1 to: layerCount) collect: [ :each | OrderedCollection new ].
 	aLevel nodes do: [ :each | self addVertex: each extent: (aLevel extentOf: each) layer: (aDictionary at: each) ].
 	aCollection do: [ :each | self addChainFor: each ]
+]
+
+{ #category : 'clusters' }
+LmLayering >> settleClusterOrder [
+	"Give sibling clusters one order, the same in every layer, so that their rectangles can be side by side: each cluster ranks by the mean relative position of the vertices it holds, in all layers. Called once crossing reduction is over."
+
+	| sums counts |
+	clusteredLevel ifNil: [ ^ self ].
+	sums := IdentityDictionary new.
+	counts := IdentityDictionary new.
+	layers do: [ :layer |
+		layer doWithIndex: [ :vertex :index |
+			| cluster |
+			cluster := self clusterOf: vertex.
+			[ cluster isNil ] whileFalse: [
+				sums at: cluster put: (sums at: cluster ifAbsent: [ 0 ]) + (index - 0.5 / layer size).
+				counts at: cluster put: (counts at: cluster ifAbsent: [ 0 ]) + 1.
+				cluster := clusteredLevel clusterOf: cluster ] ] ].
+	siblingRanks := IdentityDictionary new.
+	sums keysAndValuesDo: [ :cluster :sum | siblingRanks at: cluster put: sum / (counts at: cluster) ].
+	self putLayersBack
 ]
 
 { #category : 'accessing' }
