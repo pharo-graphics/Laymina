@@ -50,6 +50,9 @@ References: U. Brandes, B. Koepf, Fast and simple horizontal coordinate assignme
 Class {
 	#name : 'LmBrandesKoepfCoordinateAssigner',
 	#superclass : 'LmCoordinateAssigner',
+	#instVars : [
+		'alignment'
+	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
 	#tag : 'Layouts-Sugiyama'
@@ -87,6 +90,19 @@ LmBrandesKoepfCoordinateAssigner >> alignToNarrowest: aCollectionOfPlacements of
 		each value keysAndValuesDo: [ :vertex :x | each value at: vertex put: x + shift ] ]
 ]
 
+{ #category : 'accessing' }
+LmBrandesKoepfCoordinateAssigner >> alignment [
+
+	^ alignment ifNil: [ #balanced ]
+]
+
+{ #category : 'accessing' }
+LmBrandesKoepfCoordinateAssigner >> alignment: aSymbol [
+	"Use one run of Brandes and Koepf (#upLeft, #upRight, #downLeft, #downRight: dagre's align UL, UR, DL, DR) instead of balancing the four (#balanced)."
+
+	alignment := aSymbol
+]
+
 { #category : 'private' }
 LmBrandesKoepfCoordinateAssigner >> balance: aCollectionOfXs [
 	"Give each vertex the mean of its two middle x among the four placements."
@@ -102,9 +118,17 @@ LmBrandesKoepfCoordinateAssigner >> balance: aCollectionOfXs [
 
 { #category : 'assigning' }
 LmBrandesKoepfCoordinateAssigner >> centersOf: aLayering nodeGap: aGap layerGap: aLayerGap [
-	"Place the vertices in the four directions of Brandes and Koepf, align the four placements on the narrowest one, and give each vertex the mean of its two middle x; the leftmost border is at 0."
+	"Place the vertices in the four directions of Brandes and Koepf, align the four placements on the narrowest one, and give each vertex the mean of its two middle x; with one alignment chosen, keep only its run. The leftmost border is at 0."
 
 	| placements xs |
+	self alignment = #balanced ifFalse: [
+		xs := (LmBrandesKoepfRun
+			       on: aLayering
+			       gap: aGap
+			       downward: (#( #upLeft #upRight ) includes: self alignment)
+			       leftToRight: (#( #upLeft #downLeft ) includes: self alignment)) xs.
+		self shift: xs toStartAtZeroIn: aLayering.
+		^ self centersFrom: xs of: aLayering layerGap: aLayerGap ].
 	placements := #( true false ) flatCollect: [ :downward |
 		              #( true false ) collect: [ :leftToRight |
 			              leftToRight -> (LmBrandesKoepfRun

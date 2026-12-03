@@ -218,6 +218,29 @@ LmSugiyamaLayoutTest >> testAGroupedLongEdgeIsStraight [
 	self assert: (route points collect: [ :each | each x ] as: Set) size equals: 1
 ]
 
+{ #category : 'tests - alignment' }
+LmSugiyamaLayoutTest >> testAlignmentChangesTheDrawing [
+
+	| left right |
+	left := (self parallelLongEdgesGraph
+		         layout: (LmSugiyamaLayout new
+			          alignment: #upLeft;
+			          yourself);
+		         computeLayout) boundsOfModel: #m.
+	right := (self parallelLongEdgesGraph
+		          layout: (LmSugiyamaLayout new
+			           alignment: #upRight;
+			           yourself);
+		          computeLayout) boundsOfModel: #m.
+	self deny: left equals: right
+]
+
+{ #category : 'tests - alignment' }
+LmSugiyamaLayoutTest >> testAlignmentIsBalancedByDefault [
+
+	self assert: LmSugiyamaLayout new alignment equals: #balanced
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testBottomUpOrientationPutsTargetsAbove [
 

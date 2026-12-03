@@ -48,6 +48,13 @@ LmCoordinateAssigner class >> instanceDefault [
 	^ LmBrandesKoepfCoordinateAssigner new
 ]
 
+{ #category : 'accessing' }
+LmCoordinateAssigner >> alignment: aSymbol [
+	"Only Brandes and Koepf runs in several alignments; other assigners ignore it."
+
+	
+]
+
 { #category : 'private' }
 LmCoordinateAssigner >> centersFrom: aDictionary of: aLayering layerGap: aLayerGap [
 	"Answer the center of each vertex from its x in aDictionary: each layer is as tall as its tallest vertex and aLayerGap below the previous one, plus the room cluster borders need there (LmLayering>>extraGapBelow:); vertices are centered in it."

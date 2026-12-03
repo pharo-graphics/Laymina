@@ -95,7 +95,8 @@ Class {
 		'edgeOrder',
 		'groupBlock',
 		'clusters',
-		'edgeGap'
+		'edgeGap',
+		'alignment'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -466,7 +467,13 @@ LmSugiyamaLayout class >> phaseParametersOn: aBuilder [
 		choices: (self coordinateAssignmentChoices collect: [ :each | each key ]);
 		default: #brandesKoepf;
 		help:
-			'How nodes get their positions in a layer: brandesKoepf keeps long edges straight; simple is more compact, but long edges zigzag.'
+			'How nodes get their positions in a layer: brandesKoepf keeps long edges straight; simple is more compact, but long edges zigzag.'.
+	(aBuilder choice: #alignment)
+		label: 'Alignment';
+		choices: #( #balanced #upLeft #upRight #downLeft #downRight );
+		default: #balanced;
+		help:
+			'Which Brandes-Koepf placement is used (dagre''s align): balanced takes the middle of the four; each other one aligns nodes with their upper or lower neighbors, packed to the left or right. Only for brandesKoepf coordinates.'
 ]
 
 { #category : 'samples' }
@@ -511,6 +518,19 @@ LmSugiyamaLayout class >> sampleSmall [
 	"Answer a small graph that is not a tree: two roots, a node with two parents, a cycle and a loop."
 
 	^ self sampleOn: self notATreeGraph
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> alignment [
+
+	^ alignment ifNil: [ #balanced ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> alignment: aSymbol [
+	"Have the Brandes-Koepf coordinates use one alignment (#upLeft, #upRight, #downLeft, #downRight, as dagre's align) instead of balancing the four (#balanced)."
+
+	alignment := aSymbol
 ]
 
 { #category : 'private' }
@@ -877,6 +897,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.
 	layering settleClusterOrder.
+	coordinateAssigner alignment: self alignment.
 	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
 	layering separateClustersIn: centers gap: nodeGap.
 	^ self

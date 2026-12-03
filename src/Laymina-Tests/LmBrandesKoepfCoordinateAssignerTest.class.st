@@ -14,6 +14,14 @@ LmBrandesKoepfCoordinateAssignerTest >> centersOf: aLayering [
 	^ LmBrandesKoepfCoordinateAssigner new centersOf: aLayering nodeGap: 10 layerGap: 20
 ]
 
+{ #category : 'tests - alignment' }
+LmBrandesKoepfCoordinateAssignerTest >> centersOf: aLayering alignment: aSymbol [
+
+	^ LmBrandesKoepfCoordinateAssigner new
+		  alignment: aSymbol;
+		  centersOf: aLayering nodeGap: 10 layerGap: 20
+]
+
 { #category : 'helpers' }
 LmBrandesKoepfCoordinateAssignerTest >> dummiesOf: aLayering [
 
@@ -28,6 +36,24 @@ LmBrandesKoepfCoordinateAssignerTest >> largeLayering [
 	layering := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleLarge.
 	LmMedianCrossingReducer new reduce: layering sweeps: 8.
 	^ layering
+]
+
+{ #category : 'tests - alignment' }
+LmBrandesKoepfCoordinateAssignerTest >> testAlignmentIsBalancedByDefault [
+
+	self assert: LmBrandesKoepfCoordinateAssigner new alignment equals: #balanced
+]
+
+{ #category : 'tests - alignment' }
+LmBrandesKoepfCoordinateAssignerTest >> testAlignmentsCanDiffer [
+
+	| layering xs |
+	layering := LmLayering instanceWithLongEdge.
+	xs := #( #upLeft #upRight #downLeft #downRight #balanced ) collect: [ :each |
+		      | centers |
+		      centers := self centersOf: layering alignment: each.
+		      layering level nodes collect: [ :node | (centers at: node) x ] ].
+	self assert: xs asSet size > 1
 ]
 
 { #category : 'tests' }
@@ -98,6 +124,34 @@ LmBrandesKoepfCoordinateAssignerTest >> testNeighborsKeepTheirGap [
 			| gap |
 			gap := (centers at: right) x - (centers at: left) x - ((layering extentOf: left) x + (layering extentOf: right) x / 2).
 			self assert: gap >= 9.999 ] ]
+]
+
+{ #category : 'tests - alignment' }
+LmBrandesKoepfCoordinateAssignerTest >> testOneAlignmentGivesTheCentersOfThatRun [
+
+	| layering centers run |
+	layering := LmLayering instanceWithLongEdge.
+	#( #upLeft #upRight #downLeft #downRight ) do: [ :each |
+		centers := self centersOf: layering alignment: each.
+		run := LmBrandesKoepfRun
+			       on: layering
+			       gap: 10
+			       downward: (#( #upLeft #upRight ) includes: each)
+			       leftToRight: (#( #upLeft #downLeft ) includes: each).
+		run := run xs.
+		layering level nodes do: [ :a |
+			layering level nodes do: [ :b | self assert: (centers at: a) x - (centers at: b) x closeTo: (run at: a) - (run at: b) ] ] ]
+]
+
+{ #category : 'tests - alignment' }
+LmBrandesKoepfCoordinateAssignerTest >> testOneAlignmentStartsAtZero [
+
+	| layering centers |
+	layering := LmLayering instanceWithLongEdge.
+	centers := self centersOf: layering alignment: #upRight.
+	self assert: (layering level nodes
+		 inject: Float infinity
+		 into: [ :min :each | min min: (centers at: each) x - ((layering extentOf: each) x / 2) ]) >= 0
 ]
 
 { #category : 'tests' }
