@@ -1,6 +1,13 @@
 "
 I am the root of Laymina layouts: an algorithm placing the sibling nodes of one level. A subclass implements `place:`, which takes an `LmLevel` and answers an `LmPlacement`, and describes itself on the class side with `layoutName`, `description` and `parametersOn:`.
 
+```
+   LmLevel (siblings + edges)  --place:-->  LmPlacement (positions, waypoints)
+      a  b  c                               [a]
+      a->b, a->c                           /   \
+                                         [b]   [c]
+```
+
 ## Examples
 
 ```

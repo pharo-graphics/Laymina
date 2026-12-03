@@ -1,6 +1,14 @@
 "
 I lay out a level by simulating a physical system: nodes repel each other, each edge is a spring, a weak gravity keeps the drawing together, and the motion is damped while the system cools down. After a fixed number of steps, the positions are the layout. See `LmLayout` for what all layouts share.
 
+```
+      a <---> b        nodes repel each other (<--->)
+       \     /         edges are springs (\/\/)
+        \/\/\          a weak gravity pulls toward the
+          c            center; after the steps, where
+                       the nodes rest is the layout
+```
+
 ## Examples
 
 ```

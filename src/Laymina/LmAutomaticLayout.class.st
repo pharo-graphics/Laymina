@@ -1,6 +1,13 @@
 "
 I choose a layout for each level from the shape of its graph, then let it place the level: a user who does not know which layout fits gets a reasonable one, and a compound graph whose parts have different shapes gets a different layout per part. I choose the best bid of my `LmLayoutAdvisor`. See `LmLayout` for what all layouts share.
 
+```
+   level with a tree      -> asks LmLayoutAdvisor -> LmTreeLayout
+   level with a cycle     -> asks LmLayoutAdvisor -> LmSugiyamaLayout
+   level with no edge     -> asks LmLayoutAdvisor -> LmGridLayout
+   each level of a compound graph gets its own choice
+```
+
 ## Examples
 
 ```

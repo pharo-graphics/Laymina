@@ -1,6 +1,14 @@
 "
 I scatter the nodes of a level at random in a square sized for their number and size. A drawing of mine shows nothing by itself: I am the default start of `LmForceLayout` (its `initialLayout`), and a baseline to compare other layouts with. See `LmLayout` for what all layouts share.
 
+```
+   +------------------+     a square sized for the number
+   |  c        a      |     and size of the nodes; the
+   |      e           |     default start of LmForceLayout
+   |  b          d    |
+   +------------------+
+```
+
 ## Examples
 
 ```

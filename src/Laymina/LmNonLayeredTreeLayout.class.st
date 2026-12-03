@@ -1,6 +1,16 @@
 "
 I lay out the edges of a level as a non-layered tidy tree (van der Ploeg): as in `LmTreeLayout`, a parent is centered over its children and neighbor subtrees are packed as close as their outlines allow, but levels are not aligned: each child starts `verticalGap` after its own parent along the depth, so a tall node pushes only its own subtree away from the roots. I share the parameters, orientations and spanning forest of `LmTreeLayout`; see its comment for them.
 
+```
+   layered (LmTreeLayout)         non-layered (me)
+        [r]                             [r]
+     +---+----+                     +---+----+
+   [TALL]    [b]                  [TALL]    [b]
+   [    ]                         [    ]     |
+     |        |                     |       [d]  d follows its own parent,
+    [c]      [d]                   [c]           not the depth of c
+```
+
 ## Examples
 
 ```

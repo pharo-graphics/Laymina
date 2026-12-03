@@ -1,6 +1,16 @@
 "
 I look for an order of the nodes of a level around a circle whose edges, drawn as chords, cross less (GraphDrawing's crossing optimization of its circle layout, whose code is left unfinished). `LmCircleLayout` uses me when its `nodeOrder` is `#fewerCrossings`.
 
+```
+   level order: a b c d          fewer crossings: a b d c
+        a ---- b                       a ---- b
+        | \  / |                       |      |
+        |  \/  |  chords cross         |      |  no crossing
+        |  /\  |                       |      |
+        d ---- c                       c ---- d
+   edges a-c, b-d, a-b, c-d: the reordered circle draws them apart
+```
+
 ## Examples
 
 ```

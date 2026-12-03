@@ -1,6 +1,12 @@
 "
 I put nodes in one column, from top to bottom. See `LmLineLayout`.
 
+```
+   [a]      gap apart, aligned on start, center
+   [bbb]    or end (left, middle, right)
+   [c]
+```
+
 ## Examples
 
 ```

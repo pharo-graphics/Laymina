@@ -1,6 +1,15 @@
 "
 I lay out the edges of a level as a tidy tree (Reingold-Tilford): each parent is centered over its children, and neighbor subtrees are packed as close as their outlines allow. Nodes may have any size. See `LmLayout` for what all layouts share.
 
+```
+                [r]                   a parent centered over
+          +------+------+             its children; subtrees
+         [a]           [b]            packed as close as their
+       +--+--+          |             outlines allow; levels
+      [x]   [y]        [z]            aligned (orientation
+                                      #topDown shown)
+```
+
 ## Examples
 
 ```

@@ -1,6 +1,16 @@
 "
 I put the nodes of a level on one circle, or on an arc of it, in level order or in an order crossing fewer edges (`nodeOrder`), clockwise from `startAngle`. Neighbors are spaced by their sizes, so a large node gets more of the circle than a small one. See `LmLayout` for what all layouts share.
 
+```
+              a
+          h       b        level order, clockwise from
+                           startAngle; a large node gets
+        g           c      more of the circle
+                           (an arc when the span is less
+          f       d        than 360 degrees)
+              e
+```
+
 ## Examples
 
 ```

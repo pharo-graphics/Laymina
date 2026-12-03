@@ -1,6 +1,13 @@
 "
 I am the root of the layouts that combine other layouts: a subclass cuts a level into groups of nodes, places each group with a layout of its choice, and I place the groups with `arrangementLayout`, each group seen as one box enclosing its nodes. See `LmLayout` for what all layouts share.
 
+```
+   level  ->  groups (chosen by a subclass)  ->  arrangement
+   a b c d e   {a b c}   {d e}                  +-------+ +-----+
+               each group placed by its own     | group | | grp |
+               layout, then seen as one box     +-------+ +-----+
+```
+
 ## Examples
 
 ```

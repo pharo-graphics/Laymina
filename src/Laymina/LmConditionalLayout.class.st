@@ -1,6 +1,16 @@
 "
 I lay out the nodes whose model satisfies `condition` with `thenLayout`, the other nodes with `elseLayout`, then place the two groups with `arrangementLayout` (Roassal's conditional layout). A diagram can so show, for instance, the classes in a hierarchy as a tree and the classes alone in a grid. See `LmGroupingLayout` for how groups are arranged.
 
+```
+   condition true  -> thenLayout     condition false -> elseLayout
+     +-----------+                   +-------------+
+     |    [a]    |                   | [x] [y] [z] |
+     |   /   \   |                   | [u] [v]     |
+     |  [b]  [c] |                   +-------------+
+     +-----------+
+   the two groups placed side by side by arrangementLayout
+```
+
 ## Examples
 
 ```

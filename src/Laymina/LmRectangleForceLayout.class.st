@@ -1,6 +1,14 @@
 "
 I am a force layout whose nodes stay inside a rectangle of extent `enclosingExtent` (Roassal's rectangle force layout): its sides push away the nodes coming closer than `wallDistance`, and after each step every node box is moved back inside. See `LmForceLayout` for the simulation.
 
+```
+   +--enclosingExtent-------+
+   |  a ----- b             |    a force layout whose walls push
+   |   \       \            |    away nodes closer than wallDistance;
+   |    c       d       e  -|->  after each step a node outside
+   +------------------------+    is moved back inside
+```
+
 ## Examples
 
 ```

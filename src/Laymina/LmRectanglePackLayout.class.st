@@ -1,6 +1,15 @@
 "
 I pack the nodes of a level tightly, largest first, each where the whole packing stays closest to a rectangle of a given shape (`aspectRatio`, width over height). Edges are ignored. See `LmLayout` for what all layouts share.
 
+```
+   +--------+----+--+
+   | AAAAAA | BB |c |      largest first, each node where the
+   | AAAAAA | BB +--+      packing stays closest to a rectangle
+   +----+---+-+--+         of shape aspectRatio; edges ignored
+   | DD | e   |
+   +----+-----+
+```
+
 ## Examples
 
 ```

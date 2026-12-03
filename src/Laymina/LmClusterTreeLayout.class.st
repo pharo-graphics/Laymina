@@ -1,6 +1,16 @@
 "
 I lay out the edges of a level as a dendrogram: every leaf is on the last level, leaves follow one another in the order of a depth-first walk, and each parent is centered over its first and last child. I share the parameters, orientations and spanning forest of `LmTreeLayout` and only change how nodes are spread along the levels.
 
+```
+                 [r]                  every leaf on the last
+           +------+------+            level, in depth-first
+          [a]           [b]           order; a parent centered
+        +--+--+          |            over its first and last
+       [x]   [y]        [z]           child (a dendrogram)
+        |     |          |
+       [1]   [2]        [3]
+```
+
 ## Examples
 
 ```

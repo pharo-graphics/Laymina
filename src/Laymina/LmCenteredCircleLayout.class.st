@@ -1,6 +1,16 @@
 "
 I put one node of a level in the middle and the others on a circle around it, as `LmCircleLayout` does (see its comment for the circle). By default the middle node is the one with the most neighbors, which suits a graph where one node is joined to most others (a star, a hub and its satellites).
 
+```
+              b
+          a       c
+                           the hub (most neighbors)
+        h     [hub]    d   in the middle, the others
+                           on a circle around it
+          g       e
+              f
+```
+
 ## Examples
 
 ```

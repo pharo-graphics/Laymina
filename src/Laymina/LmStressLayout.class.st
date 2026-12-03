@@ -1,6 +1,13 @@
 "
 I lay out a level so that every pair of nodes is about as far apart as the number of edges on a shortest path between them, times a unit length: the energy of Kamada and Kawai, which counts the error of each pair relative to its ideal distance (stress). I minimize it by stress majorization, which needs no randomness and no temperature: paths come out straight, grids as grids, symmetric graphs symmetric. GraphDrawing (JUNG) uses this layout for small graphs; it complements `LmForceLayout`, which scales to larger ones. See `LmLayout` for what all layouts share.
 
+```
+   graph distance 1 -> 1 unit, 2 -> 2 units:     a --- b --- c
+   each pair as far apart as the shortest              |
+   path between them; a path comes out                d
+   straight, a grid as a grid               a-c: 2 units, a-d: 2 units
+```
+
 ## Examples
 
 ```

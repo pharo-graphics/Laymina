@@ -1,6 +1,14 @@
 "
 I put the nodes of a level one after the other along an axis, in level order, `gap` apart, and align them across the axis on their start, center or end. My subclasses choose the axis: `LmHorizontalLineLayout` makes a row, `LmVerticalLineLayout` a column. See `LmLayout` for what all layouts share.
 
+```
+   axis -->                          alignment across the axis:
+   [a]   [bbb]   [c]                 #start   #center   #end
+   gap apart, in level order         [a][B]   [a]       [a]
+                                        [B]   [B]   [B]
+                                     (a row: top, middle, bottom)
+```
+
 ## Examples
 
 ```

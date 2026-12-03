@@ -1,6 +1,13 @@
 "
 I stand for ""the layout of my parent"": I am the default layout of every `LmNode`, so nodes use the layout of their parent until given their own.
 
+```
+   graph       layout: LmTreeLayout
+     box       layout: me             -> resolves to LmTreeLayout
+       inner   layout: me             -> resolves to LmTreeLayout
+     other     layout: LmGridLayout   -> its own
+```
+
 ## Examples
 
 ```

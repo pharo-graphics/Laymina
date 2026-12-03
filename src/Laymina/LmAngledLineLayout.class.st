@@ -1,6 +1,14 @@
 "
 I put the nodes of a level one after the other along a line at any angle, in level order: 0 goes right, 90 down, 45 down and to the right. `LmHorizontalLineLayout` and `LmVerticalLineLayout` are the two usual angles, with an alignment across the line that I do not have.
 
+```
+   angle 0:  [a] [b] [c] [d]       angle 45:  [a]
+                                              [b]
+   angle 90:  [a]                                 [c]
+              [b]                                     [d]
+              [c]
+```
+
 ## Examples
 
 ```

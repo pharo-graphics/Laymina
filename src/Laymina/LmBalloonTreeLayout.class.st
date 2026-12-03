@@ -1,6 +1,14 @@
 "
 I draw the edges of a level as a tree where the children of each node are on a ring around it and each subtree fits in a circle of its own, a balloon (GraphDrawing and Prefuse's balloon tree). Unlike `LmRadialTreeLayout`, which puts each depth on one ring around the root, the rings are local: a subtree keeps its shape wherever it goes. See `LmForestLayout` for how a graph that is not a tree is cut into a spanning forest.
 
+```
+            c1   c2               each subtree fits in its own
+              \ /                 circle, its children on a
+       c6 -- [p] -- c3            ring around its root:
+              / \
+            c5   c4 -- (g1 g2)    c4 carries its own balloon
+```
+
 ## Examples
 
 ```

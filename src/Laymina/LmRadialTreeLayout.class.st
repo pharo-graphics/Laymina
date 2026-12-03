@@ -1,6 +1,15 @@
 "
 I lay out the edges of a level as a tree drawn around a center: the root is at the center, and each level of the tree is a ring around it. With `alignLeaves`, every leaf is on the outer ring (a radial dendrogram). See `LmLayout` for what all layouts share.
 
+```
+              x   y
+               \ /             the root at the center,
+          b --  a  -- c        depth 1 on the first ring,
+               [r]             depth 2 on the second,
+                 \             and so on; with alignLeaves
+                  d -- z       every leaf on the outer ring
+```
+
 ## Examples
 
 ```

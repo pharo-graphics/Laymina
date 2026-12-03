@@ -1,6 +1,13 @@
 "
 I am the root of the layouts drawing a spanning forest of a level: `LmTreeLayout`, `LmClusterTreeLayout`, `LmNonLayeredTreeLayout` and `LmRadialTreeLayout`. I hold what decides the shape of the forest, in which direction the edges are followed (`edgeDirection`), which predecessor a node hangs under (`parents`) and in which order roots and siblings come (`childrenSortBlock:`), and I build the forest with `forestOf:` (see `LmSpanningForest`). My subclasses decide where its nodes go. See `LmLayout` for what all layouts share.
 
+```
+   level (not a tree)          spanning forest           drawn by a subclass
+   a -> b, a -> c, b -> c      a -> b, a -> c (b -> c    tree, cluster tree,
+   d -> e                      dropped: c has a parent)  radial or non-layered
+                               d -> e                    tree, one per root
+```
+
 ## Examples
 
 ```

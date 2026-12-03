@@ -1,6 +1,13 @@
 "
 I put the nodes of a level on an oval, in level order: I place them on a circle as `LmCircleLayout` does (see its comment), then stretch it across or down to `aspectRatio`, the width of the oval divided by its height.
 
+```
+   circle (LmCircleLayout)     stretched to aspectRatio 2
+          a                            a
+       d     b              d                     b
+          c                            c
+```
+
 ## Examples
 
 ```

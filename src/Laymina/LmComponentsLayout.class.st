@@ -1,6 +1,18 @@
 "
 I lay out each connected component of a level with one layout (`componentLayout`), then place the components with another layout (`arrangementLayout`), each component seen as one box enclosing its nodes. A graph made of several unrelated parts can so get, for instance, a tree per part and a flow of trees. See `LmGroupingLayout` for how the components are arranged.
 
+```
+   components:  {a-b-c}  {d-e}  {f}
+
+   each laid out with componentLayout, then placed as boxes
+   with arrangementLayout:
+     +-------+   +-----+   +---+
+     | a     |   | d   |   | f |
+     | |\    |   | |   |   +---+
+     | b c   |   | e   |
+     +-------+   +-----+
+```
+
 ## Examples
 
 ```

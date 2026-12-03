@@ -1,6 +1,15 @@
 "
 I fill a rectangle of a given `extent` with the nodes of a container and all the nodes below them: each node gets an area proportional to its weight, and the children of a node share its box, inside its padding (squarified treemap). Edges are ignored for placement, and hidden unless `showEdges` is set. See `LmLayout` for what all layouts share.
 
+```
+   +-------------------+---------+     each node gets an area
+   | A (weight 6)      | B (3)   |     proportional to its
+   |  +-----+-------+  |         |     weight; children share
+   |  | a1  |  a2   |  +---------+     the box of their parent,
+   |  +-----+-------+  | C (1)   |     inside its padding
+   +-------------------+---------+
+```
+
 ## Examples
 
 ```

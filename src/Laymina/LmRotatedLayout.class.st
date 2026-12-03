@@ -1,6 +1,14 @@
 "
 I turn the placement of another layout, `layout`, by `angle` degrees counter-clockwise, so that any layout can fill in any direction: a flow turned by 180 degrees fills its rows from right to left, by 90 degrees its columns from bottom to top, by 30 degrees its rows rise to the right. Nodes are not turned: they keep their extent and stay upright. I am Laymina's answer to the `angle:` of every Telescope layout. See `LmLayout` for what all layouts share.
 
+```
+   layout (a flow)      angle 180            angle 90
+   [1] [2] [3]          [3] [2] [1]          [3]
+   [4] [5]                  [5] [4]          [2] [5]
+                                             [1] [4]
+   nodes keep their extent and stay upright
+```
+
 ## Examples
 
 ```

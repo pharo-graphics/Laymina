@@ -1,6 +1,14 @@
 "
 I put the nodes of a level in lines, in level order: rows filled from left to right and stacked downward, or columns filled from top to bottom and stacked rightward (`direction`). A line is wrapped after `nodesPerLine` nodes when it is positive (cells), otherwise before the next node would make it longer than the line length: `maximumLength`, or, when `aspectRatio` is positive, the length that brings the whole block closest to that width divided by height. Nodes are aligned across their line, or stretched to its thickness (`alignment`). Every second line may run backward (`lineOrder`), as a snake. See `LmLayout` for what all layouts share.
 
+```
+   direction #rows               lineOrder #alternate (snake)
+   [1] [2] [3] [4]               [1] [2] [3] [4]
+   [5] [6] [7] [8]   wrap at     [8] [7] [6] [5]
+   [9] [10]          maximum-    [9] [10]
+                     Length, nodesPerLine or aspectRatio
+```
+
 ## Examples
 
 ```

@@ -1,6 +1,15 @@
 "
 I put the nodes of a level in rows and columns, in level order, row after row, each node aligned in its cell (centered by default). A column is as wide as its widest node and a row as tall as its tallest node. I am the default layout of a graph. See `LmLayout` for what all layouts share.
 
+```
+   +-----+---+--------+      level order, row after row
+   |  a  | b |   c    |      a column as wide as its
+   +-----+---+--------+      widest node, a row as tall
+   | ddd | e |   f    |      as its tallest; each node
+   |     |   |        |      aligned in its cell
+   +-----+---+--------+
+```
+
 ## Examples
 
 ```
