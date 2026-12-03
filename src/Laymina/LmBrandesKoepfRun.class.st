@@ -260,9 +260,9 @@ LmBrandesKoepfRun >> rightmostOf: aBlock before: someRightBlocks in: xs [
 
 { #category : 'private - compaction' }
 LmBrandesKoepfRun >> separationBetween: aVertex and: anotherVertex [
-	"Answer the smallest distance between the centers of two neighbors of a layer: half of each width plus the gap."
+	"Answer the smallest distance between the centers of two neighbors of a layer, as the layering counts it (node and edge gaps)."
 
-	^ (layering extentOf: aVertex) x + (layering extentOf: anotherVertex) x / 2.0 + gap
+	^ layering separationBetween: aVertex and: anotherVertex nodeGap: gap
 ]
 
 { #category : 'initialization' }

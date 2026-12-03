@@ -146,6 +146,18 @@ LmSugiyamaLayoutTest >> layersOf: aGraph with: aLayerer [
 			  yourself ]
 ]
 
+{ #category : 'tests - edge gap' }
+LmSugiyamaLayoutTest >> middleLayerWidthWith: aLayout [
+	"Answer the distance between the outermost bends of the long edges."
+
+	| graph result xs |
+	graph := self parallelLongEdgesGraph.
+	graph layout: aLayout.
+	result := graph computeLayout.
+	xs := (graph edges flatCollect: [ :each | result absoluteWaypointsOf: each ]) collect: [ :each | each x ].
+	^ xs max - xs min
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> outgoingGraph [
 	"r adds its edge to b before its edge to a; s, left of r, also points to a, so crossing reduction puts a left of b."
@@ -166,6 +178,20 @@ LmSugiyamaLayoutTest >> pairwiseCrossingCountBelow: anIndex of: aLayering [
 	segments doWithIndex: [ :segment :index |
 		count := count + ((segments allButFirst: index) count: [ :other | self does: segment cross: other ]) ].
 	^ count
+]
+
+{ #category : 'tests - edge gap' }
+LmSugiyamaLayoutTest >> parallelLongEdgesGraph [
+	"Top nodes t1, t2, t3 joined to bottom nodes b1, b2, b3 both directly and through a middle node m: the direct edges are long and go through three dummies beside m."
+
+	| graph |
+	graph := LmGraph new.
+	#( #t1 #t2 #t3 #m #b1 #b2 #b3 ) do: [ :each | graph addNode: each extent: 20 @ 10 ].
+	#( #( #t1 #b1 ) #( #t2 #b2 ) #( #t3 #b3 ) ) do: [ :each |
+		graph addEdgeFromModel: each first toModel: #m.
+		graph addEdgeFromModel: #m toModel: each last.
+		graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
 ]
 
 { #category : 'helpers' }
@@ -306,6 +332,22 @@ LmSugiyamaLayoutTest >> testDepthFirstCycleRemoverReversesTwoEdgesToBreakTwoCycl
 	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #a ) #( #b #d ) #( #d #a ) ).
 	mapping := LmDepthFirstCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
 	self assert: (self reversedIn: mapping) size equals: 2
+]
+
+{ #category : 'tests - edge gap' }
+LmSugiyamaLayoutTest >> testEdgeGapIsTheNodeGapByDefault [
+
+	self assert: LmSugiyamaLayout new edgeGap equals: LmSugiyamaLayout new nodeGap
+]
+
+{ #category : 'tests - edge gap' }
+LmSugiyamaLayoutTest >> testEdgeGapSeparatesTwoDummies [
+
+	| layering dummy |
+	layering := LmLayering instanceWithLongEdge.
+	layering edgeGap: 4.
+	dummy := (layering layers flatCollect: [ :each | each ]) detect: [ :each | each isKindOf: LmDummyVertex ].
+	self assert: (layering separationBetween: dummy and: dummy nodeGap: 30) equals: 4
 ]
 
 { #category : 'tests - edge order' }
@@ -516,6 +558,17 @@ LmSugiyamaLayoutTest >> testNoSweepKeepsTheOrderOfTheGraph [
 	self assert: (result boundsOfModel: #b1) left < (result boundsOfModel: #b2) left
 ]
 
+{ #category : 'tests - edge gap' }
+LmSugiyamaLayoutTest >> testNodeAndDummyAreSeparatedByHalfOfEachGap [
+
+	| layering node dummy |
+	layering := LmLayering instanceWithLongEdge.
+	layering edgeGap: 4.
+	node := layering level nodes first.
+	dummy := (layering layers flatCollect: [ :each | each ]) detect: [ :each | each isKindOf: LmDummyVertex ].
+	self assert: (layering separationBetween: node and: dummy nodeGap: 30) equals: 20 / 2 + 15 + 2
+]
+
 { #category : 'tests - groups' }
 LmSugiyamaLayoutTest >> testNodesOfAGroupAreAligned [
 
@@ -660,6 +713,17 @@ LmSugiyamaLayoutTest >> testShortEdgesLayererStartsAtLayerOne [
 	level := LmLevel childrenOf: graph.
 	layers := LmShortEdgesLayerer new layersOf: level connections: level connections.
 	self assert: (layers values inject: layers values first into: [ :min :each | min min: each ]) equals: 1
+]
+
+{ #category : 'tests - edge gap' }
+LmSugiyamaLayoutTest >> testSmallerEdgeGapPacksLongEdgesCloser [
+
+	| wide narrow |
+	wide := self middleLayerWidthWith: LmSugiyamaLayout new.
+	narrow := self middleLayerWidthWith: (LmSugiyamaLayout new
+		           edgeGap: 2;
+		           yourself).
+	self assert: narrow < wide
 ]
 
 { #category : 'tests - groups' }

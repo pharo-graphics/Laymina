@@ -71,7 +71,8 @@ Class {
 		'clusterOf',
 		'extraGaps',
 		'clusteredLevel',
-		'siblingRanks'
+		'siblingRanks',
+		'edgeGap'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -263,6 +264,13 @@ LmLayering >> crossingCountBelow: anInteger [
 ]
 
 { #category : 'accessing' }
+LmLayering >> edgeGap: aNumber [
+	"Use aNumber instead of the node gap beside dummy vertices (nil: the node gap)."
+
+	edgeGap := aNumber
+]
+
+{ #category : 'accessing' }
 LmLayering >> extentOf: aVertex [
 
 	^ extents at: aVertex
@@ -290,6 +298,14 @@ LmLayering >> fillClusterSpans: aDictionary [
 				filler := LmDummyVertex new.
 				self addVertex: filler extent: 0 @ 0 layer: layer.
 				clusterOf at: filler put: cluster ] ] ]
+]
+
+{ #category : 'private' }
+LmLayering >> gapOf: aVertex nodeGap: aGap [
+
+	^ (aVertex isKindOf: LmDummyVertex)
+		  ifTrue: [ edgeGap ifNil: [ aGap ] ]
+		  ifFalse: [ aGap ]
 ]
 
 { #category : 'private' }
@@ -455,6 +471,14 @@ LmLayering >> separateClustersIn: aDictionary gap: aGap [
 
 	clusteredLevel ifNil: [ ^ self ].
 	(LmClusterSeparation layering: self centers: aDictionary gap: aGap) run
+]
+
+{ #category : 'accessing' }
+LmLayering >> separationBetween: aVertex and: anotherVertex nodeGap: aGap [
+	"Answer the smallest distance between the centers of two neighbors of a layer: half of each width, plus half of the gap each one keeps, aGap for a node, the edge gap for a dummy (dagre's nodesep and edgesep)."
+
+	^ (self extentOf: aVertex) x + (self extentOf: anotherVertex) x + (self gapOf: aVertex nodeGap: aGap)
+	  + (self gapOf: anotherVertex nodeGap: aGap) / 2.0
 ]
 
 { #category : 'initialization' }

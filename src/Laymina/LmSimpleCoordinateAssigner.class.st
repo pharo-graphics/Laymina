@@ -81,17 +81,18 @@ LmSimpleCoordinateAssigner >> align: aLayer toward: aBlock separation: aSeparati
 
 { #category : 'assigning' }
 LmSimpleCoordinateAssigner >> centersOf: aLayering nodeGap: aGap layerGap: aLayerGap [
-	"Answer an IdentityDictionary mapping each vertex of aLayering to its center. Layers are rows from top to bottom; within a row the order of the layering is kept, with at least aGap between neighbors. A few passes move each vertex toward the mean of its neighbors in the adjacent row."
+	"Answer an IdentityDictionary mapping each vertex of aLayering to its center. Layers are rows from top to bottom; within a row the order of the layering is kept, with at least the gap the layering asks between neighbors. A few passes move each vertex toward the mean of its neighbors in the adjacent row."
 
 	| xs separation |
 	xs := IdentityDictionary new.
 	aLayering layers do: [ :each |
-		self
-			pack: each
-			of: aLayering
-			gap: aGap
-			into: xs ].
-	separation := [ :left :right | (aLayering extentOf: left) x + (aLayering extentOf: right) x / 2.0 + aGap ].
+		each ifNotEmpty: [
+			self
+				pack: each
+				of: aLayering
+				gap: aGap
+				into: xs ] ].
+	separation := [ :left :right | aLayering separationBetween: left and: right nodeGap: aGap ].
 	4 timesRepeat: [
 		2 to: aLayering layers size do: [ :each |
 			self
@@ -110,13 +111,14 @@ LmSimpleCoordinateAssigner >> centersOf: aLayering nodeGap: aGap layerGap: aLaye
 
 { #category : 'private' }
 LmSimpleCoordinateAssigner >> pack: aLayer of: aLayering gap: aGap into: aDictionary [
-	"Put the vertices of aLayer side by side from 0."
+	"Put the vertices of aLayer side by side from 0, as close as the layering allows (node and edge gaps)."
 
-	| x |
-	x := 0.
-	aLayer do: [ :each |
-		| width |
-		width := (aLayering extentOf: each) x.
-		aDictionary at: each put: x + (width / 2.0).
-		x := x + width + aGap ]
+	| x previous |
+	x := (aLayering extentOf: aLayer first) x / 2.0.
+	aDictionary at: aLayer first put: x.
+	previous := aLayer first.
+	aLayer allButFirstDo: [ :each |
+		x := x + (aLayering separationBetween: previous and: each nodeGap: aGap).
+		aDictionary at: each put: x.
+		previous := each ]
 ]

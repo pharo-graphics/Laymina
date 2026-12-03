@@ -94,7 +94,8 @@ Class {
 		'maximumLayerWidth',
 		'edgeOrder',
 		'groupBlock',
-		'clusters'
+		'clusters',
+		'edgeGap'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -400,7 +401,13 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		label: 'Node gap';
 		default: 20;
 		minimum: 0;
-		help: 'Smallest space between two neighbors of a layer, edge bends included.'.
+		help: 'Smallest space between two nodes of a layer.'.
+	(aBuilder number: #edgeGap)
+		label: 'Edge gap';
+		default: 20;
+		minimum: 0;
+		help:
+			'Smallest space beside the bends of long edges in a layer (dot''s nodesep for edges, dagre''s edgesep): smaller than the node gap, long edges pack closer.'.
 	(aBuilder number: #maximumLayerWidth)
 		label: 'Maximum layer width';
 		default: 0;
@@ -633,6 +640,19 @@ LmSugiyamaLayout >> cycleRemover: aPhase [
 ]
 
 { #category : 'accessing' }
+LmSugiyamaLayout >> edgeGap [
+	"Answer the smallest space beside the bends of long edges in a layer: the node gap unless set."
+
+	^ edgeGap ifNil: [ nodeGap ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> edgeGap: aNumber [
+
+	edgeGap := aNumber
+]
+
+{ #category : 'accessing' }
 LmSugiyamaLayout >> edgeOrder [
 
 	^ edgeOrder
@@ -852,6 +872,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 		            level: oriented
 		            layers: (self effectiveLayerer layersOf: oriented connections: acyclic)
 		            connections: acyclic.
+	layering edgeGap: self edgeGap.
 	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.
