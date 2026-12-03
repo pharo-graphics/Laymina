@@ -192,6 +192,14 @@ LmBlocGraphBuilder class >> exampleConditional [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleFocus [
+	"Around a focus: the first class in the middle, the others on the ring of their distance from it."
+
+	<example>
+	^ self open: self instanceFocus titled: 'Laymina: around a focus'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForce [
 	"Force layout: a ring of twelve numbers with two chords."
 
@@ -687,6 +695,14 @@ LmBlocGraphBuilder class >> instanceConditional [
 	builder nodes: classes.
 	builder edgesFrom: #superclass.
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceFocus [
+	"A builder on the medium sample laid out around its first class."
+
+	<sampleInstance>
+	^ self on: LmFocusLayout sampleMedium
 ]
 
 { #category : 'instances' }

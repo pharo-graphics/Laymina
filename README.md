@@ -68,7 +68,7 @@ space show
 
 ### Layouts
 
-Automatic, balloon tree, circle, circle around a node, cluster tree (dendrogram), components, concentric rings ranked by a value, conditional, flow, force, force in a rectangle, grid, horizontal and vertical lines, indented tree, layered (Sugiyama), line at an angle, mind map, non-layered tree, oval, radial tree, random, rectangle packing, stress (Kamada-Kawai), tree (Reingold-Tilford) and treemap.
+Around a focus node, automatic, balloon tree, circle, circle around a node, cluster tree (dendrogram), components, concentric rings ranked by a value, conditional, flow, force, force in a rectangle, grid, horizontal and vertical lines, indented tree, layered (Sugiyama), line at an angle, mind map, non-layered tree, oval, radial tree, random, rectangle packing, stress (Kamada-Kawai), tree (Reingold-Tilford) and treemap.
 
 Any node holding other nodes is a box with a layout of its own (`LmNode>>layout:`), so layouts nest at any depth; a box may also inherit the layout of its parent. The class comment of each layout explains its parameters, its design and the references it follows.
 

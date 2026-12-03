@@ -89,16 +89,23 @@ LmConcentricLayout class >> parametersOn: aBuilder [
 		default: 20;
 		minimum: 0;
 		help: 'Space between the nodes of two neighbor rings.'.
-	(aBuilder number: #levelWidth)
-		label: 'Level width';
-		default: 0;
-		minimum: 0;
-		help: 'Range of values one ring takes, from the value of its first node down; 0 for a quarter of the largest value.'.
+	self valueParametersOn: aBuilder.
 	(aBuilder boolean: #equidistant)
 		label: 'Equidistant';
 		default: false;
 		help:
 			'Space the rings evenly, so that values read as distances from the center; otherwise each ring is as close to the previous one as its nodes allow.'
+]
+
+{ #category : 'describing' }
+LmConcentricLayout class >> valueParametersOn: aBuilder [
+	"Describe how values make rings."
+
+	(aBuilder number: #levelWidth)
+		label: 'Level width';
+		default: 0;
+		minimum: 0;
+		help: 'Range of values one ring takes, from the value of its first node down; 0 for a quarter of the largest value.'
 ]
 
 { #category : 'accessing' }
