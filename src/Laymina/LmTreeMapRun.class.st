@@ -61,7 +61,11 @@ LmTreeMapRun class >> on: aContainer layout: aTreeMapLayout [
 LmTreeMapRun >> bounds [
 	"Fill the content of my container, inside its padding, then each node with children inside its own padding; answer the bounds of every node, relative to its parent."
 
-	self fill: container in: (container padding asPoint extent: layout extent) origin: 0 @ 0.
+	self
+		fill: container
+		in: (container padding asPoint extent: layout extent)
+		origin: 0 @ 0
+		depth: 0.
 	^ bounds
 ]
 
@@ -73,16 +77,38 @@ LmTreeMapRun >> contentOf: aNode in: aBox [
 ]
 
 { #category : 'private' }
-LmTreeMapRun >> fill: aContainer in: aRectangle origin: aPoint [
-	"Share aRectangle among the children of aContainer, whose top-left corner is at aPoint; both are in the coordinates of my container."
+LmTreeMapRun >> fill: aContainer in: aRectangle origin: aPoint depth: anInteger [
+	"Share aRectangle among the children of aContainer, whose top-left corner is at aPoint and which is anInteger deep under my container; both are in the coordinates of my container."
 
 	| boxes |
-	boxes := self squarify: aContainer children in: aRectangle.
+	boxes := self tile: aContainer children in: aRectangle depth: anInteger.
 	aContainer children do: [ :each |
 		| box |
 		box := boxes at: each.
 		bounds at: each put: (box translateBy: aPoint negated).
-		each isLeaf ifFalse: [ self fill: each in: (self contentOf: each in: box) origin: box origin ] ]
+		each isLeaf ifFalse: [
+			self
+				fill: each
+				in: (self contentOf: each in: box)
+				origin: box origin
+				depth: anInteger + 1 ] ]
+]
+
+{ #category : 'private' }
+LmTreeMapRun >> lay: aCollectionOfNodes along: isHorizontal in: aRectangle into: aDictionary [
+	"Cut aRectangle into one box per node, in order, by weight: side by side when isHorizontal, stacked from top to bottom otherwise."
+
+	| total start |
+	total := aCollectionOfNodes inject: 0 into: [ :sum :each | sum + (self weightOf: each) ].
+	start := 0.
+	aCollectionOfNodes do: [ :each |
+		| share |
+		share := (self weightOf: each) / total.
+		aDictionary at: each put: (isHorizontal
+			 ifTrue: [ aRectangle left + (start * aRectangle width) @ aRectangle top extent: share * aRectangle width @ aRectangle height ]
+			 ifFalse: [
+			 aRectangle left @ (aRectangle top + (start * aRectangle height)) extent: aRectangle width @ (share * aRectangle height) ]).
+		start := start + share ]
 ]
 
 { #category : 'private' }
@@ -164,14 +190,75 @@ LmTreeMapRun >> should: aStrip take: aNode along: aNumber scale: aScale [
 ]
 
 { #category : 'private' }
-LmTreeMapRun >> squarify: aCollectionOfNodes in: aRectangle [
-	"Answer a box for each node, sharing aRectangle by weight; a node of weight 0 gets an empty box."
+LmTreeMapRun >> split: aCollectionOfNodes in: aRectangle into: aDictionary [
+	"Cut the nodes, in order, where their weights come closest to two halves, cut aRectangle across its longer side by the weights of the two parts, and go on in each part (d3's treemapBinary)."
 
-	| boxes heavy |
+	| nodeWeights total running cut best share |
+	aCollectionOfNodes size = 1 ifTrue: [ ^ aDictionary at: aCollectionOfNodes first put: aRectangle ].
+	nodeWeights := aCollectionOfNodes collect: [ :each | self weightOf: each ].
+	total := nodeWeights sum.
+	running := 0.
+	best := Float infinity.
+	cut := 1.
+	1 to: nodeWeights size - 1 do: [ :index |
+		running := running + (nodeWeights at: index).
+		(running - (total / 2)) abs < best ifTrue: [
+			best := (running - (total / 2)) abs.
+			cut := index ] ].
+	share := (nodeWeights first: cut) sum / total.
+	aRectangle width >= aRectangle height
+		ifTrue: [
+			self
+				split: (aCollectionOfNodes first: cut)
+				in: (aRectangle origin extent: share * aRectangle width @ aRectangle height)
+				into: aDictionary.
+			self
+				split: (aCollectionOfNodes allButFirst: cut)
+				in: (aRectangle left + (share * aRectangle width) @ aRectangle top corner: aRectangle corner)
+				into: aDictionary ]
+		ifFalse: [
+			self
+				split: (aCollectionOfNodes first: cut)
+				in: (aRectangle origin extent: aRectangle width @ (share * aRectangle height))
+				into: aDictionary.
+			self
+				split: (aCollectionOfNodes allButFirst: cut)
+				in: (aRectangle left @ (aRectangle top + (share * aRectangle height)) corner: aRectangle corner)
+				into: aDictionary ]
+]
+
+{ #category : 'private' }
+LmTreeMapRun >> tile: aCollectionOfNodes in: aRectangle depth: anInteger [
+	"Answer a box for each node, sharing aRectangle by weight with the tiling of my layout; a node of weight 0 gets an empty box."
+
+	| boxes heavy tiling |
 	boxes := IdentityDictionary new.
 	aCollectionOfNodes do: [ :each | boxes at: each put: (aRectangle origin extent: 0 @ 0) ].
 	heavy := aCollectionOfNodes select: [ :each | (self weightOf: each) > 0 ].
-	(heavy isEmpty or: [ aRectangle area <= 0 ]) ifFalse: [ self lay: heavy inStripsOf: aRectangle into: boxes ].
+	(heavy isEmpty or: [ aRectangle area <= 0 ]) ifTrue: [ ^ boxes ].
+	tiling := layout tiling.
+	tiling = #sliceDice ifTrue: [
+		tiling := anInteger odd
+			          ifTrue: [ #slice ]
+			          ifFalse: [ #dice ] ].
+	tiling = #slice ifTrue: [
+		self
+			lay: heavy
+			along: false
+			in: aRectangle
+			into: boxes.
+		^ boxes ].
+	tiling = #dice ifTrue: [
+		self
+			lay: heavy
+			along: true
+			in: aRectangle
+			into: boxes.
+		^ boxes ].
+	tiling = #binary ifTrue: [
+		self split: heavy in: aRectangle into: boxes.
+		^ boxes ].
+	self lay: heavy inStripsOf: aRectangle into: boxes.
 	^ boxes
 ]
 

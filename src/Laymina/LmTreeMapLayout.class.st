@@ -1,5 +1,5 @@
 "
-I fill a rectangle of a given `extent` with the nodes of a container and all the nodes below them: each node gets an area proportional to its weight, and the children of a node share its box, inside its padding (squarified treemap). Edges are ignored for placement, and hidden unless `showEdges` is set. See `LmLayout` for what all layouts share.
+I fill a rectangle of a given `extent` with the nodes of a container and all the nodes below them: each node gets an area proportional to its weight, and the children of a node share its box, inside its padding, cut by my `tiling` (squarified by default). Edges are ignored for placement, and hidden unless `showEdges` is set. See `LmLayout` for what all layouts share.
 
 ```
    +-------------------+---------+     each node gets an area
@@ -24,12 +24,13 @@ LmBlocGraphBuilder exampleTreeMap
 - **The padding of a node is its inset**: its children fill its box inside its padding, which leaves room for its label.
 - **Weights are given for leaves only**, by a block on their model (`weight:`, 1 by default); a node with children weighs the sum of their weights, so the areas always add up.
 - **Edges are hidden by default** (`showsEdges`): the nesting already shows the hierarchy, and edges drawn across the boxes only clutter it. `LmLayoutEngine` neither routes the edges between my nodes nor puts them in the result.
+- **Tilings follow d3** (`tiling:`): `#squarify` (Bruls, Huizing and van Wijk; the heaviest first, boxes close to squares), `#slice`, `#dice`, `#sliceDice` (dice at the top, then alternating with depth) and `#binary` (halves by weight, cutting the longer side). All but `#squarify` keep the order of the children, so a reader can find a node by its place; squarify gives the most readable boxes.
 - I cannot place a level for another layout (`LmComponentsLayout`): `place:` signals an error, and the layout editor of the studio does not offer me there.
 
 ## Usage
 
 1. Users create me (`LmTreeMapLayout new`), set my extent and weight block, and give me to a container with `LmNodeContainer>>layout:`, usually the graph.
-2. My parameters, described by `parameters`: `extent` (600 @ 400), the width and height the nodes fill; `showEdges` (false), whether the edges between my nodes are drawn. `weight:` is not a parameter: a block cannot be edited in a form.
+2. My parameters, described by `parameters`: `extent` (600 @ 400), the width and height the nodes fill; `tiling` (#squarify); `showEdges` (false), whether the edges between my nodes are drawn. `weight:` is not a parameter: a block cannot be edited in a form.
 3. `LmLayoutEngine>>layOut:` sends me `boundsOfDescendantsOf:`, which an `LmTreeMapRun` computes. The container then takes my extent and its padding around it.
 4. `LmBlocGraphBuilder>>place:` gives the leaf elements the extents I computed.
 
@@ -44,7 +45,8 @@ Class {
 	#instVars : [
 		'extent',
 		'weight',
-		'showEdges'
+		'showEdges',
+		'tiling'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -92,6 +94,12 @@ LmTreeMapLayout class >> parametersOn: aBuilder [
 		label: 'Extent';
 		default: 600 @ 400;
 		help: 'Width and height of the rectangle the nodes fill.'.
+	(aBuilder choice: #tiling)
+		label: 'Tiling';
+		choices: #( #squarify #slice #dice #sliceDice #binary );
+		default: #squarify;
+		help:
+			'How children share the box of their parent: squarify makes boxes close to squares; slice stacks them, dice puts them side by side, sliceDice alternates the two with depth, binary cuts halves by weight; all but squarify keep the order of the children.'.
 	(aBuilder boolean: #showEdges)
 		label: 'Show edges';
 		default: false;
@@ -192,6 +200,19 @@ LmTreeMapLayout >> showsEdges [
 LmTreeMapLayout >> sizesNodes [
 
 	^ true
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> tiling [
+
+	^ tiling ifNil: [ #squarify ]
+]
+
+{ #category : 'accessing' }
+LmTreeMapLayout >> tiling: aSymbol [
+	"How the children share the box of their parent (d3's tilings): #squarify (boxes close to squares), #slice (stacked from top to bottom, in order), #dice (side by side, in order), #sliceDice (dice at the top, then slice and dice in turn with depth) or #binary (halves by weight, in order, cutting the longer side)."
+
+	tiling := aSymbol
 ]
 
 { #category : 'accessing' }

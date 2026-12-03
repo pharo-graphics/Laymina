@@ -34,6 +34,28 @@ LmTreeMapLayoutTest >> graphWith: aLayout [
 		  yourself
 ]
 
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> resultOf: aTiling [
+	"Leaves 1 to 4 in a 100 @ 100 treemap tiled by aTiling."
+
+	| graph |
+	graph := self graphWith: ((self treeMapOf: 100 @ 100)
+		          tiling: aTiling;
+		          yourself).
+	graph nodes: #( 1 2 3 4 ) extent: [ :each | 10 @ 10 ].
+	^ graph computeLayout
+]
+
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> testBinaryKeepsTheOrderAndSplitsTheLongerSide [
+
+	| result |
+	result := self resultOf: #binary.
+	"1 + 2 + 3 = 6 is the half closest to 10 / 2 among the prefixes; the square is cut across x first."
+	self assert: (result boundsOfModel: 4) left isNear: 60.
+	self assert: (result boundsOfModel: 4) height isNear: 100
+]
+
 { #category : 'tests' }
 LmTreeMapLayoutTest >> testChildrenFillTheirParentInsideItsPadding [
 
@@ -51,6 +73,15 @@ LmTreeMapLayoutTest >> testChildrenFillTheirParentInsideItsPadding [
 			 (result absoluteBoundsOfModel: 1).
 			 (result absoluteBoundsOfModel: 2) })
 		isNear: inside
+]
+
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> testDicePutsTheChildrenSideBySideInOrder [
+
+	| result |
+	result := self resultOf: #dice.
+	#( 1 2 3 4 ) do: [ :each | self assert: (result boundsOfModel: each) height isNear: 100 ].
+	#( 1 2 3 ) do: [ :each | self assert: (result boundsOfModel: each) right isNear: (result boundsOfModel: each + 1) left ]
 ]
 
 { #category : 'tests' }
@@ -91,6 +122,15 @@ LmTreeMapLayoutTest >> testEqualLeavesBecomeSquares [
 	graph nodes: (1 to: 6) extent: [ :each | 10 @ 10 ].
 	result := graph computeLayout.
 	1 to: 6 do: [ :each | self assert: (result boundsOfModel: each) extent isNear: 100 @ 100 ]
+]
+
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> testEveryTilingSharesTheAreaByWeight [
+
+	#( #squarify #slice #dice #sliceDice #binary ) do: [ :tiling |
+		| result |
+		result := self resultOf: tiling.
+		#( 1 2 3 4 ) do: [ :each | self assert: (result boundsOfModel: each) area isNear: each * 1000 ] ]
 ]
 
 { #category : 'tests' }
@@ -168,6 +208,37 @@ LmTreeMapLayoutTest >> testShowEdgesRoutesTheEdgesInsideATreeMap [
 	result := graph computeLayout.
 	self assert: (result showsEdge: graph edges first).
 	self assert: (result routeOf: graph edges first) points size >= 2
+]
+
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> testSliceDiceAlternatesWithDepth [
+
+	| graph box result |
+	graph := self graphWith: ((self treeMapOf: 100 @ 100)
+		          tiling: #sliceDice;
+		          yourself).
+	box := graph addNode: #box extent: 0 @ 0.
+	graph addNode: 1 extent: 10 @ 10 in: box.
+	graph addNode: 3 extent: 10 @ 10 in: box.
+	graph addNode: 4 extent: 10 @ 10.
+	result := graph computeLayout.
+	self assert: (result absoluteBoundsOfModel: #box) height isNear: 100.
+	self assert: (result absoluteBoundsOfModel: 1) width isNear: (result absoluteBoundsOfModel: 3) width
+]
+
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> testSliceStacksTheChildrenInOrder [
+
+	| result |
+	result := self resultOf: #slice.
+	#( 1 2 3 4 ) do: [ :each | self assert: (result boundsOfModel: each) width isNear: 100 ].
+	#( 1 2 3 ) do: [ :each | self assert: (result boundsOfModel: each) bottom isNear: (result boundsOfModel: each + 1) top ]
+]
+
+{ #category : 'tests - tilings' }
+LmTreeMapLayoutTest >> testTilingIsSquarifyByDefault [
+
+	self assert: LmTreeMapLayout new tiling equals: #squarify
 ]
 
 { #category : 'helpers' }
