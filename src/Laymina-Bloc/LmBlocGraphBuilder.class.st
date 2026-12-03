@@ -224,6 +224,14 @@ LmBlocGraphBuilder class >> exampleHalfCircle [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleIndentedTree [
+	"Indented tree: one class per row, each subclass one indent right of its superclass."
+
+	<example>
+	^ self open: self instanceIndentedTree titled: 'Laymina: indented tree'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleMindMap [
 	"Mind map: the root class in the middle, its subclasses split between its right and its left, each side a tidy tree."
 
@@ -737,6 +745,14 @@ LmBlocGraphBuilder class >> instanceHalfCircle [
 	^ self instanceForce
 		  layout: LmCircleLayout instanceHalfCircle;
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceIndentedTree [
+	"A builder on the medium sample of the indented tree: a class hierarchy as a file explorer shows folders."
+
+	<sampleInstance>
+	^ self on: LmIndentedTreeLayout sampleMedium
 ]
 
 { #category : 'instances' }
