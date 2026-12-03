@@ -1,6 +1,13 @@
 "
 I run the stress majorization of an `LmStressLayout` on one connected level: I hold the centers of the nodes, the ideal distance and the weight of every pair, and improve the centers one pass at a time.
 
+```
+   pair (a, c): ideal distance 2 units (2 edges apart), now 3.5
+   a ----------- b ----------- c     -> each pass moves every center
+   a ------- b ------- c                toward where all its pairs
+                                        are closest to their ideal
+```
+
 ## Examples
 
 ```

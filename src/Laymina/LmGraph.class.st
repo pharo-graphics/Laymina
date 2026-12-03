@@ -3,6 +3,15 @@ I am a Laymina graph: nodes wrapping domain models, nodes nested in nodes, and d
 
 I index my nodes by model, so `nodeFor: aModel` finds a node, and I build graphs from domain collections with `nodes:extent:`, `nodes:extent:children:`, `edgesFrom:` and `edgesToAll:`. I also hold the layout of my top-level nodes (`layout:`, a grid by default) and the router of all my edges (`router:`, straight by default).
 
+```
+   LmGraph (layout of the top level, router)
+     +-- node a (model #a)
+     +-- node B (layout, padding)          edges: a -> c, c -> d
+     |     +-- node c                      (any two nodes, any depth)
+     |     +-- node d
+   computeLayout --> LmLayoutResult (I stay unchanged)
+```
+
 ## Examples
 
 ```

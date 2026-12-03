@@ -1,6 +1,13 @@
 "
 I hold the state of one `LmNonLayeredTreeLayout` computation on one level. I keep the walk of `LmTreeLayoutRun` and change what a contour is (bands of depth instead of one entry per level), how contours are packed, and where each node starts along the depth. See `LmNonLayeredTreeLayout` for the computation.
 
+```
+   contour of a subtree as bands of depth (not one entry per level):
+     depth  0..20  |----|
+           20..60  |----------|      a tall node makes a tall band;
+           60..80     |---|          subtrees are packed band to band
+```
+
 ## Examples
 
 ```

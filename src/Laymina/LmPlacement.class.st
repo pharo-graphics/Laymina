@@ -1,6 +1,14 @@
 "
 I am what a layout algorithm answers for an `LmLevel`: the top-left position of each node, optionally another extent than its own for a node the layout stretches, and, optionally, waypoints for edges (points an edge should pass through, such as the bends of a layered layout).
 
+```
+   node      position (top-left)   extent        waypoints of edges
+   a         0 @ 0                 its own       a -> c: (25 @ 40)
+   b         40 @ 0                its own       [a]   [b]
+   c         10 @ 80               stretched      .         . = waypoint
+                                                 [c]
+```
+
 ## Examples
 
 ```

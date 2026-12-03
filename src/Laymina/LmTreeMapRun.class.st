@@ -1,6 +1,14 @@
 "
 I am one computation of `LmTreeMapLayout` on a container: I share its content among its children by weight, then the box of each child among its own children, down to the leaves, and answer the bounds of every node relative to its parent.
 
+```
+   container        children by weight      then each child box
+   +----------+     +------+---+            +------+---+
+   |          |  -> |  A   | B |    ->      | a1|a2| B |
+   |          |     |  6   | 3 |            +------+---+
+   +----------+     +------+---+            down to the leaves
+```
+
 ## Examples
 
 ```

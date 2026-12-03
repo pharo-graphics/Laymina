@@ -1,6 +1,13 @@
 "
 I am a node of an `LmGraph`: I wrap a domain model and have an extent. When I have children I am a compound node: my extent then only acts as a minimum and the layout engine sizes me around my children plus my padding. See `LmNodeContainer` for what I share with the graph.
 
+```
+   leaf:      [a]  extent 30 @ 20
+   compound:  +-B (padding p)---+   my extent is only a minimum:
+              |  [c]   [d]      |   the engine sizes me around my
+              +-----------------+   children plus my padding
+```
+
 ## Examples
 
 ```

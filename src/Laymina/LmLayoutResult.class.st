@@ -3,6 +3,13 @@ I am the outcome of laying out an `LmGraph`: the bounds of every node, relative 
 
 Query me by node or by model: `boundsOf:`, `boundsOfModel:`, `absoluteBoundsOf:`, `absoluteBoundsOfModel:`, `routeOf:`, `absolutePointsOf:`. An edge hidden by a layout has no route (`showsEdge:` answers false). `metrics` measures the drawing I describe (`LmLayoutMetrics`: crossings, bends, edge length, area).
 
+```
+   node bounds relative to the parent      absolute on demand
+   B: 50 @ 0 extent 100 @ 80               B: 50 @ 0
+   c: 10 @ 10 (inside B)                   c: 60 @ 10 (50 + 10)
+   routes in the deepest common container, extent of the graph
+```
+
 ## Examples
 
 ```

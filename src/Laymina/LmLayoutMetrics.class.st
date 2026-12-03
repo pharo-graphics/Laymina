@@ -1,6 +1,15 @@
 "
 I measure a drawing: I count the `crossings` between edge routes and their `bends`, and sum their `edgeLength`; `area` is the area of the whole drawing. These are the usual criteria of graph drawing; they turn ""this layout looks better"" into numbers, to compare two layouts, two settings of one layout, or a phase of `LmSugiyamaLayout` before and after a change. `LmLayoutResult>>metrics` answers me; `summary` names all my measures on one line.
 
+```
+   [a]     [b]        crossings: 1   (a-d crosses b-c)
+     \     /          bends:     0
+      \   /           edgeLength: sum of route lengths
+       \ /            area:      width x height of the drawing
+       / \
+     [c] [d]
+```
+
 ## Examples
 
 ```

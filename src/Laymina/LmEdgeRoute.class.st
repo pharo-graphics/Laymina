@@ -1,6 +1,16 @@
 "
 I am the route of an `LmEdge`: the points of a polyline from its source to its target, expressed in the coordinates of my container, the deepest node (or the graph) holding both ends.
 
+```
+   container P (deepest holding both ends)
+   +-P--------------------+
+   |  [a]                 |    points relative to the top-left of P:
+   |   *-----*            |    (10 @ 20) (40 @ 20) (40 @ 60)
+   |         |            |
+   |        [b]           |
+   +----------------------+
+```
+
 ## Examples
 
 ```

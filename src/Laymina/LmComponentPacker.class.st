@@ -1,6 +1,14 @@
 "
 I put the placements of the connected components of a level side by side, left to right, top aligned, with a gap between them; with a positive `maximumWidth`, rows are wrapped before they get wider, as `LmSugiyamaLayout` does with its `maximumLayerWidth`.
 
+```
+   +-------+  gap  +----+  gap  +--+      left to right, top aligned;
+   | comp1 |       |cmp2|       |c3|      with maximumWidth, a row is
+   |       |       +----+       +--+      wrapped before it gets wider:
+   +-------+                              +--+ +--+
+                                          |c4| |c5|   (next row)
+```
+
 ## Examples
 
 ```

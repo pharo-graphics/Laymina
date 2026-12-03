@@ -1,6 +1,13 @@
 "
 I am a spanning forest of an `LmLevel`: for each node, its parent in the forest (through `childrenOf:`), its depth and its place in a depth-first walk. Tree layouts draw me and leave the other edges to the router.
 
+```
+   level edges: a->b a->c b->c d->e     forest: a          d
+                                                 / \         |
+                                                b   c        e
+   b->c is not in the forest (c already has a parent): the router draws it
+```
+
 ## Examples
 
 ```

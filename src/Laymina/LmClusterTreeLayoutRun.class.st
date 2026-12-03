@@ -1,6 +1,14 @@
 "
 I hold the state of one `LmClusterTreeLayout` computation on one level: on top of what `LmTreeLayoutRun` holds, the start of each node along its level, the end of the last node laid out at each depth, and the cursor where the next leaf goes. See `LmClusterTreeLayout` for the computation.
 
+```
+   cursor -->  [1] [2] [3] ...    leaves placed one after
+                \  /     |        the other on the last level;
+                [x]     [y]       each parent from the start of
+                   \    /         its first child to the end of
+                    [r]           its last, centered
+```
+
 ## Examples
 
 ```

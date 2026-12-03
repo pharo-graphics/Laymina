@@ -1,6 +1,13 @@
 "
 I am what holds nodes in a Laymina graph: either the graph itself (`LmGraph`) or a node with children (`LmNode`). I keep my children in insertion order, the layout that places them and the padding left around them.
 
+```
+   container (the graph or a node)
+     children (insertion order):  a, B, e
+     layout:   places a, B and e
+     padding:  room left around them, inside me
+```
+
 ## Examples
 
 ```

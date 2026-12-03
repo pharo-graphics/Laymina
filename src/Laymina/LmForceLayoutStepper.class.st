@@ -1,6 +1,15 @@
 "
 I run the simulation of an `LmForceLayout` on one connected level: I hold the center and velocity of each node and the current temperature (`alpha`), and advance one step at a time.
 
+```
+   step:  forces (repulsion, springs, gravity) -> velocities
+          -> centers move -> velocities damped -> alpha cools
+   repeated until alpha is cold:
+   alpha  1.0 ****
+          0.5 **
+          0.0 *          the motion stops, the centers are the layout
+```
+
 ## Examples
 
 ```

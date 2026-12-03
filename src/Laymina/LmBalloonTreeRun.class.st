@@ -1,6 +1,14 @@
 "
 I compute one placement of an `LmBalloonTreeLayout`: I hold the spanning forest of the level, the radius of the circle enclosing each subtree and the radius of the ring of children of each node.
 
+```
+      ( c1  c2 )        radius of the ring of children of p
+         \  /           and radius of the circle enclosing
+     ( -- p -- )        each subtree, computed from the leaves
+         /  \           up, then centers from the root down
+      ( c3  c4 )
+```
+
 ## Examples
 
 ```

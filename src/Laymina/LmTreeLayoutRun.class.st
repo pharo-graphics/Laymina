@@ -1,6 +1,13 @@
 "
 I hold the state of one `LmTreeLayout` computation on one level: the spanning forest (roots, children, depths), the offset of each child from its parent, and the thickness of each depth.
 
+```
+              [r]            offset of each child from its parent
+         -40 /   \ +40        (packing subtrees by their contours),
+          [a]     [b]         then centers from the root down;
+                              thickness of each depth for the levels
+```
+
 ## Examples
 
 ```

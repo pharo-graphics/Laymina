@@ -1,6 +1,15 @@
 "
 I am a directed edge of an `LmGraph`, from a source node to a target node, representing a model (by default the association of the models of my ends). My ends may be at different depths of the graph, or be the same node (a loop). When one end is inside a container, I may be drawn as reaching the container instead (`headContainer:`, `tailContainer:`, dot's lhead and ltail): routers stop me at its border (`clippingSource`, `clippingTarget`), unless it holds both my ends.
 
+```
+   source --------> target        a loop:    +--+
+                                                [a]  |
+   headContainer: B                             +----+
+   [a] ------> +-B-------+
+               |  [c]    |    drawn to the border of B instead of c
+               +---------+
+```
+
 ## Examples
 
 ```

@@ -1,6 +1,14 @@
 "
 I route an edge as the segment joining the centers of its nodes, clipped to their bounds; I ignore waypoints. I am the default router of a graph. See `LmRouter`.
 
+```
+   +---+                     segment from center to center,
+   | a *---+                 clipped at both borders;
+   +---+    \   +---+        waypoints ignored
+             +--* b |
+                +---+
+```
+
 ## Examples
 
 ```

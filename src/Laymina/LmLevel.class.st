@@ -1,6 +1,15 @@
 "
 I am what a layout algorithm sees: the sibling nodes of one container, their extents, and the edges joining two of them. I answer the adjacency layouts need (`successorsOf:`, `predecessorsOf:`, `neighborsOf:`, `connections`), the weight and minimum length of the edges between two nodes (`weightBetween:and:`, `minimumLengthBetween:and:`) and split myself into connected `components`.
 
+```
+   container                       level of the container
+   +-----------------+             nodes:   a  B
+   |  a ----> +-B--+ |             extents: a 20@10, B (laid out first)
+   |          | c  | |             edges:   those joining two siblings
+   |          +----+ |                      (a -> c is not one: it joins
+   +-----------------+                      a and a child of B)
+```
+
 ## Examples
 
 ```

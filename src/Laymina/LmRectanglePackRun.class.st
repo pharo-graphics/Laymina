@@ -1,6 +1,14 @@
 "
 I am one packing of the nodes of an `LmLevel` for `LmRectanglePackLayout`: I hold the free spaces left between the nodes packed so far and put each next node in the best of them.
 
+```
+   +------+-----------+       free spaces left after packing
+   |  A   |  free 1   |       A and B; the next node goes in
+   +------+---+-------+       the free space keeping the whole
+   |  B       | free 2|       closest to the aspect ratio
+   +----------+-------+
+```
+
 ## Examples
 
 ```

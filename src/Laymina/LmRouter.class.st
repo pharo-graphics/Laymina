@@ -1,6 +1,13 @@
 "
 I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node, growing with its rank (`loopSize`), and edges joining the same two nodes are fanned apart (`parallelSpacing`). A subclass routes a single edge in `pointsOf:in:`.
 
+```
+   loop (rank 1, 2):   +---+          parallel edges a -> b, fanned
+                [a]-+   |               ___
+                 +------+          [a] /___\ [b]   parallelSpacing apart
+   a subclass routes a single edge (pointsOf:in:)
+```
+
 ## Examples
 
 ```
