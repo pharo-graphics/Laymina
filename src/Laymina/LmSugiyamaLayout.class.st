@@ -373,6 +373,20 @@ LmSugiyamaLayout class >> layoutName [
 	^ 'Layered (Sugiyama)'
 ]
 
+{ #category : 'private - samples' }
+LmSugiyamaLayout class >> linkReferencesAcrossBoxesIn: aGraph [
+	"Add an edge from each class node to the node of each class of another box its methods refer to."
+
+	| classes |
+	classes := aGraph nodes reject: [ :each | each isLeaf ].
+	classes := classes flatCollect: [ :each | each children ].
+	classes do: [ :source |
+		| referenced |
+		referenced := source model methods flatCollect: [ :method | method referencedClasses ] as: IdentitySet.
+		classes do: [ :target |
+			(source parent ~~ target parent and: [ referenced includes: target model ]) ifTrue: [ aGraph addEdgeFrom: source to: target ] ] ]
+]
+
 { #category : 'describing' }
 LmSugiyamaLayout class >> parametersOn: aBuilder [
 
@@ -460,6 +474,20 @@ LmSugiyamaLayout class >> sampleMedium [
 	"Answer the Bloc packages, with an edge from each package to each package it uses."
 
 	^ self sampleOn: self packageDependencies
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleNested [
+	"Answer my nested sample laid out as clusters: the graph and every box use one of my instances with clusters on, so the classes of all boxes share the layers; besides the links to subclasses inside a box, a class is linked to each class of another box its methods refer to."
+
+	| graph |
+	graph := super sampleNested.
+	graph layout: (self sampleLayout
+		 clusters: true;
+		 yourself).
+	graph nodes do: [ :each | each isLeaf ifFalse: [ each layout clusters: true ] ].
+	self linkReferencesAcrossBoxesIn: graph.
+	^ graph
 ]
 
 { #category : 'private - demo' }

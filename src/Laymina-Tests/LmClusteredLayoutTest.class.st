@@ -422,6 +422,33 @@ LmClusteredLayoutTest >> testPolylineRouteOfAnEdgeIntoAClusterLeavesItsSourceAnd
 	self assert: points last y equals: (result absoluteBoundsOfModel: #d) top
 ]
 
+{ #category : 'tests - separation' }
+LmClusteredLayoutTest >> testSeparationLeavesWhatIsLeftOfAClusterInPlace [
+
+	| separation centerOf before |
+	separation := LmClusterSeparation instanceOverlappingClusters.
+	centerOf := [ :model |
+	            (separation centers associations detect: [ :each | (each key isKindOf: LmNode) and: [ each key model = model ] ])
+		            value ].
+	before := centerOf value: #c.
+	separation run.
+	self assert: (centerOf value: #c) equals: before
+]
+
+{ #category : 'tests - separation' }
+LmClusteredLayoutTest >> testSeparationMovesAClusterWholeOutOfTheWay [
+
+	| separation centerOf beforeD beforeE |
+	separation := LmClusterSeparation instanceOverlappingClusters.
+	centerOf := [ :model |
+	            separation centers associations detect: [ :each | (each key isKindOf: LmNode) and: [ each key model = model ] ] ].
+	beforeD := (centerOf value: #d) value.
+	beforeE := (centerOf value: #e) value.
+	separation run.
+	self assert: (centerOf value: #d) value - beforeD equals: (centerOf value: #e) value - beforeE.
+	self assert: (centerOf value: #d) value x > beforeD x
+]
+
 { #category : 'tests' }
 LmClusteredLayoutTest >> testSiblingClustersDoNotOverlapInTheDrawing [
 

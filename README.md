@@ -72,6 +72,8 @@ Automatic, balloon tree, circle, circle around a node, cluster tree (dendrogram)
 
 Any node holding other nodes is a box with a layout of its own (`LmNode>>layout:`), so layouts nest at any depth; a box may also inherit the layout of its parent. The class comment of each layout explains its parameters, its design and the references it follows.
 
+By default each box is laid out alone, so an edge from outside to a node inside a box is drawn but does not place anything. With `LmSugiyamaLayout>>clusters:` set to true, nested boxes laid out in layers become clusters, as dot's `subgraph cluster`: the nodes of all boxes share one set of layers, edges into a box place its nodes, the members of a box stay together in every layer and boxes do not overlap. Boxes under another layout stay boxes laid out alone. Run `LmBlocGraphBuilder exampleSugiyamaClustersOffAndOn` to compare, or pick the Nested sample of the layered layout in the studio.
+
 ## Acknowledgments
 
 Laymina is built on the shoulders of giants. Its layouts implement algorithms that other people invented, published and refined, and they follow libraries that solved these problems before us. We use this knowledge; we did not invent it. The class comment of each layout cites what it follows, and this section gathers those credits.

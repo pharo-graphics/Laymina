@@ -34,7 +34,7 @@ LmLayering exampleLayers
    d3 c3                   [d3] [c3]           [c3] [d3]
 ```
 
-- **Cluster skeleton and separation** (step 5 of E11). A cluster takes a place in every layer of its span: where it holds no vertex, it gets a filler (an `LmDummyVertex` of no extent and no edge), as dot's cluster skeleton. Otherwise two clusters whose layers interleave would never meet in a layer and could overlap. Once the coordinates are known, `separateClustersIn:gap:` scans each layer left to right and moves right what comes too close to a cluster on its left. A cluster counts with its padding and its width over all its layers, and a cluster that must move moves whole, in every layer:
+- **Cluster skeleton and separation** (step 5 of E11). A cluster takes a place in every layer of its span: where it holds no vertex, it gets a filler (an `LmDummyVertex` of no extent and no edge), as dot's cluster skeleton. Otherwise two clusters whose layers interleave would never meet in a layer and could overlap. Once the coordinates are known, `separateClustersIn:gap:` (an `LmClusterSeparation`) scans each layer left to right and moves right what comes too close to a cluster on its left. A cluster counts with its padding and its width over all its layers, and a cluster that must move moves whole, in every layer:
 
 ```
    B over layers 1-3 is as wide as its widest layer,
@@ -186,28 +186,6 @@ LmLayering >> clusterOf: aVertex [
 ]
 
 { #category : 'private' }
-LmLayering >> clusterRangesIn: aDictionary [
-	"Answer, for each cluster, the horizontal span of what it holds over all its layers, subclusters included, grown by its padding, as left @ right."
-
-	| spans ranges |
-	spans := IdentityDictionary new.
-	clusterOf keysAndValuesDo: [ :vertex :cluster |
-		cluster ifNotNil: [
-			spans at: cluster put: (self
-				 span: (spans at: cluster ifAbsent: [ nil ])
-				 with: (self leftOf: vertex in: aDictionary) @ (self rightOf: vertex in: aDictionary)) ] ].
-	ranges := IdentityDictionary new.
-	clusteredLevel clustersDeepestFirst do: [ :each |
-		spans at: each ifPresent: [ :span |
-			| range parent |
-			range := span x - each padding @ (span y + each padding).
-			ranges at: each put: range.
-			parent := clusteredLevel clusterOf: each.
-			parent ifNotNil: [ spans at: parent put: (self span: (spans at: parent ifAbsent: [ nil ]) with: range) ] ] ].
-	^ ranges
-]
-
-{ #category : 'private' }
 LmLayering >> clusterSpans [
 	"Answer, for each cluster, the first and last layer of the vertices it holds, its subclusters included, as first @ last."
 
@@ -219,6 +197,13 @@ LmLayering >> clusterSpans [
 		(self clustersOf: vertex) do: [ :cluster |
 			spans at: cluster put: (self span: (spans at: cluster ifAbsent: [ nil ]) with: layer @ layer) ] ].
 	^ spans
+]
+
+{ #category : 'clusters' }
+LmLayering >> clusteredLevel [
+	"Answer the LmClusteredLevel I was told (clusters:), or nil."
+
+	^ clusteredLevel
 ]
 
 { #category : 'clusters' }
@@ -368,7 +353,7 @@ LmLayering >> inOrder: anArray [
 { #category : 'private' }
 LmLayering >> isCluster: anObject [
 
-	^ clusteredLevel clusters identityIncludes: anObject
+	^ clusteredLevel isCluster: anObject
 ]
 
 { #category : 'grouping' }
@@ -418,22 +403,10 @@ LmLayering >> layers [
 	^ layers
 ]
 
-{ #category : 'private' }
-LmLayering >> leftOf: aVertex in: aDictionary [
-
-	^ (aDictionary at: aVertex) x - ((self extentOf: aVertex) x / 2)
-]
-
 { #category : 'accessing' }
 LmLayering >> level [
 
 	^ level
-]
-
-{ #category : 'private' }
-LmLayering >> move: aCollection by: aNumber in: aDictionary [
-
-	aCollection do: [ :each | aDictionary at: each put: (aDictionary at: each) + (aNumber @ 0) ]
 ]
 
 { #category : 'private' }
@@ -471,49 +444,17 @@ LmLayering >> predecessorsOf: aVertex [
 ]
 
 { #category : 'private' }
-LmLayering >> pushApartClustersIn: aDictionary gap: aGap [
-	"Make one pass over the layers, left to right; answer whether anything moved."
-
-	| ranges moved |
-	ranges := self clusterRangesIn: aDictionary.
-	moved := false.
-	layers do: [ :layer |
-		layer overlappingPairsDo: [ :left :right |
-			| shift |
-			shift := aGap + (self
-				          shiftOf: right
-				          after: left
-				          in: aDictionary
-				          ranges: ranges).
-			shift > 0.001 ifTrue: [
-				self move: (self verticesMovingWith: right after: left) by: shift in: aDictionary.
-				ranges := self clusterRangesIn: aDictionary.
-				moved := true ] ] ].
-	^ moved
-]
-
-{ #category : 'private' }
 LmLayering >> putLayersBack [
 
 	1 to: layers size do: [ :each | self layerAt: each put: (layers at: each) ]
 ]
 
-{ #category : 'private' }
-LmLayering >> rightOf: aVertex in: aDictionary [
-
-	^ (aDictionary at: aVertex) x + ((self extentOf: aVertex) x / 2)
-]
-
 { #category : 'clusters' }
 LmLayering >> separateClustersIn: aDictionary gap: aGap [
-	"Move right, in aDictionary (vertex -> center), the vertices and clusters that come too close to a cluster on their left, until in every layer each vertex is at least aGap away from what comes before it, a cluster counting with its padding and its width over all its layers. Shifts only go right and follow the settled order of the clusters, so passes end; they are capped anyway."
+	"Move apart the clusters in aDictionary (vertex -> center), once coordinates are known: see LmClusterSeparation."
 
-	| passes |
 	clusteredLevel ifNil: [ ^ self ].
-	passes := 0.
-	[
-		passes := passes + 1.
-		(self pushApartClustersIn: aDictionary gap: aGap) and: [ passes <= self vertexCount ] ] whileTrue
+	(LmClusterSeparation layering: self centers: aDictionary gap: aGap) run
 ]
 
 { #category : 'initialization' }
@@ -557,23 +498,6 @@ LmLayering >> settleClusterOrder [
 ]
 
 { #category : 'private' }
-LmLayering >> shiftOf: aVertex after: itsLeftNeighbor in: aDictionary ranges: aRangeDictionary [
-	"Answer how far aVertex, with the clusters it opens, must move right to touch, with no gap, its left neighbor and the clusters that neighbor closes; the gap between them is added by the sender."
-
-	| leftClusters rightClusters closed opened bound shift |
-	leftClusters := self clustersOf: itsLeftNeighbor.
-	rightClusters := self clustersOf: aVertex.
-	closed := leftClusters reject: [ :each | rightClusters identityIncludes: each ].
-	opened := rightClusters reject: [ :each | leftClusters identityIncludes: each ].
-	bound := closed
-		         inject: (self rightOf: itsLeftNeighbor in: aDictionary)
-		         into: [ :max :each | max max: (aRangeDictionary at: each) y ].
-	shift := bound + (opened inject: 0 into: [ :sum :each | sum + each padding ]) - (self leftOf: aVertex in: aDictionary).
-	opened do: [ :each | shift := shift max: bound - (aRangeDictionary at: each) x ].
-	^ shift
-]
-
-{ #category : 'private' }
 LmLayering >> span: aPointOrNil with: aPoint [
 	"Answer the span (left @ right) covering both."
 
@@ -603,17 +527,6 @@ LmLayering >> sumUpTo: anIndex in: aTree [
 LmLayering >> vertexCount [
 
 	^ layers inject: 0 into: [ :sum :each | sum + each size ]
-]
-
-{ #category : 'private' }
-LmLayering >> verticesMovingWith: aVertex after: itsLeftNeighbor [
-	"Answer aVertex alone, or all the vertices of the outermost cluster it opens after its left neighbor, in every layer."
-
-	| leftClusters opened |
-	leftClusters := self clustersOf: itsLeftNeighbor.
-	opened := (self clustersOf: aVertex) reject: [ :each | leftClusters identityIncludes: each ].
-	opened ifEmpty: [ ^ { aVertex } ].
-	^ clusterOf keys select: [ :each | (self clustersOf: each) identityIncludes: opened last ]
 ]
 
 { #category : 'accessing' }

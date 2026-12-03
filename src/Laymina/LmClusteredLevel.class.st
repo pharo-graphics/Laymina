@@ -44,7 +44,8 @@ Class {
 	#instVars : [
 		'container',
 		'clusters',
-		'level'
+		'level',
+		'clusterSet'
 	],
 	#category : 'Laymina-Engine',
 	#package : 'Laymina',
@@ -94,7 +95,8 @@ LmClusteredLevel >> childrenOf: aCluster [
 LmClusteredLevel >> clusterOf: aNode [
 	"Answer the cluster directly holding aNode, a member or a cluster; nil when my container holds it."
 
-	^ (clusters identityIncludes: aNode parent) ifTrue: [ aNode parent ]
+	(clusterSet includes: aNode parent) ifFalse: [ ^ nil ].
+	^ aNode parent
 ]
 
 { #category : 'accessing' }
@@ -131,6 +133,12 @@ LmClusteredLevel >> container [
 	^ container
 ]
 
+{ #category : 'testing' }
+LmClusteredLevel >> isCluster: anObject [
+
+	^ clusterSet includes: anObject
+]
+
 { #category : 'accessing' }
 LmClusteredLevel >> level [
 
@@ -142,5 +150,6 @@ LmClusteredLevel >> setContainer: aContainer clusters: aCollection level: aLevel
 
 	container := aContainer.
 	clusters := aCollection asArray.
+	clusterSet := clusters asIdentitySet.
 	level := aLevel
 ]
