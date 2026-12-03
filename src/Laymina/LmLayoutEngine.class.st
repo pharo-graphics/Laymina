@@ -13,6 +13,17 @@ LmLayoutEngine exampleNestedPackages
 - Each placement is translated so that it starts at the padding of its container; positions are stored relative to the parent, and routes in the coordinates of the deepest container holding both ends, so that a toolkit can nest its elements the same way.
 - A compound node is at least as big as its own extent.
 - **Top-down when a layout sizes its nodes.** A layout answering true to `sizesNodes` (`LmTreeMapLayout`) decides the extent of every node below its container from its own extent: I give it the whole subtree (`layOutTopDown:with:` instead of `layOutBottomUp:with:`) and store the bounds it answers, without laying out the descendants with their own layouts.
+- **Clusters.** When the layout of a container answers nested containers as clusters (`LmLayout>>clusteredContainersBelow:`, an `LmSugiyamaLayout` with `clusters` on), I lay out the nodes of the container and of its clusters as one level (`layOutClustered:with:clusters:`): I lay out alone the opaque boxes among them, give the layout an `LmClusteredLevel` with every edge joining two of them, and store the bounds of nodes and clusters of the `LmClusteredPlacement` it answers relative to their parents.
+
+```
+   bottom-up (default)            clustered
+   container                      container
+     +- B: laid out alone           +- B ----+  one level: a, c, d
+     |    (c, d)                    |  c, d  |  B drawn around c, d
+     +- a                           +- a     |
+   then container: a, B           edges a->c count
+```
+
 - **Hidden edges.** A layout answering false to `showsEdges` (`LmTreeMapLayout` by default) hides the edges between nodes below its container (`hideEdgesBelow:`): I do not route them, so they have no route in the result. Edges leaving the container are still routed.
 
 ## Usage
@@ -63,6 +74,15 @@ LmLayoutEngine >> computeLayoutOf: aGraph [
 ]
 
 { #category : 'private' }
+LmLayoutEngine >> edgesJoining: aCollection [
+	"Answer the edges of the graph whose two ends are in aCollection."
+
+	| nodes |
+	nodes := aCollection asIdentitySet.
+	^ graph edges select: [ :each | (nodes includes: each source) and: [ nodes includes: each target ] ]
+]
+
+{ #category : 'private' }
 LmLayoutEngine >> extentOf: aContainer around: aPoint [
 
 	^ aContainer isGraph
@@ -90,14 +110,16 @@ LmLayoutEngine >> hideEdgesBelow: aContainer [
 
 { #category : 'private' }
 LmLayoutEngine >> layOut: aContainer [
-	"Lay out what aContainer holds and answer its extent: bottom-up, or top-down when its layout sizes the nodes it places. When its layout does not show edges, the edges below aContainer get no route."
+	"Lay out what aContainer holds and answer its extent: bottom-up, or top-down when its layout sizes the nodes it places, or as one drawing with the nested containers its layout takes as clusters. When its layout does not show edges, the edges below aContainer get no route."
 
-	| layout |
+	| layout clusters |
 	layout := aContainer effectiveLayout.
 	layout showsEdges ifFalse: [ self hideEdgesBelow: aContainer ].
-	^ layout sizesNodes
-		  ifTrue: [ self layOutTopDown: aContainer with: layout ]
-		  ifFalse: [ self layOutBottomUp: aContainer with: layout ]
+	layout sizesNodes ifTrue: [ ^ self layOutTopDown: aContainer with: layout ].
+	clusters := layout clusteredContainersBelow: aContainer.
+	^ clusters
+		  ifEmpty: [ self layOutBottomUp: aContainer with: layout ]
+		  ifNotEmpty: [ self layOutClustered: aContainer with: layout clusters: clusters ]
 ]
 
 { #category : 'private' }
@@ -126,11 +148,59 @@ LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
 ]
 
 { #category : 'private' }
+LmLayoutEngine >> layOutClustered: aContainer with: aLayout clusters: aCollection [
+	"Lay out with aLayout, as one level, the nodes held by aContainer and by the clusters of aCollection (nested containers, parents first); answer the extent of aContainer. Opaque boxes among them are laid out alone first."
+
+	| members extents level placement bounds padding |
+	members := self membersOf: aContainer clusters: aCollection.
+	extents := IdentityDictionary new.
+	members do: [ :each |
+		extents at: each put: (each isLeaf
+			 ifTrue: [ each extent ]
+			 ifFalse: [ self layOut: each ]) ].
+	level := LmClusteredLevel
+		         container: aContainer
+		         clusters: aCollection
+		         level: (LmLevel nodes: members extents: extents edges: (aLayout usedEdgesOf: (self edgesJoining: members))).
+	placement := aLayout placeClustered: level.
+	bounds := placement bounds.
+	padding := aContainer padding.
+	placement translateBy: padding @ padding - bounds origin.
+	aCollection , members do: [ :each |
+		result
+			setBounds: ((placement boundsOf: each) translateBy: (self originOf: each parent in: placement container: aContainer) negated)
+			of: each ].
+	level level edges do: [ :each |
+		| origin |
+		origin := self originOf: each source parent in: placement container: aContainer.
+		result setWaypoints: ((placement waypointsOf: each) collect: [ :point | point - origin ]) of: each ].
+	^ self extentOf: aContainer around: bounds extent + (2 * padding)
+]
+
+{ #category : 'private' }
 LmLayoutEngine >> layOutTopDown: aContainer with: aLayout [
 	"aLayout gives the bounds of every node below aContainer, each relative to its parent; answer the extent of aContainer: the extent of aLayout and the padding around it."
 
 	(aLayout boundsOfDescendantsOf: aContainer) keysAndValuesDo: [ :node :bounds | result setBounds: bounds of: node ].
 	^ self extentOf: aContainer around: aLayout extent + (2 * aContainer padding)
+]
+
+{ #category : 'private' }
+LmLayoutEngine >> membersOf: aContainer clusters: aCollection [
+	"Answer the children of aContainer and of the clusters of aCollection that are not clusters themselves, in that order."
+
+	| clusterSet |
+	clusterSet := aCollection asIdentitySet.
+	^ { aContainer } , aCollection asArray flatCollect: [ :holder | holder children reject: [ :each | clusterSet includes: each ] ]
+]
+
+{ #category : 'private' }
+LmLayoutEngine >> originOf: aNode in: aPlacement container: aContainer [
+	"Answer the top-left corner of aNode in the coordinates of aContainer, from aPlacement."
+
+	^ aNode == aContainer
+		  ifTrue: [ 0 @ 0 ]
+		  ifFalse: [ (aPlacement boundsOf: aNode) origin ]
 ]
 
 { #category : 'private' }

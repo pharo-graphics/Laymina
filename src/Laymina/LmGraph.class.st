@@ -109,6 +109,29 @@ LmGraph class >> instanceIdentityStrings [
 ]
 
 { #category : 'instances' }
+LmGraph class >> instanceNestedClusters [
+	"A node a above a box B holding c and a box D (d and e), laid out in layers with clusters on: the edges into B and D place their nodes in the layers below a."
+
+	<sampleInstance>
+	| graph b d |
+	graph := self new.
+	graph layout: (LmSugiyamaLayout new
+		 clusters: true;
+		 yourself).
+	graph router: LmPolylineRouter new.
+	graph addNode: #a extent: 30 @ 20.
+	b := graph addNode: #B extent: 0 @ 0.
+	b padding: 10.
+	graph addNode: #c extent: 30 @ 20 in: b.
+	d := graph addNode: #D extent: 0 @ 0 in: b.
+	d padding: 10.
+	graph addNode: #d extent: 30 @ 20 in: d.
+	graph addNode: #e extent: 30 @ 20 in: d.
+	#( #( #a #c ) #( #a #d ) #( #c #e ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
+{ #category : 'instances' }
 LmGraph class >> instanceNestedPackages [
 	"Two packages holding classes: packages in a row, classes in a vertical line inside each package, an edge between classes of different packages."
 

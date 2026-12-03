@@ -364,6 +364,18 @@ LmBlocGraphBuilder class >> exampleSugiyamaBeforeAndAfter [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSugiyamaClustersOffAndOn [
+	"The same package boxes laid out in layers twice: above as opaque boxes (each box alone, edges across boxes ignored), below as clusters (edges across boxes place the classes). Clusters may still overlap: contiguity comes with step 4 of E11."
+
+	<example>
+	^ self
+		  openPanels: {
+			  (self panelOf: (self instanceSugiyamaClusters: false) titled: 'Clusters off: boxes laid out alone' extent: 900 @ 420).
+			  (self panelOf: (self instanceSugiyamaClusters: true) titled: 'Clusters on: one layered drawing' extent: 900 @ 420) }
+		  titled: 'Laymina: Sugiyama clusters off and on'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleSugiyamaLeftRightLarge [
 	"Sugiyama (layered) layout from left to right on a larger graph: the dependencies between Bloc packages."
 
@@ -949,6 +961,43 @@ LmBlocGraphBuilder class >> instanceSugiyama [
 	builder nodes: #( #parse #check #compile #link #run #debug ).
 	#( #( #parse #check ) #( #check #compile ) #( #parse #compile ) #( #compile #link ) #( #link #run ) #( #run #debug )
 	   #( #debug #compile ) #( #check #run ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
+	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaClusters [
+	"Package boxes laid out as clusters of a layered graph layout."
+
+	<sampleInstance>
+	^ self instanceSugiyamaClusters: true
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaClusters: aBoolean [
+	"Classes of Laymina in package boxes, edges from class to class across boxes, all laid out in layers; with aBoolean the boxes are clusters of the graph layout."
+
+	| builder |
+	builder := self new.
+	builder layout: (LmSugiyamaLayout new
+		 clusters: aBoolean;
+		 layerGap: 30;
+		 nodeGap: 15;
+		 yourself).
+	builder router: LmPolylineRouter new.
+	builder nodes: #( #LmGraphBuilder 'Graph' 'Engine' 'Bloc' ) children: [ :each |
+		each = 'Graph'
+			ifTrue: [ #( #LmGraph #LmNode #LmEdge ) ]
+			ifFalse: [
+				each = 'Engine'
+					ifTrue: [ #( #LmLayoutEngine #LmLevel #LmPlacement ) ]
+					ifFalse: [
+						each = 'Bloc'
+							ifTrue: [ #( #LmBlocGraphBuilder #BlElement ) ]
+							ifFalse: [ #(  ) ] ] ] ].
+	#( 'Graph' 'Engine' 'Bloc' ) do: [ :each | (builder graph nodeFor: each) padding: 15 ].
+	#( #( #LmGraphBuilder #LmGraph ) #( #LmGraph #LmNode ) #( #LmGraph #LmEdge ) #( #LmGraph #LmLayoutEngine )
+	   #( #LmLayoutEngine #LmLevel ) #( #LmLevel #LmPlacement ) #( #LmBlocGraphBuilder #LmGraph ) #( #LmBlocGraphBuilder
+	      #BlElement ) #( #LmPlacement #LmNode ) ) do: [ :each | builder graph addEdgeFromModel: each first toModel: each last ].
 	^ builder
 ]
 

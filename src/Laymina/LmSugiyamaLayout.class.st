@@ -20,7 +20,28 @@ LmSugiyamaLayout exampleLayerers
 - **Phases are objects** so that better algorithms can replace the v1 ones without touching me, and so that each phase can be tested alone.
 - **One direction of work.** The phases always lay out top-down. For `#leftRight` and `#rightLeft`, they get a level whose node extents are transposed, and the centers and bends are then mapped back; `#bottomUp` and `#rightLeft` mirror the result. Left to right suits graphs with many nodes on one layer and wide labels.
 - **Deterministic.** Every phase follows the order of the nodes and edges in the graph and breaks ties by keeping the current order: the same graph always gives the same drawing. Changing the insertion order may change the drawing.
-- **Limits of v1.** Compound nodes are opaque boxes: an edge entering a cluster from outside is routed but does not influence the layers. Crossing reduction is a heuristic and leaves some avoidable crossings.
+- **Clusters (experimental, backlog E11).** By default a compound node is an opaque box: an edge entering it from outside is routed but does not influence the layers. With `clusters` on, the nested containers that use a layered layout with `clusters` on too are laid out with me as one drawing: their nodes take part in my layers, and each box is drawn around its members (`LmLayout>>clusteredContainersBelow:`, `LmLayoutEngine>>layOutClustered:with:clusters:`).
+
+```
+   clusters off                      clusters on
+                                           +---+
+   +---+   +-B---------+                   | a |
+   | a |   | +---+     |                   +---+
+   +---+   | | c |     |                     |
+     |     | +---+     |             +-B-----|-----+
+     +-----|-->|       |             |     +---+   |
+           |   v       |             |     | c |   |
+           | +---+     |             |     +---+   |
+           | | d |     |             |       v     |
+           | +---+     |             |     +---+   |
+           +-----------+             |     | d |   |
+                                     |     +---+   |
+   a and B share a layer;            +-------------+
+   a -> c does not place B           a -> c puts c a layer below a
+```
+
+  A container under another layout stays an opaque box, laid out alone first; an edge to a node inside it is still drawn to that node. Not done yet: the members of a cluster are not kept together in each layer, so two clusters may overlap.
+- **Limits of v1.** Crossing reduction is a heuristic and leaves some avoidable crossings.
 
 ## Usage
 
@@ -32,6 +53,7 @@ LmSugiyamaLayout exampleLayerers
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
 	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
 	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Experimental: the layers keep within it, but coordinate assignment spreads them again, and a node with many children cannot fit, since the edges passing through a layer take room too; the drawing gets narrower, not as narrow as asked.
+	- `clusters` (false): lay out the nested containers that use a layered layout with clusters on as clusters of mine (see Design Rationale); experimental.
 	`groupBlock:` (a block answering the group of a model, nil for none; not a parameter) puts nodes in groups, as dot's group: an edge whose ends are in one group weighs a hundred times more in crossing reduction and is kept straight by coordinate assignment, which aligns a vertex with a grouped neighbor first (`LmLayering>>group:`, `instanceGroupedByPackage`).
 	`childrenSortBlock:` (a block on two models, not a parameter) sorts the nodes before layering: each layer starts in that order and keeps it where crossing reduction finds no better one (Roassal's sort block).
 3. Phases are chosen by name in the studio, as choice parameters (`cycleRemoval`, `layering`, `crossingReduction`, `coordinateAssignment`; the names are in the class-side phases protocol), or given as objects with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
@@ -71,7 +93,8 @@ Class {
 		'nodeOrder',
 		'maximumLayerWidth',
 		'edgeOrder',
-		'groupBlock'
+		'groupBlock',
+		'clusters'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -123,6 +146,14 @@ LmSugiyamaLayout class >> cycleRemovalChoices [
 LmSugiyamaLayout class >> description [
 
 	^ 'Draws directed edges in one direction, layer after layer, as dot does: cycles are broken, nodes are put in layers so that edges are short, layers are reordered to reduce crossings, then nodes get their coordinates. Long edges bend once per crossed layer. Best for dependencies, pipelines, call graphs and other mostly acyclic directed graphs; the orientation chooses whether edges go down, up, right or left.'
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleClusters [
+	"Inspect the layout of two nested boxes laid out as clusters: the nodes inside the boxes are in the layers below the node pointing to them."
+
+	<example>
+	^ LmGraph instanceNestedClusters computeLayout inspect
 ]
 
 { #category : 'examples' }
@@ -220,6 +251,16 @@ LmSugiyamaLayout class >> instanceBarycenter [
 	<sampleInstance>
 	^ self new
 		  crossingReducer: LmBarycenterCrossingReducer new;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceClusters [
+	"A layered layout taking the nested containers that use it as clusters: their nodes take part in its layers."
+
+	<sampleInstance>
+	^ self new
+		  clusters: true;
 		  yourself
 ]
 
@@ -352,6 +393,11 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		minimum: 0;
 		help:
 			'Width a layer may not exceed (its height when layers are columns), for wide and flat graphs; 0 for no limit. When set, it replaces the layering phase, and with rows of layers it also wraps the components. Experimental: a node with many children cannot fit, as its edges pass through every layer below it, and coordinates may spread a layer wider.'.
+	(aBuilder boolean: #clusters)
+		label: 'Clusters';
+		default: false;
+		help:
+			'Lay out the nested containers using this layout with clusters on as clusters of this one: their nodes take part in the layers, and an edge into a box places it. Containers under another layout stay boxes laid out alone. Experimental: clusters may still overlap.'.
 	(aBuilder number: #sweeps)
 		label: 'Sweeps';
 		default: 8;
@@ -450,6 +496,18 @@ LmSugiyamaLayout >> childrenSortBlock: aBlock [
 	"Sort the nodes with aBlock, which answers whether its first model goes before its second one, before laying them out: the nodes of each layer start in that order, and keep it where crossing reduction finds no better one. Without it, they start in the order of the graph."
 
 	nodeOrder := [ :nodes | nodes asArray sort: [ :p :q | aBlock value: p model value: q model ] ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> clusters [
+
+	^ clusters
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> clusters: aBoolean [
+
+	clusters := aBoolean
 ]
 
 { #category : 'private' }
@@ -594,6 +652,7 @@ LmSugiyamaLayout >> initialize [
 	orientation := #topDown.
 	edgeOrder := #free.
 	maximumLayerWidth := 0.
+	clusters := false.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
@@ -781,4 +840,11 @@ LmSugiyamaLayout >> sweeps [
 LmSugiyamaLayout >> sweeps: anInteger [
 
 	sweeps := anInteger
+]
+
+{ #category : 'testing' }
+LmSugiyamaLayout >> takesPartInClusters [
+	"I lay out the nested containers using me as clusters of the container above them."
+
+	^ clusters
 ]

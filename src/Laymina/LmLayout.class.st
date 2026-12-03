@@ -424,6 +424,25 @@ LmLayout class >> usesEdges [
 	^ true
 ]
 
+{ #category : 'private' }
+LmLayout >> addClustersBelow: aContainer to: aCollection [
+
+	aContainer children do: [ :each |
+		(each isLeaf not and: [ each effectiveLayout takesPartInClusters ]) ifTrue: [
+			aCollection add: each.
+			self addClustersBelow: each to: aCollection ] ]
+]
+
+{ #category : 'placing' }
+LmLayout >> clusteredContainersBelow: aContainer [
+	"Answer the containers below aContainer that I lay out together with it, as clusters, parents before their children: those reached through containers whose layout takes part in clusters, when I do too."
+
+	| found |
+	found := OrderedCollection new.
+	self takesPartInClusters ifTrue: [ self addClustersBelow: aContainer to: found ].
+	^ found
+]
+
 { #category : 'resolving' }
 LmLayout >> effectiveLayoutFor: aContainer [
 	"I am the layout that places the children of aContainer."
@@ -447,6 +466,13 @@ LmLayout >> place: aLevel [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'placing' }
+LmLayout >> placeClustered: aClusteredLevel [
+	"Answer an LmClusteredPlacement of the members of aClusteredLevel, placed as one level, with each cluster around its members and subclusters, padding included."
+
+	^ LmClusteredPlacement placement: (self place: aClusteredLevel level) clusters: aClusteredLevel
+]
+
 { #category : 'testing' }
 LmLayout >> showsEdges [
 	"Answer whether the edges joining two nodes below the container I lay out are drawn. LmLayoutEngine gives the others no route."
@@ -457,6 +483,13 @@ LmLayout >> showsEdges [
 { #category : 'testing' }
 LmLayout >> sizesNodes [
 	"Answer whether I decide the extents of the nodes I place, top-down, instead of placing nodes of a given extent. Such a layout answers boundsOfDescendantsOf: and extent; LmLayoutEngine then gives it the whole subtree of its container."
+
+	^ false
+]
+
+{ #category : 'testing' }
+LmLayout >> takesPartInClusters [
+	"Answer whether the containers I lay out may be clusters of the container above them, laid out with it as one drawing."
 
 	^ false
 ]
