@@ -40,7 +40,7 @@ LmSugiyamaLayout exampleLayerers
    a -> c does not place B           a -> c puts c a layer below a
 ```
 
-  A container under another layout stays an opaque box, laid out alone first; an edge to a node inside it is still drawn to that node. Not done yet: the members of a cluster are not kept together in each layer, so two clusters may overlap.
+  A container under another layout stays an opaque box, laid out alone first; an edge to a node inside it is still drawn to that node. The members of a cluster are kept together in each layer (`LmLayering>>layerAt:put:`), sibling clusters take one order in all layers (`LmLayering>>settleClusterOrder`), and clusters are moved apart once the coordinates are known (`LmLayering>>separateClustersIn:gap:`), so they do not overlap; drawings are wider than dot's, which compacts clusters. Experimental: no cluster labels yet.
 - **Limits of v1.** Crossing reduction is a heuristic and leaves some avoidable crossings.
 
 ## Usage
@@ -397,7 +397,7 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		label: 'Clusters';
 		default: false;
 		help:
-			'Lay out the nested containers using this layout with clusters on as clusters of this one: their nodes take part in the layers, and an edge into a box places it. Containers under another layout stay boxes laid out alone. Experimental: clusters may still overlap.'.
+			'Lay out the nested containers using this layout with clusters on as clusters of this one: their nodes take part in the layers, and an edge into a box places it. Containers under another layout stay boxes laid out alone. Experimental: drawings get wide when many edges cross clusters.'.
 	(aBuilder number: #sweeps)
 		label: 'Sweeps';
 		default: 8;
@@ -811,9 +811,9 @@ LmSugiyamaLayout >> placeComponent: aLevel [
 
 { #category : 'private' }
 LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
-	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends. aClusteredLevel, when not nil, gives the clusters holding the nodes of aLevel: their vertices stay together in each layer, and sibling clusters take one order in all layers."
+	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends. aClusteredLevel, when not nil, gives the clusters holding the nodes of aLevel: their vertices stay together in each layer, sibling clusters take one order in all layers, and clusters are moved apart once the coordinates are known."
 
-	| sorted oriented mapping acyclic layering |
+	| sorted oriented mapping acyclic layering centers |
 	sorted := aLevel reorderedAs: (nodeOrder value: aLevel nodes).
 	oriented := self isVertical
 		            ifTrue: [ sorted ]
@@ -828,9 +828,11 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.
 	layering settleClusterOrder.
+	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
+	layering separateClustersIn: centers gap: nodeGap.
 	^ self
 		  placementOf: aLevel
-		  centers: (coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap)
+		  centers: centers
 		  layering: layering
 		  mapping: mapping
 ]

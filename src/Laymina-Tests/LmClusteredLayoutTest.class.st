@@ -14,6 +14,33 @@ Class {
 }
 
 { #category : 'private' }
+LmClusteredLayoutTest >> addNodesOf: aContainer to: aCollection [
+
+	aContainer children do: [ :each |
+		aCollection add: each.
+		self addNodesOf: each to: aCollection ]
+]
+
+{ #category : 'private' }
+LmClusteredLayoutTest >> assertNoOverlapIn: aGraph [
+	"Check that no cluster overlaps a node it does not hold, nor a cluster that is neither its ancestor nor its descendant."
+
+	| result nodes |
+	result := aGraph computeLayout.
+	nodes := OrderedCollection new.
+	self addNodesOf: aGraph to: nodes.
+	nodes do: [ :box |
+		box isLeaf ifFalse: [
+			nodes do: [ :other |
+				(other == box or: [ (other includesAncestor: box) or: [ box includesAncestor: other ] ]) ifFalse: [
+					self
+						deny: ((result absoluteBoundsOf: box) intersects: (result absoluteBoundsOf: other))
+						description: ('{1} overlaps {2}' format: {
+							 box model.
+							 other model }) ] ] ] ]
+]
+
+{ #category : 'private' }
 LmClusteredLayoutTest >> boxGraphWithClusters: aBoolean [
 	"A node #a and a box #b holding #c and #d, with the edges a->c and c->d; the box inherits the layered layout of the graph."
 
@@ -114,10 +141,53 @@ LmClusteredLayoutTest >> testClusterEnclosesItsMembersWithItsPadding [
 	self assert: (result absoluteBoundsOfModel: #b) equals: (members expandBy: 5)
 ]
 
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testClusterGetsAFillerInALayerOfItsSpanWhereItHoldsNothing [
+
+	| graph box layering filler |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	box := graph addNode: #B extent: 0 @ 0.
+	#( #c #e ) do: [ :each | graph addNode: each extent: 20 @ 10 in: box ].
+	graph addNode: #x extent: 20 @ 10.
+	layering := self layeringOf: graph layers: #( #( #c 1 ) #( #x 2 ) #( #e 3 ) ) connections: #(  ).
+	filler := (layering layers at: 2) detect: [ :each | each ~~ (graph nodeFor: #x) ].
+	self assert: (layering clusterOf: filler) equals: box.
+	self assert: (layering extentOf: filler) equals: 0 @ 0
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testClusterGetsNoFillerWhereItHoldsAVertex [
+
+	| graph box layering |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	box := graph addNode: #B extent: 0 @ 0.
+	#( #c #d #e ) do: [ :each | graph addNode: each extent: 20 @ 10 in: box ].
+	layering := self layeringOf: graph layers: #( #( #c 1 ) #( #d 2 ) #( #e 3 ) ) connections: #(  ).
+	self assert: (layering layers collect: [ :each | each size ] as: Array) equals: #( 1 1 1 )
+]
+
 { #category : 'tests' }
 LmClusteredLayoutTest >> testClustersAreOffByDefault [
 
 	self deny: LmSugiyamaLayout new clusters
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testClustersInInterleavedLayersDoNotOverlap [
+	"B holds nodes in layers 1 and 3, D in layers 2 and 4: no layer holds both, but their spans overlap."
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	#( #( #B #( #b1 #b3 ) ) #( #D #( #d2 #d4 ) ) ) do: [ :each |
+		| box |
+		box := graph addNode: each first extent: 0 @ 0.
+		box padding: 5.
+		each last do: [ :member | graph addNode: member extent: 40 @ 10 in: box ] ].
+	#( #( #b1 #d2 ) #( #d2 #b3 ) #( #b3 #d4 ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	self assertNoOverlapIn: graph
 ]
 
 { #category : 'tests - layering' }
@@ -161,14 +231,16 @@ LmClusteredLayoutTest >> testEdgeIntoAClusterGetsNoWaypointsOutsideTheDrawing [
 { #category : 'tests - routing' }
 LmClusteredLayoutTest >> testEdgeWithAHeadContainerStopsAtTheClusterBorder [
 
-	| graph result edge points |
+	| graph result edge end box |
 	graph := self boxGraphWithClusters: true.
 	graph router: LmPolylineRouter new.
 	edge := graph addEdgeFromModel: #a toModel: #d.
 	edge headContainer: (graph nodeFor: #b).
 	result := graph computeLayout.
-	points := result absolutePointsOf: edge.
-	self assert: points last y equals: (result absoluteBoundsOfModel: #b) top
+	end := (result absolutePointsOf: edge) last.
+	box := result absoluteBoundsOfModel: #b.
+	self deny: ((box insetBy: 0.001) containsPoint: end).
+	self assert: ((box expandBy: 0.001) containsPoint: end)
 ]
 
 { #category : 'tests' }
@@ -246,6 +318,12 @@ LmClusteredLayoutTest >> testMembersOfAClusterAreContiguousInTheDrawing [
 	self assert: ((row first: 2) asSet = #( #c1 #c2 ) asSet or: [ (row first: 2) asSet = #( #d1 #d2 ) asSet ])
 ]
 
+{ #category : 'tests - overlaps' }
+LmClusteredLayoutTest >> testNestedBoxesDoNotOverlap [
+
+	self assertNoOverlapIn: LmGraph instanceNestedClusters
+]
+
 { #category : 'tests - layering' }
 LmClusteredLayoutTest >> testNodeBelongsToItsCluster [
 
@@ -253,6 +331,16 @@ LmClusteredLayoutTest >> testNodeBelongsToItsCluster [
 	layering := self longEdgesLayering.
 	self assert: (layering clusterOf: (layering level nodes detect: [ :each | each model = #c ])) model equals: #B.
 	self assert: (layering clusterOf: (layering level nodes detect: [ :each | each model = #a ])) isNil
+]
+
+{ #category : 'tests - overlaps' }
+LmClusteredLayoutTest >> testNodesOfALayerKeepTheirGapAfterSeparatingClusters [
+
+	| result |
+	result := self threeBoxesGraph computeLayout.
+	#( #b1 #f1 #d1 #d2 #f2 #b2 #f3 #d3 ) do: [ :x |
+		#( #b1 #f1 #d1 #d2 #f2 #b2 #f3 #d3 ) do: [ :y |
+			x == y ifFalse: [ self deny: ((result absoluteBoundsOfModel: x) intersects: (result absoluteBoundsOfModel: y)) ] ] ]
 ]
 
 { #category : 'tests' }
@@ -363,6 +451,27 @@ LmClusteredLayoutTest >> testSiblingClustersTakeOneOrderInEveryLayer [
 	self assert: (self modelsOf: (layering layers at: 3)) equals: #( #c3 #d3 )
 ]
 
+{ #category : 'tests - overlaps' }
+LmClusteredLayoutTest >> testThreeBoxesDoNotOverlap [
+
+	self assertNoOverlapIn: self threeBoxesGraph
+]
+
+{ #category : 'tests - overlaps' }
+LmClusteredLayoutTest >> testThreeBoxesDoNotOverlapFromLeftToRight [
+
+	| graph |
+	graph := self threeBoxesGraph.
+	graph layout orientation: #leftRight.
+	self assertNoOverlapIn: graph
+]
+
+{ #category : 'tests - overlaps' }
+LmClusteredLayoutTest >> testTwoBoxesDoNotOverlap [
+
+	self assertNoOverlapIn: self twoBoxesGraph
+]
+
 { #category : 'tests - layering' }
 LmClusteredLayoutTest >> testVerticesOfDifferentClustersKeepTheirOrder [
 
@@ -387,6 +496,28 @@ LmClusteredLayoutTest >> testWithoutClustersThereIsNoCluster [
 	| graph |
 	graph := self boxGraphWithClusters: false.
 	self assert: (graph layout clusteredContainersBelow: graph) isEmpty
+]
+
+{ #category : 'private' }
+LmClusteredLayoutTest >> threeBoxesGraph [
+	"Boxes B, D (inside B) and F hold nodes linked across boxes, in several layers, so that the boxes span different layers and widths."
+
+	| graph b d f |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	graph addNode: #a extent: 30 @ 10.
+	b := graph addNode: #B extent: 0 @ 0.
+	b padding: 8.
+	d := graph addNode: #D extent: 0 @ 0 in: b.
+	d padding: 8.
+	f := graph addNode: #F extent: 0 @ 0.
+	f padding: 8.
+	#( #b1 #b2 ) do: [ :each | graph addNode: each extent: 40 @ 10 in: b ].
+	#( #d1 #d2 #d3 ) do: [ :each | graph addNode: each extent: 20 @ 10 in: d ].
+	#( #f1 #f2 #f3 ) do: [ :each | graph addNode: each extent: 50 @ 10 in: f ].
+	#( #( #a #b1 ) #( #a #f1 ) #( #b1 #d1 ) #( #d1 #d2 ) #( #d2 #d3 ) #( #f1 #f2 ) #( #f2 #b2 ) #( #b2 #d3 ) #( #f2 #f3 )
+	   #( #a #d2 ) #( #b1 #f3 ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
 ]
 
 { #category : 'private' }

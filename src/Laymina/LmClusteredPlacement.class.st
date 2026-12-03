@@ -19,7 +19,7 @@ LmClusteredPlacement exampleNestedBoxes
 ## Design Rationale
 
 - A cluster rectangle is computed from its members and subclusters, deepest first, so a parent always encloses its children whatever the layout did.
-- I do not prevent clusters from overlapping: that is the job of the layout (crossing reduction with contiguity and border vertices, steps 4 and 5 of E11). With a layout that ignores clusters, two cluster rectangles may overlap.
+- I do not prevent clusters from overlapping: that is the job of the layout (`LmSugiyamaLayout` keeps clusters contiguous and moves them apart, see `LmLayering`). With a layout that ignores clusters, two cluster rectangles may overlap.
 
 ## Usage
 
