@@ -32,6 +32,56 @@ LmClusteredLayoutTest >> boxGraphWithClusters: aBoolean [
 	^ graph
 ]
 
+{ #category : 'private' }
+LmClusteredLayoutTest >> layeringOf: aGraph layers: anArray connections: aCollection [
+	"The layering of the members of aGraph (leaves only), in the layers of anArray (pairs model, layer), joined by the connections of aCollection (pairs of models), told the clusters of the graph layout."
+
+	| members level layers layering |
+	members := aGraph nodes select: [ :each | each isLeaf ].
+	level := LmLevel
+		         nodes: members
+		         extents: (members inject: IdentityDictionary new into: [ :extents :each |
+			          extents at: each put: each extent.
+			          extents ])
+		         edges: aGraph edges.
+	layers := IdentityDictionary new.
+	anArray do: [ :each | layers at: (aGraph nodeFor: each first) put: each last ].
+	layering := LmLayering
+		            level: level
+		            layers: layers
+		            connections: (aCollection collect: [ :each | (aGraph nodeFor: each first) -> (aGraph nodeFor: each last) ]).
+	layering clusters: (LmClusteredLevel container: aGraph clusters: (aGraph layout clusteredContainersBelow: aGraph) level: level).
+	^ layering
+]
+
+{ #category : 'private' }
+LmClusteredLayoutTest >> longEdgesGraph [
+	"A node a and a box B (padding 7) holding c, d and e, with the edges c->d, d->e, c->e and a->e."
+
+	| graph box |
+	graph := LmGraph new.
+	graph layout: (LmSugiyamaLayout new
+		 clusters: true;
+		 yourself).
+	graph addNode: #a extent: 20 @ 10.
+	box := graph addNode: #B extent: 0 @ 0.
+	box padding: 7.
+	#( #c #d #e ) do: [ :each | graph addNode: each extent: 20 @ 10 in: box ].
+	#( #( #c #d ) #( #d #e ) #( #c #e ) #( #a #e ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
+{ #category : 'private' }
+LmClusteredLayoutTest >> longEdgesLayering [
+
+	| graph |
+	graph := self longEdgesGraph.
+	^ self
+		  layeringOf: graph
+		  layers: #( #( #a 1 ) #( #c 1 ) #( #d 2 ) #( #e 3 ) )
+		  connections: #( #( #c #d ) #( #d #e ) #( #c #e ) #( #a #e ) )
+]
+
 { #category : 'tests' }
 LmClusteredLayoutTest >> testAnEdgeIntoAClusterPutsItsTargetInALaterLayer [
 
@@ -62,6 +112,30 @@ LmClusteredLayoutTest >> testClusterEnclosesItsMembersWithItsPadding [
 LmClusteredLayoutTest >> testClustersAreOffByDefault [
 
 	self deny: LmSugiyamaLayout new clusters
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testDummyOfAnEdgeInsideAClusterBelongsToIt [
+
+	| layering c e chain |
+	layering := self longEdgesLayering.
+	c := layering level nodes detect: [ :each | each model = #c ].
+	e := layering level nodes detect: [ :each | each model = #e ].
+	chain := layering chainOf: c -> e.
+	self assert: chain size equals: 3.
+	self assert: (layering clusterOf: chain second) model equals: #B
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testDummyOfAnEdgeLeavingAClusterBelongsToTheCommonCluster [
+
+	| layering a e chain |
+	layering := self longEdgesLayering.
+	a := layering level nodes detect: [ :each | each model = #a ].
+	e := layering level nodes detect: [ :each | each model = #e ].
+	chain := layering chainOf: a -> e.
+	self assert: chain size equals: 3.
+	self assert: (layering clusterOf: chain second) isNil
 ]
 
 { #category : 'tests' }
@@ -100,6 +174,34 @@ LmClusteredLayoutTest >> testGraphExtentEnclosesTheClusters [
 	self assert: ((0 @ 0 extent: result extent) containsRect: (result absoluteBoundsOfModel: #b))
 ]
 
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testLayeringWithoutClustersHasNoExtraGap [
+
+	| graph level |
+	graph := self longEdgesGraph.
+	level := LmLevel childrenOf: graph.
+	self
+		assert:
+		((LmLayering level: level layers: (level nodes collect: [ :each | each -> 1 ]) asDictionary connections: #(  )) extraGapBelow: 1)
+		equals: 0
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testLayersAroundTheBordersOfAClusterAreFartherApartByItsPadding [
+
+	| graph box layering |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	graph addNode: #a extent: 20 @ 10.
+	box := graph addNode: #B extent: 0 @ 0.
+	box padding: 7.
+	graph addNode: #c extent: 20 @ 10 in: box.
+	graph addNode: #f extent: 20 @ 10.
+	layering := self layeringOf: graph layers: #( #( #a 1 ) #( #c 2 ) #( #f 3 ) ) connections: #( #( #a #c ) #( #c #f ) ).
+	self assert: (layering extraGapBelow: 1) equals: 7.
+	self assert: (layering extraGapBelow: 2) equals: 7
+]
+
 { #category : 'tests' }
 LmClusteredLayoutTest >> testMemberBoundsAreRelativeToTheirCluster [
 
@@ -107,6 +209,15 @@ LmClusteredLayoutTest >> testMemberBoundsAreRelativeToTheirCluster [
 	result := (self boxGraphWithClusters: true) computeLayout.
 	box := result absoluteBoundsOfModel: #b.
 	self assert: (result boundsOfModel: #c) equals: ((result absoluteBoundsOfModel: #c) translateBy: box origin negated)
+]
+
+{ #category : 'tests - layering' }
+LmClusteredLayoutTest >> testNodeBelongsToItsCluster [
+
+	| layering |
+	layering := self longEdgesLayering.
+	self assert: (layering clusterOf: (layering level nodes detect: [ :each | each model = #c ])) model equals: #B.
+	self assert: (layering clusterOf: (layering level nodes detect: [ :each | each model = #a ])) isNil
 ]
 
 { #category : 'tests' }
@@ -141,6 +252,26 @@ LmClusteredLayoutTest >> testOpaqueBoxKeepsTheDrawingOfItsOwnLayout [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: #c) equals: (5 @ 5 extent: 20 @ 10).
 	self assert: (result boundsOfModel: #d) equals: (25 @ 5 extent: 20 @ 10)
+]
+
+{ #category : 'tests' }
+LmClusteredLayoutTest >> testPaddingsOfNestedClustersKeepThemClearOfTheOtherLayers [
+
+	| graph b d result |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout instanceClusters.
+	graph addNode: #a extent: 20 @ 10.
+	b := graph addNode: #B extent: 0 @ 0.
+	b padding: 30.
+	d := graph addNode: #D extent: 0 @ 0 in: b.
+	d padding: 30.
+	graph addNode: #c extent: 20 @ 10 in: d.
+	graph addNode: #f extent: 20 @ 10.
+	graph addEdgeFromModel: #a toModel: #c.
+	graph addEdgeFromModel: #c toModel: #f.
+	result := graph computeLayout.
+	self assert: (result absoluteBoundsOfModel: #B) top >= (result absoluteBoundsOfModel: #a) bottom.
+	self assert: (result absoluteBoundsOfModel: #B) bottom <= (result absoluteBoundsOfModel: #f) top
 ]
 
 { #category : 'tests - routing' }

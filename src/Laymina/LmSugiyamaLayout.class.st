@@ -794,9 +794,24 @@ LmSugiyamaLayout >> place: aLevel [
 		  componentsWith: [ :each | self placeComponent: each ]
 ]
 
+{ #category : 'placing' }
+LmSugiyamaLayout >> placeClustered: aClusteredLevel [
+	"Lay out the members of aClusteredLevel as one component, so that a cluster is never split between components, with my layering told the clusters."
+
+	^ LmClusteredPlacement
+		  placement: (self placeComponent: aClusteredLevel level clusters: aClusteredLevel)
+		  clusters: aClusteredLevel
+]
+
 { #category : 'private' }
 LmSugiyamaLayout >> placeComponent: aLevel [
-	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends."
+
+	^ self placeComponent: aLevel clusters: nil
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
+	"Lay out aLevel top-down, its nodes in the order of the sort block, on a transposed level when layers are columns, then orient the centers and bends. aClusteredLevel, when not nil, gives the clusters holding the nodes of aLevel."
 
 	| sorted oriented mapping acyclic layering |
 	sorted := aLevel reorderedAs: (nodeOrder value: aLevel nodes).
@@ -805,7 +820,11 @@ LmSugiyamaLayout >> placeComponent: aLevel [
 		            ifFalse: [ sorted transposed ].
 	mapping := cycleRemover acyclicConnectionsOf: oriented.
 	acyclic := (oriented connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
-	layering := LmLayering level: oriented layers: (self effectiveLayerer layersOf: oriented connections: acyclic) connections: acyclic.
+	layering := LmLayering
+		            level: oriented
+		            layers: (self effectiveLayerer layersOf: oriented connections: acyclic)
+		            connections: acyclic.
+	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.
 	^ self

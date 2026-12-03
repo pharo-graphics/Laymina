@@ -52,7 +52,7 @@ LmPolylineRouter class >> exampleLongEdge [
 
 { #category : 'private' }
 LmPolylineRouter >> is: aPoint within: aRectangle [
-	"Answer whether aPoint lies in aRectangle or on its border."
+	"Answer whether aPoint lies in aRectangle or on its border. Points are not magnitudes, so between:and: does not apply."
 
 	^ aPoint >= aRectangle origin and: [ aPoint <= aRectangle corner ]
 ]

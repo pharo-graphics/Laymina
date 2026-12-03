@@ -12,11 +12,25 @@ LmLayering exampleLayers
 - With dummy vertices every segment joins consecutive layers, so crossing reduction and coordinate assignment only reason about adjacent rows, and the dummies give the bends of long edges.
 - **Vertices kept in order** (`keepInOrder:`): groups of vertices of one layer that must stay left to right in a given order, for the edge order of `LmSugiyamaLayout`. `layerAt:put:` puts them back in their order in the places they take, so a crossing reducer obeys without knowing it; one that swaps neighbors asks `keepsOrderOf:and:` first. A vertex belongs to one group at most, so groups never conflict.
 - **Grouped segments** (`group:`): the segments of a connection whose ends are in one group of `LmSugiyamaLayout`. `weightBetween:and:` multiplies their weight by `groupWeightFactor` (100, as dot), so crossing reduction keeps them short; coordinate assignment asks `isGrouped:with:` to align them first.
+- **Clusters** (`clusters:`, backlog E11): told the clusters of an `LmClusteredLevel`, I know the cluster holding each vertex (`clusterOf:`): a node, its parent cluster; a dummy, the deepest cluster holding both ends of its edge, so the bends of an edge between two subclusters stay in their common parent. Each cluster spans the layers of what it holds, and its padding is added to the gap before its first layer and after its last one (`extraGapBelow:`, read by `LmCoordinateAssigner>>centersFrom:of:layerGap:`):
+
+```
+   layer 1   a                  gap = layerGap
+   ........................     + padding of B (B starts at 2)
+   layer 2   +-B--------+
+             |  c   .   |       . = dummy of c -> e: in B
+   layer 3   |  d   .   |       a dummy of a -> e would be
+   layer 4   |  e       |           outside B (common cluster: none)
+             +----------+
+   ........................     + padding of B (B ends at 4)
+   layer 5   f
+```
+
 - `crossingCount` counts crossings exactly. Between two layers, the segments are sorted by their upper then lower end; a crossing is then a pair whose lower ends come in the wrong order, counted with an accumulator (Fenwick) tree over the positions of the lower layer, after Barth, Juenger and Mutzel (2004): about E log V per pair of layers instead of E squared.
 
 ## Usage
 
-`LmSugiyamaLayout>>placeComponent:` creates me with `level:layers:connections:`; the crossing reducer reorders my layers with `layerAt:put:`; the coordinate assigner reads me; `chainOf:` gives the bends of an edge and `weightBetween:and:` the weight of a segment (that of its edges, dummies included). I live for one placement.
+`LmSugiyamaLayout>>placeComponent:clusters:` creates me with `level:layers:connections:`, then gives me the clusters, if any, with `clusters:`; the crossing reducer reorders my layers with `layerAt:put:`; the coordinate assigner reads me; `chainOf:` gives the bends of an edge and `weightBetween:and:` the weight of a segment (that of its edges, dummies included). I live for one placement.
 "
 Class {
 	#name : 'LmLayering',
@@ -31,7 +45,9 @@ Class {
 		'chains',
 		'dummyWeights',
 		'orderedGroups',
-		'groupedSegments'
+		'groupedSegments',
+		'clusterOf',
+		'extraGaps'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -115,6 +131,26 @@ LmLayering >> chainOf: aConnection [
 	^ chains at: aConnection
 ]
 
+{ #category : 'clusters' }
+LmLayering >> clusterOf: aVertex [
+	"Answer the cluster holding aVertex; nil when there is none or when I was given no clusters."
+
+	^ clusterOf ifNotNil: [ clusterOf at: aVertex ifAbsent: [ nil ] ]
+]
+
+{ #category : 'clusters' }
+LmLayering >> clusters: aClusteredLevel [
+	"Give each vertex the cluster of aClusteredLevel holding it (a dummy, the deepest cluster holding both ends of its edge), and grow the gaps between layers by the padding of the clusters starting or ending there."
+
+	clusterOf := IdentityDictionary new.
+	level nodes do: [ :each | clusterOf at: each put: (aClusteredLevel clusterOf: each) ].
+	chains do: [ :chain |
+		| cluster |
+		cluster := aClusteredLevel commonClusterOf: chain first and: chain last.
+		2 to: chain size - 1 do: [ :index | clusterOf at: (chain at: index) put: cluster ] ].
+	self growGapsAroundClustersOf: aClusteredLevel
+]
+
 { #category : 'crossings' }
 LmLayering >> crossingCount [
 	"Answer how many pairs of segments cross between consecutive layers."
@@ -146,6 +182,13 @@ LmLayering >> extentOf: aVertex [
 	^ extents at: aVertex
 ]
 
+{ #category : 'clusters' }
+LmLayering >> extraGapBelow: aLayerIndex [
+	"Answer the room cluster borders need between the layer at aLayerIndex and the next one, besides the layer gap."
+
+	^ extraGaps ifNil: [ 0 ] ifNotNil: [ extraGaps at: aLayerIndex ifAbsent: [ 0 ] ]
+]
+
 { #category : 'grouping' }
 LmLayering >> group: aConnection [
 	"Mark the segments of the chain of aConnection as grouped: its ends are in one group, so its edge weighs more in crossing reduction and coordinate assignment keeps it straight."
@@ -160,6 +203,33 @@ LmLayering >> groupWeightFactor [
 	"Answer how many times more a grouped segment weighs: dot's factor for edges inside a group."
 
 	^ 100
+]
+
+{ #category : 'private' }
+LmLayering >> growGapBelow: aLayerIndex by: aNumber [
+
+	extraGaps at: aLayerIndex put: (self extraGapBelow: aLayerIndex) + aNumber
+]
+
+{ #category : 'private' }
+LmLayering >> growGapsAroundClustersOf: aClusteredLevel [
+	"Each cluster spans the layers of the vertices it holds, its subclusters included; its padding is added below the layer before its first one and below its last one."
+
+	| firsts lasts |
+	firsts := IdentityDictionary new.
+	lasts := IdentityDictionary new.
+	clusterOf keysAndValuesDo: [ :vertex :directCluster |
+		| cluster layer |
+		cluster := directCluster.
+		layer := layerOf at: vertex.
+		[ cluster isNil ] whileFalse: [
+			firsts at: cluster put: ((firsts at: cluster ifAbsent: [ layer ]) min: layer).
+			lasts at: cluster put: ((lasts at: cluster ifAbsent: [ layer ]) max: layer).
+			cluster := aClusteredLevel clusterOf: cluster ] ].
+	extraGaps := IdentityDictionary new.
+	firsts keysAndValuesDo: [ :cluster :first |
+		first > 1 ifTrue: [ self growGapBelow: first - 1 by: cluster padding ].
+		self growGapBelow: (lasts at: cluster) by: cluster padding ]
 ]
 
 { #category : 'ordering' }

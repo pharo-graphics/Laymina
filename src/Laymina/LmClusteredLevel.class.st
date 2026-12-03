@@ -29,7 +29,7 @@ LmClusteredLevel exampleNestedBoxes
 ## Usage
 
 1. `LmLayoutEngine>>layOutClustered:with:clusters:` creates me with `container:clusters:members:extents:edges:` when the layout of a container answers clusters (`LmLayout>>clusteredContainersBelow:`).
-2. The engine gives me to `LmLayout>>placeClustered:`; `LmClusteredPlacement` asks me the clusters deepest first (`clustersDeepestFirst`) and the children of each (`childrenOf:`).
+2. The engine gives me to `LmLayout>>placeClustered:`; `LmClusteredPlacement` asks me the clusters deepest first (`clustersDeepestFirst`) and the children of each (`childrenOf:`); `LmLayering>>clusters:` asks the cluster directly holding a node (`clusterOf:`) and the deepest one holding two nodes (`commonClusterOf:and:`).
 
 I am immutable once created and serve one computation.
 
@@ -91,6 +91,13 @@ LmClusteredLevel >> childrenOf: aCluster [
 ]
 
 { #category : 'accessing' }
+LmClusteredLevel >> clusterOf: aNode [
+	"Answer the cluster directly holding aNode, a member or a cluster; nil when my container holds it."
+
+	^ (clusters identityIncludes: aNode parent) ifTrue: [ aNode parent ]
+]
+
+{ #category : 'accessing' }
 LmClusteredLevel >> clusters [
 
 	^ clusters
@@ -101,6 +108,21 @@ LmClusteredLevel >> clustersDeepestFirst [
 	"Answer my clusters, each one before its parent."
 
 	^ clusters reversed
+]
+
+{ #category : 'accessing' }
+LmClusteredLevel >> commonClusterOf: aNode and: anotherNode [
+	"Answer the deepest cluster holding both nodes; nil when only my container holds both."
+
+	| ancestors cluster |
+	ancestors := IdentitySet new.
+	cluster := self clusterOf: aNode.
+	[ cluster isNil ] whileFalse: [
+		ancestors add: cluster.
+		cluster := self clusterOf: cluster ].
+	cluster := self clusterOf: anotherNode.
+	[ cluster isNil or: [ ancestors includes: cluster ] ] whileFalse: [ cluster := self clusterOf: cluster ].
+	^ cluster
 ]
 
 { #category : 'accessing' }

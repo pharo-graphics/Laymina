@@ -42,16 +42,16 @@ LmCoordinateAssigner class >> instanceDefault [
 
 { #category : 'private' }
 LmCoordinateAssigner >> centersFrom: aDictionary of: aLayering layerGap: aLayerGap [
-	"Answer the center of each vertex from its x in aDictionary: each layer is as tall as its tallest vertex and aLayerGap below the previous one; vertices are centered in it."
+	"Answer the center of each vertex from its x in aDictionary: each layer is as tall as its tallest vertex and aLayerGap below the previous one, plus the room cluster borders need there (LmLayering>>extraGapBelow:); vertices are centered in it."
 
 	| centers top |
 	centers := IdentityDictionary new.
 	top := 0.
-	aLayering layers do: [ :layer |
+	aLayering layers doWithIndex: [ :layer :index |
 		| height |
 		height := layer inject: 0 into: [ :max :each | max max: (aLayering extentOf: each) y ].
 		layer do: [ :each | centers at: each put: (aDictionary at: each) @ (top + (height / 2.0)) ].
-		top := top + height + aLayerGap ].
+		top := top + height + aLayerGap + (aLayering extraGapBelow: index) ].
 	^ centers
 ]
 
