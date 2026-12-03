@@ -176,6 +176,14 @@ LmBlocGraphBuilder class >> exampleComponentsLarge [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleConcentric [
+	"Concentric rings: the most connected classes in the middle, those with fewer neighbors on outer rings."
+
+	<example>
+	^ self open: self instanceConcentric titled: 'Laymina: concentric'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleConditional [
 	"Conditional layout: the class hierarchies of Laymina as a tree, the classes alone in a grid beside it."
 
@@ -626,6 +634,14 @@ LmBlocGraphBuilder class >> instanceComponentsLarge [
 			 asSortedCollection: [ :a :b | a name <= b name ]).
 	builder edgesFrom: #superclass.
 	^ builder
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceConcentric [
+	"A builder on the medium sample of the concentric layout: the classes with the most neighbors in the middle, the others on rings around them."
+
+	<sampleInstance>
+	^ self on: LmConcentricLayout sampleMedium
 ]
 
 { #category : 'instances' }
