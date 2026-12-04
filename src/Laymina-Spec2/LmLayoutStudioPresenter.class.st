@@ -150,6 +150,7 @@ LmLayoutStudioPresenter >> boxEditorsOn: aNode [
 
 { #category : 'layout' }
 LmLayoutStudioPresenter >> defaultLayout [
+	"The sample choice has a row of its own, leaving room on its right for other choices of the graph; the metrics of the drawing take the full width below it."
 
 	^ SpPanedLayout newLeftToRight
 		  positionOfSlider: 450;
@@ -161,9 +162,9 @@ LmLayoutStudioPresenter >> defaultLayout [
 			   add: (SpBoxLayout newLeftToRight
 				    spacing: 8;
 				    add: sizeList width: 120;
-				    add: drawingTimeLabel;
 				    yourself)
 			   expand: false;
+			   add: drawingTimeLabel expand: false;
 			   add: (SpBoxLayout newLeftToRight
 				    spacing: 8;
 				    add: highlightCheckBox;
