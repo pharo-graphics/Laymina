@@ -76,7 +76,7 @@ LmGraphSettingsTest >> testRoutingChoicesNameEveryRouter [
 
 	| choices |
 	choices := (LmGraphSettings parameterOf: #routing) choices.
-	self assert: choices asSet equals: #( #straight #polyline #spline #link ) asSet
+	self assert: choices asSet equals: #( #straight #polyline #spline #link #taxi ) asSet
 ]
 
 { #category : 'tests' }

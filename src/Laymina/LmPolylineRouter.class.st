@@ -50,13 +50,6 @@ LmPolylineRouter class >> exampleLongEdge [
 	^ (result routeOf: graph edges last) inspect
 ]
 
-{ #category : 'private' }
-LmPolylineRouter >> is: aPoint within: aRectangle [
-	"Answer whether aPoint lies in aRectangle or on its border. Points are not magnitudes, so between:and: does not apply."
-
-	^ aPoint >= aRectangle origin and: [ aPoint <= aRectangle corner ]
-]
-
 { #category : 'routing' }
 LmPolylineRouter >> pointsOf: anEdge in: aResult [
 	"Answer a polyline through the waypoints the layout gave, clipped to the bounds of both ends (or of their containers, see LmEdge>>clippingSource); a straight segment when there is no waypoint. Waypoints inside the tail or head container are left out, so the route stops at its border."
@@ -68,21 +61,4 @@ LmPolylineRouter >> pointsOf: anEdge in: aResult [
 		  addAll: hints;
 		  add: (self targetPointOf: anEdge toward: hints last in: aResult);
 		  asArray
-]
-
-{ #category : 'private' }
-LmPolylineRouter >> waypointsOf: anEdge outsideItsContainersIn: aResult [
-	"Answer the absolute waypoints of anEdge without those at its start inside its tail container and those at its end inside its head container, borders included (the bends of a layout taking the containers as clusters)."
-
-	| hints |
-	hints := (aResult absoluteWaypointsOf: anEdge) asOrderedCollection.
-	anEdge clippingSource == anEdge source ifFalse: [
-		| bounds |
-		bounds := aResult absoluteBoundsOf: anEdge clippingSource.
-		[ hints isNotEmpty and: [ self is: hints first within: bounds ] ] whileTrue: [ hints removeFirst ] ].
-	anEdge clippingTarget == anEdge target ifFalse: [
-		| bounds |
-		bounds := aResult absoluteBoundsOf: anEdge clippingTarget.
-		[ hints isNotEmpty and: [ self is: hints last within: bounds ] ] whileTrue: [ hints removeLast ] ].
-	^ hints asArray
 ]

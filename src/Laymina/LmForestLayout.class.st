@@ -170,6 +170,18 @@ LmForestLayout class >> sampleNotATree [
 ]
 
 { #category : 'samples' }
+LmForestLayout class >> sampleOrthogonalLinks [
+
+	<layoutSample>
+	^ self smallTreeSample
+		  name: 'Small tree, orthogonal links';
+		  description:
+			  'The small tree with orthogonal links, as in an org chart: each leaves its parent along the direction of the tree, turns halfway to the next level and reaches its child.';
+		  graphParameters: { (#router -> LmTaxiRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmForestLayout class >> sampleSmallTree [
 
 	<layoutSample>

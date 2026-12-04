@@ -605,6 +605,18 @@ LmSugiyamaLayout class >> samplePackages [
 ]
 
 { #category : 'samples' }
+LmSugiyamaLayout class >> samplePackagesOrthogonal [
+
+	<layoutSample>
+	^ self samplePackages
+		  name: 'Packages, orthogonal edges';
+		  description:
+			  'The package dependencies with orthogonal edges: each turns halfway between two layers, and a long edge turns again between the layers it crosses.';
+		  graphParameters: { (#router -> LmTaxiRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmSugiyamaLayout class >> sampleStateMachine [
 
 	<layoutSample>

@@ -188,6 +188,13 @@ LmRouter >> initialize [
 ]
 
 { #category : 'private' }
+LmRouter >> is: aPoint within: aRectangle [
+	"Answer whether aPoint lies in aRectangle or on its border. Points are not magnitudes, so between:and: does not apply."
+
+	^ aPoint >= aRectangle origin and: [ aPoint <= aRectangle corner ]
+]
+
+{ #category : 'private' }
 LmRouter >> loopPointsOf: anEdge rank: anInteger in: aResult [
 	"Answer a rectangular loop on the right side of the node of anEdge; loops of the same node get bigger with their rank."
 
@@ -342,4 +349,21 @@ LmRouter >> targetPointOf: anEdge toward: aPoint in: aResult [
 		  clip: (aResult absoluteBoundsOf: anEdge clippingTarget)
 		  from: (aResult absoluteBoundsOf: anEdge target) floatCenter
 		  toward: aPoint
+]
+
+{ #category : 'private' }
+LmRouter >> waypointsOf: anEdge outsideItsContainersIn: aResult [
+	"Answer the absolute waypoints of anEdge without those at its start inside its tail container and those at its end inside its head container, borders included (the bends of a layout taking the containers as clusters)."
+
+	| hints |
+	hints := (aResult absoluteWaypointsOf: anEdge) asOrderedCollection.
+	anEdge clippingSource == anEdge source ifFalse: [
+		| bounds |
+		bounds := aResult absoluteBoundsOf: anEdge clippingSource.
+		[ hints isNotEmpty and: [ self is: hints first within: bounds ] ] whileTrue: [ hints removeFirst ] ].
+	anEdge clippingTarget == anEdge target ifFalse: [
+		| bounds |
+		bounds := aResult absoluteBoundsOf: anEdge clippingTarget.
+		[ hints isNotEmpty and: [ self is: hints last within: bounds ] ] whileTrue: [ hints removeLast ] ].
+	^ hints asArray
 ]

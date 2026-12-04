@@ -8,6 +8,12 @@ Class {
 	#package : 'Laymina-Tests'
 }
 
+{ #category : 'tests - taxi' }
+LmRouterTest >> assertOrthogonal: aCollection [
+
+	aCollection overlappingPairsDo: [ :first :second | self assert: (first x = second x or: [ first y = second y ]) ]
+]
+
 { #category : 'private' }
 LmRouterTest >> clusterGraph [
 	"Answer a graph with a node a beside a container x holding b and c, all 20 @ 20, x padded around its children."
@@ -361,6 +367,86 @@ LmRouterTest >> testTailContainerStartsTheEdgeAtTheContainerBorder [
 	points := result absolutePointsOf: edge.
 	self assert: (self is: points first onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #x))).
 	self assert: (self is: points last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #a)))
+]
+
+{ #category : 'tests - taxi' }
+LmRouterTest >> testTaxiRouteFollowsALeftToRightTree [
+
+	| graph points |
+	graph := self treeGraphOrientedBy: #leftRight.
+	graph router: LmTaxiRouter new.
+	points := graph computeLayout absolutePointsOf: graph edges last.
+	self assert: points size equals: 4.
+	self assert: points first y equals: points second y.
+	self assert: points second x equals: points third x.
+	self assert: points third y equals: points last y
+]
+
+{ #category : 'tests - taxi' }
+LmRouterTest >> testTaxiRouteOfAChildRightBelowIsStraight [
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: #( #a #b ) extent: [ :each | 20 @ 10 ].
+	graph addEdgeFromModel: #a toModel: #b.
+	graph layout: LmTreeLayout new.
+	graph router: LmTaxiRouter new.
+	result := graph computeLayout.
+	self assert: (result absolutePointsOf: graph edges first) size equals: 2
+]
+
+{ #category : 'tests - taxi' }
+LmRouterTest >> testTaxiRouteTurnsHalfwayBetweenLevels [
+
+	| graph result sourceBounds targetBounds middle |
+	graph := self treeGraphOrientedBy: #topDown.
+	graph router: LmTaxiRouter new.
+	result := graph computeLayout.
+	sourceBounds := result absoluteBoundsOf: (graph nodeFor: #a).
+	targetBounds := result absoluteBoundsOf: (graph nodeFor: #c).
+	middle := sourceBounds bottom + targetBounds top / 2.
+	self deny: (result routeOf: graph edges last) isCurved.
+	self assert: (result absolutePointsOf: graph edges last) equals: {
+		(sourceBounds center x @ sourceBounds bottom).
+		(sourceBounds center x @ middle).
+		(targetBounds center x @ middle).
+		(targetBounds center x @ targetBounds top) }
+]
+
+{ #category : 'tests - taxi' }
+LmRouterTest >> testTaxiRouterIsVerticalForARadialTree [
+
+	| graph |
+	graph := self treeGraphOrientedBy: #topDown.
+	graph layout: LmRadialTreeLayout new.
+	graph router: LmTaxiRouter new.
+	self assert: (graph router axisFor: graph edges in: graph computeLayout) equals: #vertical
+]
+
+{ #category : 'tests - taxi' }
+LmRouterTest >> testTaxiRoutesOfALayeredLayoutAreOrthogonal [
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c #d ) extent: [ :each | 20 @ 10 ].
+	#( #( #a #b ) #( #b #c ) #( #c #d ) #( #a #d ) #( #a #c ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	graph layout: LmSugiyamaLayout new.
+	graph router: LmTaxiRouter new.
+	result := graph computeLayout.
+	graph edges do: [ :each | self assertOrthogonal: (result absolutePointsOf: each) ].
+	self assert: (result absolutePointsOf: graph edges fourth) size > 4
+]
+
+{ #category : 'tests - taxi' }
+LmRouterTest >> testTaxiRoutesOfParallelEdgesAndLoopsAreOrthogonal [
+
+	| graph result |
+	graph := self treeGraphOrientedBy: #topDown.
+	graph router: LmTaxiRouter new.
+	graph addEdgeFromModel: #a toModel: #b.
+	graph addEdgeFromModel: #b toModel: #b.
+	result := graph computeLayout.
+	graph edges do: [ :each | self assertOrthogonal: (result absolutePointsOf: each) ]
 ]
 
 { #category : 'tests - link' }

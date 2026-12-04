@@ -85,6 +85,15 @@ LmLinkRouter class >> exampleTreeLinks [
 ]
 
 { #category : 'private' }
+LmLinkRouter >> axisFor: aCollection in: aResult [
+	"Answer the axis of the routes of the edges of aCollection: my orientation, or the one that fits the graph when it is #auto."
+
+	^ orientation = #auto
+		  ifTrue: [ self axisOf: aCollection in: aResult ]
+		  ifFalse: [ orientation ]
+]
+
+{ #category : 'private' }
 LmLinkRouter >> axisOf: aCollection in: aResult [
 	"Answer #radial when the layout of the graph puts its nodes on circles around a root, otherwise #vertical or #horizontal, the axis along which the edges of aCollection mostly go."
 
@@ -232,9 +241,7 @@ LmLinkRouter >> radialLinkFrom: aStart along: aStartDirection to: anEnd along: a
 LmLinkRouter >> routeEdges: aCollection in: aResult [
 	"Decide the axis of my links for the whole graph, then route its edges."
 
-	axis := orientation = #auto
-		        ifTrue: [ self axisOf: aCollection in: aResult ]
-		        ifFalse: [ orientation ].
+	axis := self axisFor: aCollection in: aResult.
 	axis = #radial ifTrue: [ center := self centerOf: aCollection in: aResult ].
 	^ super routeEdges: aCollection in: aResult
 ]
