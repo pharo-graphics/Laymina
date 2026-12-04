@@ -8,7 +8,8 @@ I run four phases, each one an object I hold and that can be replaced (see Imple
 ```
 LmSugiyamaLayout exampleCompilerPipeline.
 LmSugiyamaLayout exampleLeftRight.
-LmSugiyamaLayout exampleLayerers
+LmSugiyamaLayout exampleLayerers.
+LmSugiyamaLayout exampleCompactLayers
 ```
 
 `LmBlocGraphBuilder exampleSugiyamaOrientations` and `LmBlocGraphBuilder exampleSugiyamaLeftRightLarge` (package `Laymina-Bloc`) show the drawings.
@@ -54,6 +55,21 @@ LmSugiyamaLayout exampleLayerers
 	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
 	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Experimental: the layers keep within it, but coordinate assignment spreads them again, and a node with many children cannot fit, since the edges passing through a layer take room too; the drawing gets narrower, not as narrow as asked.
 	- `clusters` (false): lay out the nested containers that use a layered layout with clusters on as clusters of mine (see Design Rationale); experimental.
+	- `compactsLayers` (false): move each node up toward the layer before, until it is `layerGap` below the nodes above it, instead of below the tallest node of that layer (`LmLayerCompaction`); edges get shorter where node heights differ, the layers are no longer straight rows, and every order and straight long edge is kept. Not with clusters.
+
+```
+   compactsLayers off             compactsLayers on
+   +---+  +---+                   +---+  +---+
+   | a |  | b |                   | a |  | b |
+   +---+  |   |                   +---+  |   |
+     |    |   |                     |    |   |
+     |    +---+                   +---+  +---+
+   +---+  +---+                   | c |    |
+   | c |  | d |                   +---+  +---+
+   +---+  +---+                          | d |
+                                         +---+
+```
+
 	`groupBlock:` (a block answering the group of a model, nil for none; not a parameter) puts nodes in groups, as dot's group: an edge whose ends are in one group weighs a hundred times more in crossing reduction and is kept straight by coordinate assignment, which aligns a vertex with a grouped neighbor first (`LmLayering>>group:`, `instanceGroupedByPackage`).
 	`childrenSortBlock:` (a block on two models, not a parameter) sorts the nodes before layering: each layer starts in that order and keeps it where crossing reduction finds no better one (Roassal's sort block).
 3. Phases are chosen by name in the studio, as choice parameters (`cycleRemoval`, `layering`, `crossingReduction`, `coordinateAssignment`; the names are in the class-side phases protocol), or given as objects with `cycleRemover:`, `layerer:`, `crossingReducer:` and `coordinateAssigner:` (`instanceLongestPath` uses another layerer).
@@ -76,7 +92,7 @@ References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of
 ## Invariants and Assumptions
 
 - Every edge that is neither a loop nor part of a broken cycle goes from a layer to a later one, in my orientation.
-- Nodes of a layer do not overlap and are at least `nodeGap` apart; layers do not overlap.
+- Nodes of a layer do not overlap and are at least `nodeGap` apart; layers do not overlap, unless `compactsLayers` is on (then no two nodes overlap).
 
 ## Edge labels
 
@@ -111,7 +127,8 @@ Class {
 		'clusters',
 		'edgeGap',
 		'alignment',
-		'loopSize'
+		'loopSize',
+		'compactsLayers'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -171,6 +188,17 @@ LmSugiyamaLayout class >> exampleClusters [
 
 	<example>
 	^ LmGraph instanceNestedClusters computeLayout inspect
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleCompactLayers [
+	"Inspect the medium sample laid out in compacted layers."
+
+	<example>
+	| graph |
+	graph := self sampleMedium.
+	graph layout: self instanceCompactLayers.
+	^ graph computeLayout inspect
 ]
 
 { #category : 'examples' }
@@ -288,6 +316,16 @@ LmSugiyamaLayout class >> instanceCompact [
 	^ self new
 		  layerGap: 25;
 		  nodeGap: 10;
+		  yourself
+]
+
+{ #category : 'instances' }
+LmSugiyamaLayout class >> instanceCompactLayers [
+	"A layered layout moving each node up toward the layer before, as far as the nodes above it allow."
+
+	<sampleInstance>
+	^ self new
+		  compactsLayers: true;
 		  yourself
 ]
 
@@ -441,6 +479,11 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		default: false;
 		help:
 			'Lay out the nested containers using this layout with clusters on as clusters of this one: their nodes take part in the layers, and an edge into a box places it. Containers under another layout stay boxes laid out alone. Experimental: drawings get wide when many edges cross clusters.'.
+	(aBuilder boolean: #compactsLayers)
+		label: 'Compact layers';
+		default: false;
+		help:
+			'Move each node up toward the layer before, until it is the layer gap below the nodes above it, instead of below the tallest node of that layer: edges get shorter when node heights differ, and layers are no longer straight rows. Not with clusters.'.
 	(aBuilder number: #sweeps)
 		label: 'Sweeps';
 		default: 8;
@@ -584,6 +627,25 @@ LmSugiyamaLayout >> clusters [
 LmSugiyamaLayout >> clusters: aBoolean [
 
 	clusters := aBoolean
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> compactLayersOf: aLayering centers: aDictionary [
+	"Move the vertices in aDictionary (vertex -> center) up toward the layer before when I compact layers: see LmLayerCompaction."
+
+	compactsLayers ifTrue: [ (LmLayerCompaction layering: aLayering centers: aDictionary layerGap: layerGap gap: nodeGap) run ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> compactsLayers [
+
+	^ compactsLayers
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> compactsLayers: aBoolean [
+
+	compactsLayers := aBoolean
 ]
 
 { #category : 'private' }
@@ -742,6 +804,7 @@ LmSugiyamaLayout >> initialize [
 	edgeOrder := #free.
 	maximumLayerWidth := 0.
 	clusters := false.
+	compactsLayers := false.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
@@ -962,6 +1025,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 	coordinateAssigner alignment: self alignment.
 	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
 	layering separateClustersIn: centers gap: nodeGap.
+	aClusteredLevel ifNil: [ self compactLayersOf: layering centers: centers ].
 	^ self
 		  placementOf: aLevel
 		  centers: centers
