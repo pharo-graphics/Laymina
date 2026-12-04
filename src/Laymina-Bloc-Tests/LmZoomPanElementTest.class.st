@@ -13,6 +13,13 @@ Class {
 }
 
 { #category : 'private' }
+LmZoomPanElementTest >> boundsOf: anElement [
+	"Answer the bounds of anElement in the zoom pan element."
+
+	^ anElement bounds inParent asRectangle
+]
+
+{ #category : 'private' }
 LmZoomPanElementTest >> contentPointUnder: aPoint [
 	"Answer the point of the content shown at aPoint of the zoom pan element."
 
@@ -37,6 +44,36 @@ LmZoomPanElementTest >> simulate: aBlock [
 	"Run aBlock with the event simulator of the zoom pan element, in a space, and let the space settle."
 
 	BlSpace simulate: zoomPan during: [ aBlock value: zoomPan eventSimulator ]
+]
+
+{ #category : 'tests' }
+LmZoomPanElementTest >> testButtonsDoNotMoveWithTheContent [
+
+	| before |
+	self simulate: [ :simulator |  ].
+	before := (self boundsOf: zoomPan zoomInButton).
+	self simulate: [ :simulator | simulator dragBy: 30 @ 10 ].
+	self assert: (self boundsOf: zoomPan zoomInButton) equals: before
+]
+
+{ #category : 'tests' }
+LmZoomPanElementTest >> testButtonsFloatAtTheTopRight [
+
+	self simulate: [ :simulator |  ].
+	self assert: (self boundsOf: zoomPan zoomInButton) right <= 200.
+	self assert: (self boundsOf: zoomPan zoomInButton) top >= 0.
+	self assert: (self boundsOf: zoomPan zoomInButton) right > 150.
+	self assert: (self boundsOf: zoomPan zoomOutButton) top >= (self boundsOf: zoomPan zoomInButton) bottom
+]
+
+{ #category : 'tests' }
+LmZoomPanElementTest >> testButtonsStayInFrontOfNewContent [
+
+	self simulate: [ :simulator |  ].
+	zoomPan contentElement: (BlElement new
+		 extent: 100 @ 100;
+		 yourself).
+	self assert: zoomPan children last equals: zoomPan zoomOutButton
 ]
 
 { #category : 'tests' }
@@ -94,6 +131,14 @@ LmZoomPanElementTest >> testDraggingPansTheContent [
 ]
 
 { #category : 'tests' }
+LmZoomPanElementTest >> testMinusButtonZoomsOut [
+
+	self simulate: [ :simulator |  ].
+	self simulate: [ :simulator | zoomPan zoomOutButton eventSimulator click ].
+	self assert: zoomPan scale < (1 / 2)
+]
+
+{ #category : 'tests' }
 LmZoomPanElementTest >> testNewContentIsFitted [
 
 	| other |
@@ -106,6 +151,19 @@ LmZoomPanElementTest >> testNewContentIsFitted [
 	self simulate: [ :simulator |  ].
 	self assert: zoomPan scale equals: 1 / 2.
 	self assert: zoomPan offset equals: 75 @ 0
+]
+
+{ #category : 'tests' }
+LmZoomPanElementTest >> testPlusButtonZoomsInAroundTheCenter [
+
+	| before after |
+	self simulate: [ :simulator |  ].
+	before := self contentPointUnder: 100 @ 100.
+	self simulate: [ :simulator | zoomPan zoomInButton eventSimulator click ].
+	after := self contentPointUnder: 100 @ 100.
+	self assert: zoomPan scale > (1 / 2).
+	self assert: (after x closeTo: before x).
+	self assert: (after y closeTo: before y)
 ]
 
 { #category : 'tests' }

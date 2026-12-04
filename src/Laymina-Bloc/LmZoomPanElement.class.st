@@ -1,5 +1,15 @@
 "
-I show a content element, usually the element of a graph built by `LmBlocGraphBuilder`, that the user can zoom and pan: the mouse wheel zooms around the pointer, dragging pans, a double click shows the whole content again. At first, and until the user moves it, I fit the content: reduced to fit in me if needed, never enlarged, and centered.
+I show a content element, usually the element of a graph built by `LmBlocGraphBuilder`, that the user can zoom and pan: the mouse wheel zooms around the pointer, dragging pans, a double click shows the whole content again, and two buttons floating at my top right corner, + and -, zoom in and out around my center.
+
+```
+   +--------------------------------+
+   |                          [ + ] |  zoomInButton: zoom by buttonStep
+   |        content                 |
+   |     (scaled, moved)      [ - ] |  zoomOutButton: zoom by 1 / buttonStep
+   |                                |
+   +--------------------------------+
+   the buttons stay in place when the content is zoomed or panned
+``` At first, and until the user moves it, I fit the content: reduced to fit in me if needed, never enlarged, and centered.
 
 ## Examples
 
@@ -13,12 +23,13 @@ LmZoomPanElement instanceOnClassBoxes
 - **Fitted until the user moves it.** While `isFitted`, I fit the content again whenever it or I change size (a relayout, a resized window); once the user zooms or pans, I keep the view chosen. `fit` (a double click) goes back to fitting.
 - **Zoom around the pointer.** The content point under the pointer stays under it, as in map viewers; one wheel notch zooms by `wheelStep`, between `minimumScale` and `maximumScale`.
 - **Pan from anywhere.** A drag pans whether it starts on the background or on a node: the nodes of a graph view are not dragged.
+- **Floating buttons, for users without a wheel.** They are my children, in front of the content (a new content goes in at index 1), and outside its transformation, so they never move with it; `placeButtons` keeps them at the top right corner when I am resized. They eat the drags and double clicks on them, so that pressing them neither pans nor fits.
 - **Why not `BlScalableElement`.** It scales its content to its own size with a strategy, but offers no pan nor zoom around a point.
 
 ## Usage
 
 1. `LmLayoutStudioPresenter>>fittingElementOn:` creates me for each drawing of the studio preview and gives me the graph element with `contentElement:`; the `SpBlocPresenter` of the studio shows me.
-2. I react to the mouse wheel, drag and double-click events by myself; code can also send `zoomBy:around:`, `panBy:`, `panTo:` and `fit`.
+2. I react to the mouse wheel, drag and double-click events and to clicks on my buttons by myself; code can also send `zoomBy:around:`, `panBy:`, `panTo:` and `fit`.
 3. A new `contentElement:` replaces the previous content and fits the new one.
 
 ## Implementation Notes
@@ -28,7 +39,7 @@ LmZoomPanElement instanceOnClassBoxes
 
 ## Invariants and Assumptions
 
-- My content is my only child, at 0 @ 0 before its transformation; I use `BlBasicLayout` and clip it.
+- My content is my first child, at 0 @ 0 before its transformation, followed by the two buttons; I use `BlBasicLayout` and clip it.
 - `scale` stays between `minimumScale` and `maximumScale` when the user zooms; `fit` never makes it larger than 1.
 "
 Class {
@@ -40,7 +51,9 @@ Class {
 		'offset',
 		'isFitted',
 		'dragStart',
-		'contentExtentHandler'
+		'contentExtentHandler',
+		'zoomInButton',
+		'zoomOutButton'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -69,6 +82,19 @@ LmZoomPanElement >> applyTransformation [
 				translateBy: offset ] ]
 ]
 
+{ #category : 'private' }
+LmZoomPanElement >> buttonSize [
+
+	^ 28
+]
+
+{ #category : 'private' }
+LmZoomPanElement >> buttonStep [
+	"Answer the zoom factor of one click on the + button."
+
+	^ 1.25
+]
+
 { #category : 'accessing' }
 LmZoomPanElement >> contentElement [
 
@@ -77,13 +103,13 @@ LmZoomPanElement >> contentElement [
 
 { #category : 'accessing' }
 LmZoomPanElement >> contentElement: anElement [
-	"Show anElement, fitted, instead of my current content."
+	"Show anElement, fitted, instead of my current content, behind the zoom buttons."
 
 	contentElement ifNotNil: [ :previous |
 		previous removeEventHandler: contentExtentHandler.
 		self removeChild: previous ].
 	contentElement := anElement.
-	self addChild: anElement.
+	self addChild: anElement at: 1.
 	anElement addEventHandler: contentExtentHandler.
 	self fit
 ]
@@ -128,8 +154,22 @@ LmZoomPanElement >> initialize [
 	self
 		layout: BlBasicLayout new;
 		clipChildren: true.
-	contentExtentHandler := BlEventHandler on: BlElementExtentChangedEvent do: [ :event | self refit ].
-	self addEventHandlerOn: BlElementExtentChangedEvent do: [ :event | self refit ].
+	zoomInButton := self newButton: '+' zoomingBy: self buttonStep.
+	zoomOutButton := self newButton: '-' zoomingBy: 1 / self buttonStep.
+	self addChild: zoomInButton.
+	self addChild: zoomOutButton.
+	self initializeEventHandlers
+]
+
+{ #category : 'initialization' }
+LmZoomPanElement >> initializeEventHandlers [
+
+	contentExtentHandler := BlEventHandler
+		                        on: BlElementExtentChangedEvent
+		                        do: [ :event | self refit ].
+	self addEventHandlerOn: BlElementExtentChangedEvent do: [ :event |
+		self placeButtons.
+		self refit ].
 	self addEventHandlerOn: BlMouseWheelEvent do: [ :event | self zoomWith: event ].
 	self addEventHandlerOn: BlDragStartEvent do: [ :event | self startDragWith: event ].
 	self addEventHandlerOn: BlDragEvent do: [ :event | self dragWith: event ].
@@ -156,6 +196,33 @@ LmZoomPanElement >> minimumScale [
 	^ 1 / 50
 ]
 
+{ #category : 'private' }
+LmZoomPanElement >> newButton: aString zoomingBy: aFactor [
+	"Answer a round button showing aString, floating over my content, that zooms by aFactor around my center when clicked. It eats the drags and double clicks on it, so that they do not pan nor fit the content."
+
+	| button label |
+	label := BlTextElement new text: (aString asRopedText
+		          fontSize: 16;
+		          yourself).
+	label constraintsDo: [ :c |
+		c frame horizontal alignCenter.
+		c frame vertical alignCenter ].
+	button := BlElement new
+		          layout: BlFrameLayout new;
+		          extent: self buttonSize asPoint;
+		          geometry: (BlRoundedRectangleGeometry cornerRadius: 6);
+		          background: (Color white alpha: 0.9);
+		          border: (BlBorder paint: Color gray width: 1);
+		          addChild: label;
+		          yourself.
+	button addEventHandlerOn: BlClickEvent do: [ :event |
+		event consume.
+		self zoomBy: aFactor around: self extent / 2 ].
+	button addEventHandlerOn: BlDragStartEvent do: [ :event | event consume ].
+	button addEventHandlerOn: BlDoubleClickEvent do: [ :event | event consume ].
+	^ button
+]
+
 { #category : 'accessing' }
 LmZoomPanElement >> offset [
 	"Answer where the top-left corner of my content is drawn, in my coordinates."
@@ -177,6 +244,17 @@ LmZoomPanElement >> panTo: aPoint [
 	offset := aPoint.
 	isFitted := false.
 	self applyTransformation
+]
+
+{ #category : 'private' }
+LmZoomPanElement >> placeButtons [
+	"Keep the zoom buttons at my top right corner, the + above the -."
+
+	| margin left |
+	margin := 10.
+	left := self extent x - self buttonSize - margin.
+	zoomInButton position: left @ margin.
+	zoomOutButton position: left @ (margin + self buttonSize + 4)
 ]
 
 { #category : 'private' }
@@ -203,9 +281,9 @@ LmZoomPanElement >> startDragWith: aDragStartEvent [
 
 { #category : 'private' }
 LmZoomPanElement >> wheelStep [
-	"Answer the zoom factor of one notch of the mouse wheel."
+	"Answer the zoom factor of one notch of the mouse wheel. Small, since a two-finger move on a trackpad sends many notches."
 
-	^ 1.1
+	^ 1.03
 ]
 
 { #category : 'zooming' }
@@ -218,6 +296,18 @@ LmZoomPanElement >> zoomBy: aFactor around: aPoint [
 	scale := newScale.
 	isFitted := false.
 	self applyTransformation
+]
+
+{ #category : 'accessing' }
+LmZoomPanElement >> zoomInButton [
+
+	^ zoomInButton
+]
+
+{ #category : 'accessing' }
+LmZoomPanElement >> zoomOutButton [
+
+	^ zoomOutButton
 ]
 
 { #category : 'event handling' }
