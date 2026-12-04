@@ -66,6 +66,21 @@ LmSugiyamaLayoutTest >> does: aSegment cross: anotherSegment [
 	^ upperDifference * lowerDifference < 0
 ]
 
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> fanGraphConcentrating: aBoolean [
+	"Answer a graph where a has a chain a b x y and long edges to c, d and e, which y also reaches: the edges from a go through three layers."
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: (LmSugiyamaLayout new
+		 concentrates: aBoolean;
+		 yourself).
+	graph nodes: #( #a #b #x #y #c #d #e ) extent: [ :each | 30 @ 20 ].
+	#( #( #a #b ) #( #b #x ) #( #x #y ) #( #a #c ) #( #a #d ) #( #a #e ) #( #y #c ) #( #y #d ) #( #y #e ) ) do: [ :each |
+		graph addEdgeFromModel: each first toModel: each last ].
+	^ graph
+]
+
 { #category : 'tests - loops' }
 LmSugiyamaLayoutTest >> gapBetweenAAndCWith: aLayout [
 
@@ -353,6 +368,45 @@ LmSugiyamaLayoutTest >> testComponentsWrapAtTheMaximumLayerWidth [
 	self assert: graph computeLayout extent x <= 100
 ]
 
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> testConcentrateMakesTheDrawingNarrower [
+
+	| wide narrow |
+	wide := (self fanGraphConcentrating: false) computeLayout bounds width.
+	narrow := (self fanGraphConcentrating: true) computeLayout bounds width.
+	self assert: narrow < wide
+]
+
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> testConcentrateMergesTheDummiesOfEdgesFromOneNode [
+
+	| graph level layering dummies |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c #d ) extent: [ :each | 20 @ 10 ].
+	#( #( #a #b ) #( #b #c ) #( #b #d ) #( #a #c ) #( #a #d ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	level := LmLevel childrenOf: graph.
+	layering := LmLayering
+		            level: level
+		            layers: (LmLongestPathLayerer new layersOf: level connections: level connections)
+		            connections: level connections.
+	self assert: layering vertexCount equals: 6.
+	layering concentrate.
+	self assert: layering vertexCount equals: 5.
+	dummies := (layering layers at: 2) select: [ :each | each isDummyVertex ].
+	self assert: dummies size equals: 1.
+	self assert: (layering successorsOf: dummies first) size equals: 2
+]
+
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> testConcentratedEdgesShareTheirBends [
+
+	| waypoints |
+	waypoints := self waypointsFrom: #a in: (self fanGraphConcentrating: true).
+	self assert: waypoints size equals: 3.
+	self assert: waypoints first size equals: 3.
+	self assert: waypoints asSet size equals: 1
+]
+
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testCoordinatesAreNotFractions [
 
@@ -445,6 +499,33 @@ LmSugiyamaLayoutTest >> testEdgeOrderIsFreeByDefault [
 	self assert: LmSugiyamaLayout new edgeOrder equals: #free.
 	self assert: (self xOf: #a in: self outgoingGraph with: LmSugiyamaLayout new)
 		< (self xOf: #b in: self outgoingGraph with: LmSugiyamaLayout new)
+]
+
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> testEdgesDoNotConcentrateByDefault [
+
+	| waypoints |
+	waypoints := self waypointsFrom: #a in: (self fanGraphConcentrating: false).
+	self assert: waypoints asSet size equals: 3
+]
+
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> testEdgesIntoOneNodeConcentrate [
+
+	| graph result waypoints |
+	graph := LmGraph new.
+	graph layout: (LmSugiyamaLayout new
+		 concentrates: true;
+		 yourself).
+	graph nodes: #( #a #b #c #q #r #z ) extent: [ :each | 30 @ 20 ].
+	#( #( #q #r ) #( #r #z ) #( #a #q ) #( #b #q ) #( #c #q ) #( #a #z ) #( #b #z ) #( #c #z ) ) do: [ :each |
+		graph addEdgeFromModel: each first toModel: each last ].
+	result := graph computeLayout.
+	waypoints := graph edges
+		             select: [ :each | each target model = #z and: [ each source model ~= #r ] ]
+		             thenCollect: [ :each | result absoluteWaypointsOf: each ].
+	self assert: waypoints first size equals: 2.
+	self assert: waypoints asSet size equals: 1
 ]
 
 { #category : 'tests - groups' }
@@ -862,6 +943,16 @@ LmSugiyamaLayoutTest >> totalLengthOf: aDictionary in: aLevel [
 	"Answer the number of layers crossed by all the connections of aLevel, given the layers of aDictionary."
 
 	^ aLevel connections inject: 0 into: [ :sum :each | sum + ((aDictionary at: each value) - (aDictionary at: each key)) abs ]
+]
+
+{ #category : 'tests - concentrate' }
+LmSugiyamaLayoutTest >> waypointsFrom: aSymbol in: aGraph [
+
+	| result |
+	result := aGraph computeLayout.
+	^ aGraph edges
+		  select: [ :each | each source model = aSymbol and: [ each target model ~= #b ] ]
+		  thenCollect: [ :each | result absoluteWaypointsOf: each ]
 ]
 
 { #category : 'private' }

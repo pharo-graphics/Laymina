@@ -50,6 +50,8 @@ LmLayering exampleLayers
   Shifts only go right and follow the settled cluster order, so the passes end. Drawings get wider than with border vertices in Brandes-Koepf (dot), which would compact clusters.
 - `crossingCount` counts crossings exactly. Between two layers, the segments are sorted by their upper then lower end; a crossing is then a pair whose lower ends come in the wrong order, counted with an accumulator (Fenwick) tree over the positions of the lower layer, after Barth, Juenger and Mutzel (2004): about E log V per pair of layers instead of E squared.
 
+- **Concentrate** (`concentrate`, backlog E18). The chains leaving one vertex share one dummy vertex per layer as long as at least two of them go on; then the chains entering one vertex do the same backward, with the dummy vertices not merged yet. A merged dummy keeps the predecessors and successors of the dummies it replaces, and their weights add up, so crossing reduction and coordinates handle it as a bend of several edges at once.
+
 ## Usage
 
 `LmSugiyamaLayout>>placeComponent:clusters:` creates me with `level:layers:connections:`, then gives me the clusters, if any, with `clusters:`; the crossing reducer reorders my layers with `layerAt:put:`; the coordinate assigner reads me; `chainOf:` gives the bends of an edge and `weightBetween:and:` the weight of a segment (that of its edges, dummies included). I live for one placement.
@@ -237,6 +239,17 @@ LmLayering >> clustersOf: aVertex [
 		clusters add: cluster.
 		cluster := clusteredLevel clusterOf: cluster ].
 	^ clusters
+]
+
+{ #category : 'concentrating' }
+LmLayering >> concentrate [
+	"Merge the bends of long edges with a common end (dot's concentrate): the chains leaving one vertex share one dummy vertex per layer as long as they all go on, then the chains entering one vertex do the same backward, with the dummy vertices not merged yet. The edges then share a trunk and split near their other ends."
+
+	| long merged |
+	long := chains values select: [ :each | each size > 2 ].
+	merged := IdentitySet new.
+	(long groupedBy: [ :each | each first ]) do: [ :each | self merge: each at: [ :chain :step | step + 1 ] into: merged ].
+	(long groupedBy: [ :each | each last ]) do: [ :each | self merge: each at: [ :chain :step | chain size - step ] into: merged ]
 ]
 
 { #category : 'crossings' }
@@ -433,6 +446,15 @@ LmLayering >> level [
 	^ level
 ]
 
+{ #category : 'concentrating' }
+LmLayering >> link: anUpperVertex to: aLowerVertex [
+	"Add the segment from anUpperVertex to aLowerVertex, in the next layer, unless it is there."
+
+	((successors at: anUpperVertex) includes: aLowerVertex) ifTrue: [ ^ self ].
+	(successors at: anUpperVertex) add: aLowerVertex.
+	(predecessors at: aLowerVertex) add: anUpperVertex
+]
+
 { #category : 'accessing' }
 LmLayering >> loopRoom: aNumber of: aVertex [
 	"Keep aNumber of room beside aVertex for its loops."
@@ -447,6 +469,51 @@ LmLayering >> loopRoomOf: aVertex [
 
 	loopRooms ifNil: [ ^ 0 ].
 	^ loopRooms at: aVertex ifAbsent: [ 0 ]
+]
+
+{ #category : 'concentrating' }
+LmLayering >> merge: aCollectionOfChains at: aBlock into: aSet [
+	"Merge, step after step, the dummy vertices the chains of aCollectionOfChains reach at that step (aBlock answers the index in a chain of its vertex at a step), as long as at least two chains go on through a dummy vertex not merged before. Add the vertices kept to aSet."
+
+	| merging step |
+	merging := aCollectionOfChains.
+	step := 1.
+	[
+		merging := merging select: [ :chain |
+			           | index |
+			           index := aBlock value: chain value: step.
+			           index > 1 and: [ index < chain size and: [ (aSet includes: (chain at: index)) not ] ] ].
+		merging size > 1 ] whileTrue: [
+			| kept |
+			kept := merging first at: (aBlock value: merging first value: step).
+			merging allButFirstDo: [ :chain |
+				| index |
+				index := aBlock value: chain value: step.
+				self mergeVertex: (chain at: index) into: kept.
+				chain at: index put: kept ].
+			aSet add: kept.
+			step := step + 1 ]
+]
+
+{ #category : 'concentrating' }
+LmLayering >> mergeVertex: aDummy into: anotherDummy [
+	"Remove aDummy, giving its neighbors and its weight to anotherDummy."
+
+	aDummy == anotherDummy ifTrue: [ ^ self ].
+	(predecessors at: aDummy) do: [ :each |
+		(successors at: each) remove: aDummy.
+		self link: each to: anotherDummy ].
+	(successors at: aDummy) do: [ :each |
+		(predecessors at: each) remove: aDummy.
+		self link: anotherDummy to: each ].
+	dummyWeights at: anotherDummy put: (dummyWeights at: anotherDummy) + (dummyWeights at: aDummy).
+	(layers at: (layerOf at: aDummy)) remove: aDummy.
+	{
+		layerOf.
+		extents.
+		successors.
+		predecessors.
+		dummyWeights } do: [ :each | each removeKey: aDummy ]
 ]
 
 { #category : 'private' }

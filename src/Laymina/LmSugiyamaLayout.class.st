@@ -76,6 +76,17 @@ LmSugiyamaLayout exampleCompactLayers
 4. Each edge says how it wants to be laid out: `LmEdge>>weight:` (how hard I try to keep it short and straight) and `LmEdge>>minimumLength:` (how many layers it crosses at least).
 5. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
 
+	- `concentrates` (false): long edges with a common end share their bends, one dummy vertex per layer (`LmLayering>>concentrate`, dot's concentrate): a trunk that splits near the other ends. Drawings get narrower; `LmLayoutMetrics` counts a crossing once per pair of edges, so a trunk of 3 edges crossing another edge counts 3. Not with clusters.
+
+```
+   concentrates off               concentrates on
+        [a]                            [a]
+       / | \                            |
+      |  |  |                           |
+      |  |  |                         / | \
+     [b][c][d]                      [b][c][d]
+```
+
 ## Implementation Notes
 
 The phases, in order, for each connected component:
@@ -128,7 +139,8 @@ Class {
 		'edgeGap',
 		'alignment',
 		'loopSize',
-		'compactsLayers'
+		'compactsLayers',
+		'concentrates'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -327,6 +339,16 @@ LmSugiyamaLayout class >> instanceCompactLayers [
 ]
 
 { #category : 'instances' }
+LmSugiyamaLayout class >> instanceConcentrate [
+	"A layered layout whose long edges with a common end share their bends."
+
+	<sampleInstance>
+	^ self new
+		  concentrates: true;
+		  yourself
+]
+
+{ #category : 'instances' }
 LmSugiyamaLayout class >> instanceGreedyCycleRemoval [
 	"A layered layout breaking cycles with the greedy heuristic of Eades, Lin and Smyth instead of a depth-first walk: fewer edges drawn against the flow."
 
@@ -467,6 +489,11 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		default: false;
 		help:
 			'Move each node up toward the layer before, until it is the layer gap below the nodes above it, instead of below the tallest node of that layer: edges get shorter when node heights differ, and layers are no longer straight rows. Not with clusters.'.
+	(aBuilder boolean: #concentrates)
+		label: 'Concentrate';
+		default: false;
+		help:
+			'Let long edges with a common end share their bends, as one trunk splitting near their other ends (dot''s concentrate): fewer bends side by side, narrower drawings. Not with clusters.'.
 	(aBuilder number: #sweeps)
 		label: 'Sweeps';
 		default: 8;
@@ -605,6 +632,18 @@ LmSugiyamaLayout class >> samplePackages [
 ]
 
 { #category : 'samples' }
+LmSugiyamaLayout class >> samplePackagesConcentrated [
+
+	<layoutSample>
+	^ self samplePackages
+		  name: 'Packages, concentrated edges';
+		  description:
+			  'The package dependencies with concentrated edges: long edges leaving or entering the same package share one trunk, so the drawing is narrower.';
+		  parameters: { (#concentrates -> true) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmSugiyamaLayout class >> samplePackagesOrthogonal [
 
 	<layoutSample>
@@ -715,6 +754,19 @@ LmSugiyamaLayout >> compactsLayers [
 LmSugiyamaLayout >> compactsLayers: aBoolean [
 
 	compactsLayers := aBoolean
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> concentrates [
+
+	^ concentrates
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> concentrates: aBoolean [
+	"Set whether long edges with a common end share their bends, as one trunk splitting near their other ends (dot's concentrate). Not with clusters."
+
+	concentrates := aBoolean
 ]
 
 { #category : 'private' }
@@ -874,6 +926,7 @@ LmSugiyamaLayout >> initialize [
 	maximumLayerWidth := 0.
 	clusters := false.
 	compactsLayers := false.
+	concentrates := false.
 	cycleRemover := LmDepthFirstCycleRemover new.
 	layerer := LmNetworkSimplexLayerer new.
 	crossingReducer := LmMedianCrossingReducer new.
@@ -1085,6 +1138,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 		            layers: (self effectiveLayerer layersOf: oriented connections: acyclic)
 		            connections: acyclic.
 	layering edgeGap: self edgeGap.
+	(concentrates and: [ aClusteredLevel isNil ]) ifTrue: [ layering concentrate ].
 	self keepLoopRoomIn: layering level: aLevel.
 	self keepLabelRoomIn: layering level: aLevel mapping: mapping.
 	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
