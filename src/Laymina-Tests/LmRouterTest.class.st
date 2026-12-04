@@ -253,6 +253,53 @@ LmRouterTest >> testOnlyTheSplineRouterDrawsCurves [
 ]
 
 { #category : 'tests - ortho' }
+LmRouterTest >> testOrthoNudgedRoutesSharingACorridorDoNotCross [
+
+	| graph result inner outer |
+	graph := self lineGraphRoutedBy: LmOrthoRouter new.
+	graph addEdgeFromModel: #a toModel: #c.
+	result := graph computeLayout.
+	inner := result absolutePointsOf: graph edges first.
+	outer := result absolutePointsOf: graph edges last.
+	inner third y > outer third y ifTrue: [
+		| swap |
+		swap := inner.
+		inner := outer.
+		outer := swap ].
+	self assertOrthogonal: inner.
+	self assertOrthogonal: outer.
+	self assert: outer second x < inner second x.
+	self assert: outer third x > inner third x
+]
+
+{ #category : 'tests - ortho' }
+LmRouterTest >> testOrthoNudgingKeepsSegmentsWithinTheMargin [
+
+	| graph result b |
+	graph := self lineGraphRoutedBy: LmOrthoRouter new.
+	3 timesRepeat: [ graph addEdgeFromModel: #a toModel: #c ].
+	result := graph computeLayout.
+	b := result absoluteBoundsOf: (graph nodeFor: #b).
+	graph edges do: [ :each |
+		self assert: ((result absolutePointsOf: each) allButFirst allButLast allSatisfy: [ :point | point y > b bottom ]) ]
+]
+
+{ #category : 'tests - ortho' }
+LmRouterTest >> testOrthoParallelEdgesGetTheirOwnTracks [
+
+	| graph result first second |
+	graph := self lineGraphRoutedBy: LmOrthoRouter new.
+	graph addEdgeFromModel: #a toModel: #b.
+	graph addEdgeFromModel: #a toModel: #b.
+	result := graph computeLayout.
+	first := result absolutePointsOf: (graph edges at: 2).
+	second := result absolutePointsOf: (graph edges at: 3).
+	self assert: first size equals: 2.
+	self assert: second size equals: 2.
+	self assert: (second first y - first first y) abs equals: 10
+]
+
+{ #category : 'tests - ortho' }
 LmRouterTest >> testOrthoRouteBetweenFreeNodesIsStraight [
 
 	| graph result points |
