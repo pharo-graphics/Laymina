@@ -171,6 +171,32 @@ LmLayoutAdvisorTest >> testHubGoesInTheMiddleOfACircle [
 		is: #centeredCircle
 ]
 
+{ #category : 'tests - bids' }
+LmLayoutAdvisorTest >> testLayeredBidsConcentratedWhenLongEdgesShareAnEnd [
+
+	| basket level bids |
+	level := self levelOf: 7 edges: #( #( 1 2 ) #( 2 3 ) #( 3 4 ) #( 1 5 ) #( 1 6 ) #( 1 7 ) #( 4 5 ) #( 4 6 ) #( 4 7 ) ).
+	basket := LmLayoutBasket on: (LmGraphProfile on: level) ranking: LmBidRanking byFit.
+	LmLayeredLayoutSelector new bidOn: basket.
+	bids := basket bids.
+	self assert: bids size equals: 2.
+	self deny: basket best layout concentrates.
+	self assert: (bids detect: [ :each | each layout concentrates ]) fit < basket best fit
+]
+
+{ #category : 'tests - bids' }
+LmLayoutAdvisorTest >> testLayeredBidsOnceWhenFewLongEdgesShareAnEnd [
+
+	| basket |
+	basket := LmLayoutBasket
+		          on:
+		          (LmGraphProfile on:
+			           (self levelOf: 6 edges: #( #( 1 2 ) #( 1 3 ) #( 2 4 ) #( 3 4 ) #( 4 5 ) #( 2 5 ) #( 5 6 ) #( 3 6 ) )))
+		          ranking: LmBidRanking byFit.
+	LmLayeredLayoutSelector new bidOn: basket.
+	self assert: basket bids size equals: 1
+]
+
 { #category : 'tests - choices' }
 LmLayoutAdvisorTest >> testMostlyAcyclicGraphGoesInLayers [
 

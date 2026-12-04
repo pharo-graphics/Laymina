@@ -11,7 +11,7 @@ LmGraphProfile instanceCollectionHierarchy
 
 - **Facts, not decisions.** I say what a graph is like; layout selectors (see the plan of the layout advisor) decide what fits it. Knowledge such as ""a width limit on a layered layout fails when a node has many children"" reads my facts (`largestFanOut`) instead of walking the graph again.
 - **The definitions of `LmAutomaticLayout`.** Degrees count distinct neighbors with edges taken both ways; a forest has one edge less than nodes per component; a hub is joined to nine tenths of the other nodes at least; back edges are those `LmDepthFirstCycleRemover` reverses. Its rules can therefore read me without changing a choice.
-- **Layers as a layered layout sees them.** `depth` and `widestLayerSize` come from `LmLongestPathLayerer` on the connections with cycles broken: they tell how tall and how crowded a layered drawing would be at least.
+- **Layers as a layered layout sees them.** `depth` and `widestLayerSize` come from `LmLongestPathLayerer` on the connections with cycles broken: they tell how tall and how crowded a layered drawing would be at least. `sharedLongEdgeCount` counts on the same layers the long edges sharing an end, those a layered layout can concentrate.
 
 ## Usage
 
@@ -35,7 +35,8 @@ Class {
 		'degrees',
 		'componentCount',
 		'backEdgeCount',
-		'layerSizes'
+		'layerSizes',
+		'sharedLongEdgeCount'
 	],
 	#category : 'Laymina-Advisor-Advisor',
 	#package : 'Laymina-Advisor',
@@ -198,7 +199,7 @@ LmGraphProfile >> maximumDegree [
 
 { #category : 'initialization' }
 LmGraphProfile >> measureLayers [
-	"Break the cycles of my level as a layered layout does, counting the edges reversed, and measure the layers of a longest-path layering."
+	"Break the cycles of my level as a layered layout does, counting the edges reversed, measure the layers of a longest-path layering, and count the long edges that could share their bends."
 
 	| mapping acyclic layers counts |
 	mapping := LmDepthFirstCycleRemover new acyclicConnectionsOf: level.
@@ -207,7 +208,9 @@ LmGraphProfile >> measureLayers [
 	layers := LmLongestPathLayerer new layersOf: level connections: acyclic.
 	counts := Dictionary new.
 	layers do: [ :each | counts at: each put: (counts at: each ifAbsent: [ 0 ]) + 1 ].
-	layerSizes := (1 to: (counts keys inject: 0 into: [ :max :each | max max: each ])) collect: [ :each | counts at: each ifAbsent: [ 0 ] ]
+	layerSizes := (1 to: (counts keys inject: 0 into: [ :max :each | max max: each ])) collect: [ :each |
+		              counts at: each ifAbsent: [ 0 ] ].
+	sharedLongEdgeCount := self sharedCountOf: (acyclic select: [ :each | (layers at: each value) - (layers at: each key) > 1 ])
 ]
 
 { #category : 'initialization' }
@@ -218,6 +221,23 @@ LmGraphProfile >> setLevel: aLevel [
 	degrees := aLevel nodes collect: [ :each | (aLevel neighborsOf: each) size ] as: Array.
 	componentCount := aLevel components size.
 	self measureLayers
+]
+
+{ #category : 'private' }
+LmGraphProfile >> sharedCountOf: aCollectionOfConnections [
+	"Answer how many of aCollectionOfConnections share their source or their target with another of them."
+
+	| bySource byTarget |
+	bySource := aCollectionOfConnections groupedBy: [ :each | each key ].
+	byTarget := aCollectionOfConnections groupedBy: [ :each | each value ].
+	^ aCollectionOfConnections count: [ :each | (bySource at: each key) size > 1 or: [ (byTarget at: each value) size > 1 ] ]
+]
+
+{ #category : 'measuring' }
+LmGraphProfile >> sharedLongEdgeCount [
+	"Answer how many edges cross a layer of a longest-path layering and share an end with another such edge: the edges a layered layout can concentrate (LmSugiyamaLayout>>concentrates:)."
+
+	^ sharedLongEdgeCount
 ]
 
 { #category : 'accessing' }

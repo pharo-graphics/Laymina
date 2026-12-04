@@ -121,6 +121,14 @@ LmGraphProfileTest >> testRingIsARingWithOneBackEdge [
 ]
 
 { #category : 'tests' }
+LmGraphProfileTest >> testSharedLongEdgesShareAnEnd [
+
+	| profile |
+	profile := self profileOf: #( #( #a #b ) #( #b #x ) #( #x #y ) #( #a #c ) #( #a #d ) #( #y #c ) #( #y #d ) #( #b #y ) ).
+	self assert: profile sharedLongEdgeCount equals: 2
+]
+
+{ #category : 'tests' }
 LmGraphProfileTest >> testStarHasAHubAndMostlyLeaves [
 
 	| profile |

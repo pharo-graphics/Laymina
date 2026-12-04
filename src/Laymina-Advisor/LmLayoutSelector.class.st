@@ -44,9 +44,20 @@ LmLayoutSelector class >> instanceDefault [
 LmLayoutSelector >> bid: aFit because: aString on: aBasket [
 	"Add to aBasket a bid of a new layout of my kind, fitting by aFit for the reason aString, at the cost of my layout on the graph of aBasket."
 
+	self
+		bid: self newLayout
+		fit: aFit
+		because: aString
+		on: aBasket
+]
+
+{ #category : 'bidding' }
+LmLayoutSelector >> bid: aLayout fit: aFit because: aString on: aBasket [
+	"Add to aBasket a bid of aLayout, configured by me, fitting by aFit for the reason aString, at the cost of my layout on the graph of aBasket."
+
 	aBasket add: ((LmLayoutBid
 		  name: self name
-		  layout: self newLayout
+		  layout: aLayout
 		  fit: aFit
 		  cost: ((self costFor: aBasket profile) max: 1) rounded)
 			 because: aString;
