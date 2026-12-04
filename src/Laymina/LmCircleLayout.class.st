@@ -143,6 +143,18 @@ LmCircleLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmCircleLayout class >> sampleMonticello [
+
+	<layoutSample>
+	^ self monticelloSample
+		  name: 'Monticello references, fewer crossings';
+		  description:
+			  'Forty-three Monticello classes referencing each other, ordered on the circle to cross fewer edges (about 80 crossings instead of 800).';
+		  parameters: { (#nodeOrder -> #fewerCrossings) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmCircleLayout class >> sampleNestedBoxes [
 	<layoutSample>
 	^ self nestedSample
@@ -166,13 +178,6 @@ LmCircleLayout class >> sampleShuffledRing [
 		  edges: self ringEdges;
 		  parameters: { (#nodeOrder -> #fewerCrossings) };
 		  yourself
-]
-
-{ #category : 'samples' }
-LmCircleLayout class >> sampleSmall [
-	"Answer a ring of twelve numbers with two chords."
-
-	^ self sampleOn: self ringOfTwelve
 ]
 
 { #category : 'private' }

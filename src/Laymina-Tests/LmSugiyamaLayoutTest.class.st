@@ -357,7 +357,7 @@ LmSugiyamaLayoutTest >> testComponentsWrapAtTheMaximumLayerWidth [
 LmSugiyamaLayoutTest >> testCoordinatesAreNotFractions [
 
 	| result |
-	result := LmSugiyamaLayout sampleMedium computeLayout.
+	result := LmSugiyamaLayout samplePackages graph computeLayout.
 	result graph nodes do: [ :each |
 		| origin |
 		origin := (result absoluteBoundsOf: each) origin.
@@ -368,7 +368,7 @@ LmSugiyamaLayoutTest >> testCoordinatesAreNotFractions [
 LmSugiyamaLayoutTest >> testCrossingCountAgreesWithPairwiseCounting [
 
 	| layering random |
-	layering := self layeringOf: LmSugiyamaLayout sampleLarge.
+	layering := self layeringOf: LmSugiyamaLayout sampleLargeGraph graph.
 	random := Random seed: 42.
 	1 to: layering layers size do: [ :each | layering layerAt: each put: ((layering layers at: each) asArray shuffleBy: random) ].
 	1 to: layering layers size - 1 do: [ :each |
@@ -476,7 +476,7 @@ LmSugiyamaLayoutTest >> testEdgesPointDownward [
 LmSugiyamaLayoutTest >> testGreedyCycleRemoverAnswersAcyclicConnections [
 
 	| graph mapping |
-	graph := LmSugiyamaLayout sampleLarge.
+	graph := LmSugiyamaLayout sampleLargeGraph graph.
 	mapping := LmGreedyCycleRemover new acyclicConnectionsOf: (LmLevel childrenOf: graph).
 	self assert: (self isAcyclic: mapping values)
 ]

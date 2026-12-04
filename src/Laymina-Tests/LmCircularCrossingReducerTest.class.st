@@ -61,7 +61,7 @@ LmCircularCrossingReducerTest >> testCrossingsCountChordsWhoseEndsInterleave [
 LmCircularCrossingReducerTest >> testGoodGivenOrderIsNeverMadeWorse [
 
 	| reducer before |
-	reducer := LmCircularCrossingReducer on: (LmLevel childrenOf: LmLayout ringOfTwelve).
+	reducer := LmCircularCrossingReducer on: (LmLevel childrenOf: LmLayout ringSample graph).
 	before := reducer crossings.
 	reducer reduce.
 	self assert: reducer crossings <= before

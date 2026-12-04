@@ -47,7 +47,7 @@ LmParameterGroupPresenter class >> instanceGraph [
 	"A group of the editors of the settings of a graph, the small sample of the tree layout."
 
 	<sampleInstance>
-	^ self title: 'Graph' editors: (LmGraphSettings editorsOn: LmTreeLayout sampleSmall)
+	^ self title: 'Graph' editors: (LmGraphSettings editorsOn: LmTreeLayout smallTreeSample graph)
 ]
 
 { #category : 'instance creation' }

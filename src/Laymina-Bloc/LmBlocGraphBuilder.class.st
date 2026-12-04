@@ -1,7 +1,7 @@
 "
 I show a Laymina graph with Bloc: I create an element per node and per edge, measure the leaf elements to size their nodes, lay the graph out and move the elements where the result says. Elements of children are nested in the element of their compound node, and each edge element lives in the element of the deepest container holding both ends, so it moves with it.
 
-I fill my `LmGraph` from domain models (`nodes:`, `nodes:children:`, `edgesFrom:`, `edgesToAll:`); shapes are blocks (`nodeShape:`, `compoundShape:`, `edgeShape:`) with plain defaults. `on:` draws an existing graph instead, each leaf a labeled box of the extent of its node (the samples of the layouts, `LmLayout class>>sampleSmall`).
+I fill my `LmGraph` from domain models (`nodes:`, `nodes:children:`, `edgesFrom:`, `edgesToAll:`); shapes are blocks (`nodeShape:`, `compoundShape:`, `edgeShape:`) with plain defaults. `on:` draws an existing graph instead, each leaf a labeled box of the extent of its node (the graphs of the samples of the layouts, `LmLayoutSample>>graph`).
 
 ## Examples
 
@@ -495,11 +495,11 @@ LmBlocGraphBuilder class >> instanceAngledLine [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceAutomatic [
-	"A builder with automatic layouts: six small graphs of different shapes (LmAutomaticLayout class>>sampleSmall), drawn as dots, each in a box labeled by its shape and the layout chosen for it."
+	"A builder with automatic layouts: six small graphs of different shapes (LmAutomaticLayout class>>sampleShapes), drawn as dots, each in a box labeled by its shape and the layout chosen for it."
 
 	<sampleInstance>
 	| builder automatic |
-	builder := self on: LmAutomaticLayout sampleSmall.
+	builder := self on: LmAutomaticLayout sampleShapes graph.
 	builder router: LmPolylineRouter new.
 	automatic := LmAutomaticLayout new.
 	builder nodeShape: [ :each |
@@ -561,7 +561,7 @@ LmBlocGraphBuilder class >> instanceCenteredCircle [
 	"A builder on ten Collection classes and their superclass edges, around SequenceableCollection, the first of the most connected."
 
 	<sampleInstance>
-	^ self on: LmCenteredCircleLayout sampleSmall
+	^ self on: LmCenteredCircleLayout smallTreeSample graph
 ]
 
 { #category : 'instances' }
@@ -576,13 +576,10 @@ LmBlocGraphBuilder class >> instanceCircle [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceCircleFewerCrossings [
-	"A builder with a circle whose nodes are ordered to cross fewer edges: the classes of Monticello that reference each other (about 800 crossings in their own order, about 80 in this one)."
+	"A builder with a circle whose nodes are ordered to cross fewer edges: classes of Monticello that reference each other (about 800 crossings in their own order, about 80 in this one)."
 
 	<sampleInstance>
-	| graph |
-	graph := LmLayout monticelloReferences.
-	graph layout: LmCircleLayout instanceFewerCrossings.
-	^ self on: graph
+	^ self on: LmCircleLayout sampleMonticello graph
 ]
 
 { #category : 'instances' }
@@ -680,10 +677,10 @@ LmBlocGraphBuilder class >> instanceComponentsLarge [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceConcentric [
-	"A builder on the medium sample of the concentric layout: the classes with the most neighbors in the middle, the others on rings around them."
+	"A builder on the large tree laid out on concentric rings: the classes with the most neighbors in the middle, the others on rings around them."
 
 	<sampleInstance>
-	^ self on: LmConcentricLayout sampleMedium
+	^ self on: LmConcentricLayout largeTreeSample graph
 ]
 
 { #category : 'instances' }
@@ -717,10 +714,10 @@ LmBlocGraphBuilder class >> instanceConditional [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceFocus [
-	"A builder on the medium sample laid out around its first class."
+	"A builder on the large tree laid out around its first class."
 
 	<sampleInstance>
-	^ self on: LmFocusLayout sampleMedium
+	^ self on: LmFocusLayout largeTreeSample graph
 ]
 
 { #category : 'instances' }
@@ -749,25 +746,19 @@ LmBlocGraphBuilder class >> instanceForceFromCircle [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceForceLarge [
-	"A builder with a force layout on hundreds of nodes: the classes of the Bloc package that reference each other, drawn as dots (elements in orange, others in blue)."
+	"A builder with a force layout on hundreds of nodes, drawn as dots: the large sample graph, a tree with more edges between nodes chosen at random."
 
 	<sampleInstance>
 	| builder |
-	builder := self new.
-	builder layout: (LmForceLayout new
-		 springLength: 15;
-		 charge: 60;
-		 yourself).
+	builder := self on: LmForceLayout sampleLargeGraph graph.
 	builder nodeShape: [ :each |
 		BlElement new
 			extent: 8 @ 8;
 			geometry: BlCircleGeometry new;
-			background: ((each includesBehavior: BlElement)
+			background: (each \\ 7 = 0
 				 ifTrue: [ Color orange ]
 				 ifFalse: [ Color blue ]);
 			yourself ].
-	builder nodes: (LmLayout classesReferencingEachOtherIn: 'Bloc' asPackage).
-	builder edgesToAll: [ :each | LmLayout referencedClassesOf: each ].
 	^ builder
 ]
 
@@ -783,18 +774,18 @@ LmBlocGraphBuilder class >> instanceHalfCircle [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceIndentedTree [
-	"A builder on the medium sample of the indented tree: a class hierarchy as a file explorer shows folders."
+	"A builder on the large tree laid out as an indented tree: a class hierarchy as a file explorer shows folders."
 
 	<sampleInstance>
-	^ self on: LmIndentedTreeLayout sampleMedium
+	^ self on: LmIndentedTreeLayout largeTreeSample graph
 ]
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceMindMap [
-	"A builder on the medium sample of the mind map layout: the root in the middle, its subtrees on both sides."
+	"A builder on the large tree laid out as a mind map: the root in the middle, its subtrees on both sides."
 
 	<sampleInstance>
-	^ self on: LmMindMapLayout sampleMedium
+	^ self on: LmMindMapLayout largeTreeSample graph
 ]
 
 { #category : 'instances' }
@@ -829,33 +820,18 @@ LmBlocGraphBuilder class >> instanceNestedLayouts [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceNestedLayoutsLarge [
-	"A builder with nested layouts on a larger graph: a flow of boxes, one per Laymina package tag and labeled by its name, each laid out in layers (Sugiyama), with an edge from each class to each Laymina class it references."
+	"A builder with nested layouts: a flow of boxes, collections, numbers and streams, each labeled by its name and laid out in layers (Sugiyama), each class linked to its subclasses."
 
 	<sampleInstance>
-	| builder package |
-	builder := self new.
-	package := 'Laymina' asPackage.
-	builder layout: (LmFlowLayout new
-		 gap: 30;
-		 maximumLength: 1400;
-		 yourself).
-	builder router: LmPolylineRouter new.
+	| builder |
+	builder := self on: (LmSugiyamaLayout nestedSample
+		            layoutClass: LmFlowLayout;
+		            parameters: {
+			            (#gap -> 30).
+			            (#maximumLength -> 1400) };
+		            graphParameters: { (#router -> LmPolylineRouter new) };
+		            graph).
 	builder compoundShape: [ :each | builder compoundElementLabeled: each asString ].
-	builder nodes: package tagNames asSortedCollection children: [ :each |
-		each isString
-			ifTrue: [ (package tagNamed: each) classes asSortedCollection: [ :a :b | a name <= b name ] ]
-			ifFalse: [ #(  ) ] ].
-	package tagNames do: [ :each |
-		(builder graph nodeFor: each)
-			padding: 20;
-			layout: (LmSugiyamaLayout new
-				 layerGap: 30;
-				 nodeGap: 10;
-				 yourself) ].
-	builder edgesToAll: [ :each |
-		each isString
-			ifTrue: [ #(  ) ]
-			ifFalse: [ LmLayout referencedClassesOf: each ] ].
 	^ builder
 ]
 
@@ -1085,45 +1061,35 @@ LmBlocGraphBuilder class >> instanceSugiyamaClusters: aBoolean [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaEdgeLabels [
-	"The layered layout of the small sample with a label on every edge: each label gets room in the middle of its edge."
+	"The layered layout of a graph that is not a tree with a label on every edge: each label gets room in the middle of its edge."
 
 	<sampleInstance>
 	| builder |
-	builder := self on: LmSugiyamaLayout sampleSmall.
-	builder router: LmPolylineRouter new.
+	builder := self on: LmSugiyamaLayout sampleNotATree graph.
 	builder edgeLabel: [ :edge | 'to ' , edge target model printString ].
 	^ builder
 ]
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
-	"A builder with a Sugiyama (layered) layout from left to right, on a larger graph: the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, with an edge from each package to each package it uses."
+	"A builder with a Sugiyama (layered) layout from left to right on the Bloc package dependencies, with an edge from each package to each package it uses."
 
 	<sampleInstance>
-	| builder |
-	builder := self new.
-	builder layout: (LmSugiyamaLayout new
-		 orientation: #leftRight;
-		 layerGap: 80;
-		 nodeGap: 8;
-		 yourself).
-	builder router: LmPolylineRouter new.
-	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
-	builder nodes: LmLayout blocPackageNames.
-	builder edgesToAll: [ :each | LmLayout packageNamesUsedBy: each asPackage ].
-	^ builder
+	^ self on: (LmSugiyamaLayout packagesSample
+		   parameters: {
+			   (#orientation -> #leftRight).
+			   (#layerGap -> 80).
+			   (#nodeGap -> 8) };
+		   graphParameters: { (#router -> LmPolylineRouter new) };
+		   graph)
 ]
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaMonticello [
-	"A builder with the default Sugiyama (layered) layout on the classes of Monticello referencing each other: network simplex layering, median crossing reduction, Brandes and Koepf coordinates, edges through their bends, arrowheads."
+	"A builder with the default Sugiyama (layered) layout on classes of Monticello referencing each other: network simplex layering, median crossing reduction, Brandes and Koepf coordinates, edges through their bends, arrowheads."
 
 	<sampleInstance>
-	| graph |
-	graph := LmLayout monticelloReferences.
-	graph layout: LmSugiyamaLayout new.
-	graph router: LmPolylineRouter new.
-	^ self on: graph
+	^ self on: LmSugiyamaLayout sampleMonticello graph
 ]
 
 { #category : 'instances' }
@@ -1132,9 +1098,8 @@ LmBlocGraphBuilder class >> instanceSugiyamaMonticelloVersion1 [
 
 	<sampleInstance>
 	| graph |
-	graph := LmLayout monticelloReferences.
+	graph := LmSugiyamaLayout sampleMonticello graph.
 	graph layout: LmSugiyamaLayout instanceVersion1Phases.
-	graph router: LmPolylineRouter new.
 	^ (self on: graph)
 		  arrowheads: false;
 		  yourself
@@ -1165,11 +1130,11 @@ LmBlocGraphBuilder class >> instanceSugiyamaOrientations [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaSplines [
-	"The layered layout of the medium sample with its edges drawn as curves through their bends."
+	"The layered layout of the Bloc package dependencies with its edges drawn as curves through their bends."
 
 	<sampleInstance>
 	| builder |
-	builder := self on: LmSugiyamaLayout sampleMedium.
+	builder := self on: LmSugiyamaLayout samplePackages graph.
 	builder router: LmSplineRouter new.
 	^ builder
 ]
@@ -1205,18 +1170,13 @@ LmBlocGraphBuilder class >> instanceTreeDeepestParentsLarge [
 	"A builder with a tree layout growing to the right where each node hangs under its deepest predecessor (a dominance tree), on the same graph as instanceSugiyamaLeftRightLarge: the Bloc packages, each one under the deepest package using it."
 
 	<sampleInstance>
-	| builder |
-	builder := self new.
-	builder layout: (LmTreeLayout new
-		 orientation: #leftRight;
-		 parents: #deepest;
-		 horizontalGap: 6;
-		 verticalGap: 60;
-		 yourself).
-	builder nodeShape: [ :each | builder nodeElementLabeled: each asString ].
-	builder nodes: LmLayout blocPackageNames.
-	builder edgesToAll: [ :each | LmLayout packageNamesUsedBy: each asPackage ].
-	^ builder
+	^ self on: (LmTreeLayout packagesSample
+		   parameters: {
+			   (#orientation -> #leftRight).
+			   (#parents -> #deepest).
+			   (#horizontalGap -> 6).
+			   (#verticalGap -> 60) };
+		   graph)
 ]
 
 { #category : 'instances' }

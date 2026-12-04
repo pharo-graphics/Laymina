@@ -51,10 +51,10 @@ LmMindMapLayout class >> description [
 
 { #category : 'examples' }
 LmMindMapLayout class >> exampleTopics [
-	"Inspect the mind map of the medium sample: its root in the middle, its subtrees on both sides."
+	"Inspect the mind map of the large class tree: its root in the middle, its subtrees on both sides."
 
 	<example>
-	^ self sampleMedium computeLayout inspect
+	^ self largeTreeSample graph computeLayout inspect
 ]
 
 { #category : 'instances' }

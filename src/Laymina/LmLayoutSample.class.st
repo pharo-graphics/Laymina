@@ -40,7 +40,8 @@ Class {
 		'parameters',
 		'boxLayoutClass',
 		'boxParameters',
-		'graphParameters'
+		'graphParameters',
+		'nodeExtent'
 	],
 	#category : 'Laymina-Samples',
 	#package : 'Laymina',
@@ -111,10 +112,10 @@ LmLayoutSample >> edges: aCollection [
 
 { #category : 'private' }
 LmLayoutSample >> extentOf: aModel [
-	"Answer the extent of the node of aModel: its own one, or the extent of its name; a box grows from nothing around its children."
+	"Answer the extent of the node of aModel: its own one, my node extent, or the extent of its name; a box grows from nothing around its children."
 
 	(boxes includesKey: aModel) ifTrue: [ ^ 0 @ 0 ].
-	^ extents at: aModel ifAbsent: [ aModel asString size * 7 + 12 @ 22 ]
+	^ extents at: aModel ifAbsent: [ nodeExtent ifNil: [ aModel asString size * 7 + 12 @ 22 ] ]
 ]
 
 { #category : 'accessing' }
@@ -205,6 +206,13 @@ LmLayoutSample >> nodeCount [
 	"Answer how many nodes my graph has, boxes and their children included."
 
 	^ self nodeModels size + (boxes inject: 0 into: [ :sum :each | sum + each size ])
+]
+
+{ #category : 'accessing' }
+LmLayoutSample >> nodeExtent: aPoint [
+	"Give the nodes without an extent of their own aPoint as extent, instead of the extent of their name."
+
+	nodeExtent := aPoint
 ]
 
 { #category : 'private' }

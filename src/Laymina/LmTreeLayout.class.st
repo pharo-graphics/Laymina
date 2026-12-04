@@ -85,7 +85,7 @@ LmTreeLayout class >> exampleLeftRight [
 
 	<example>
 	| graph |
-	graph := self notATreeGraph.
+	graph := self notATreeSample graph.
 	graph layout: self instanceLeftRight.
 	^ graph computeLayout inspect
 ]
@@ -96,7 +96,7 @@ LmTreeLayout class >> exampleNotATree [
 
 	<example>
 	| graph |
-	graph := self notATreeGraph.
+	graph := self notATreeSample graph.
 	graph layout: self instanceDefault.
 	^ graph computeLayout inspect
 ]

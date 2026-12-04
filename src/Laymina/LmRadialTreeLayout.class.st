@@ -84,7 +84,7 @@ LmRadialTreeLayout class >> exampleAlignedLeaves [
 
 	<example>
 	| graph |
-	graph := self notATreeGraph.
+	graph := self notATreeSample graph.
 	graph layout: self instanceAlignedLeaves.
 	^ graph computeLayout inspect
 ]
@@ -95,7 +95,7 @@ LmRadialTreeLayout class >> exampleNotATree [
 
 	<example>
 	| graph |
-	graph := self notATreeGraph.
+	graph := self notATreeSample graph.
 	graph layout: self instanceDefault.
 	^ graph computeLayout inspect
 ]

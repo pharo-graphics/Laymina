@@ -196,14 +196,13 @@ LmLayoutAdvisorTest >> testSampleGraphsKeepTheirChoices [
 	"The choices of the first-match rules of LmAutomaticLayout on the sample graphs, recorded before it asked the advisor."
 
 	{
-		(LmLayout sampleSmall -> #tree).
-		(LmLayout sampleMedium -> #tree).
-		(LmSugiyamaLayout sampleSmall -> #layered).
-		(LmSugiyamaLayout sampleMedium -> #layered).
-		(LmTreeMapLayout sampleSmall -> #grid).
-		(LmComponentsLayout sampleSmall -> #tree).
-		(LmComponentsLayout sampleMedium -> #balloonTree) } do: [ :each |
-		self assertBestFor: (LmLevel childrenOf: each key) is: each value ].
+		(LmTreeLayout smallTreeSample -> #tree).
+		(LmTreeLayout largeTreeSample -> #tree).
+		(LmSugiyamaLayout sampleNotATree -> #layered).
+		(LmSugiyamaLayout samplePackages -> #layered).
+		(LmTreeMapLayout sampleWeightedBoxes -> #grid).
+		(LmComponentsLayout sampleForest -> #tree) } do: [ :each |
+		self assertBestFor: (LmLevel childrenOf: each key graph) is: each value ].
 	self assertBestFor: LmLevel instanceCollectionHierarchy is: #tree
 ]
 

@@ -133,29 +133,6 @@ LmTreeMapLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
-LmTreeMapLayout class >> sampleLarge [
-	"Answer the Bloc packages holding their classes, more than a thousand, weighted by their number of methods."
-
-	^ self sampleOn: (self groupedClasses: self blocClassesByPackage)
-]
-
-{ #category : 'private - demo' }
-LmTreeMapLayout class >> sampleLayout [
-
-	^ self new
-		  extent: 900 @ 600;
-		  weight: [ :aClass | aClass methods size max: 1 ];
-		  yourself
-]
-
-{ #category : 'samples' }
-LmTreeMapLayout class >> sampleMedium [
-	"Answer the Collections packages holding their classes, weighted by their number of methods."
-
-	^ self sampleOn: (self groupedClasses: self collectionClassesByPackage)
-]
-
-{ #category : 'samples' }
 LmTreeMapLayout class >> sampleSliceDice [
 
 	<layoutSample>
@@ -167,13 +144,6 @@ LmTreeMapLayout class >> sampleSliceDice [
 			  (#tiling -> #sliceDice).
 			  (#weight -> [ :model | self methodCounts at: model ifAbsent: [ 1 ] ]) };
 		  yourself
-]
-
-{ #category : 'samples' }
-LmTreeMapLayout class >> sampleSmall [
-	"Answer the package tags of Laymina holding their classes, weighted by their number of methods."
-
-	^ self sampleOn: (self groupedClasses: self layminaClassesByTag)
 ]
 
 { #category : 'samples' }

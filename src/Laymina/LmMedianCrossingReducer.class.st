@@ -59,7 +59,7 @@ LmMedianCrossingReducer class >> exampleUncrossing [
 
 	<example>
 	| level mapping acyclic layering before |
-	level := LmLevel childrenOf: LmLayout packageDependencies.
+	level := LmLevel childrenOf: LmLayout packagesSample graph.
 	mapping := LmDepthFirstCycleRemover new acyclicConnectionsOf: level.
 	acyclic := (level connections collect: [ :each | mapping at: each ] as: OrderedCollection) removeDuplicates.
 	layering := LmLayering level: level layers: (LmShortEdgesLayerer new layersOf: level connections: acyclic) connections: acyclic.

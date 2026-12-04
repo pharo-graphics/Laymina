@@ -205,20 +205,21 @@ LmForceLayout class >> sampleGrid [
 ]
 
 { #category : 'samples' }
-LmForceLayout class >> sampleLarge [
-	"Answer the classes of Bloc that reference each other, several hundred small boxes."
+LmForceLayout class >> sampleLargeGraph [
 
-	^ self sampleOn: (self referenceGraphOf: (self classesReferencingEachOtherIn: 'Bloc' asPackage) sizedBy: [ :each | 10 @ 10 ])
+	<layoutSample>
+	^ self largeSample
+		  parameters: {
+			  (#springLength -> 15).
+			  (#charge -> 60) };
+		  yourself
 ]
 
 { #category : 'samples' }
-LmForceLayout class >> sampleMedium [
-	"Answer the classes of Laymina that reference each other."
+LmForceLayout class >> sampleMonticello [
 
-	^ self sampleOn:
-		  (self
-			   referenceGraphOf: (self classesReferencingEachOtherIn: 'Laymina' asPackage)
-			   sizedBy: [ :each | self labelExtentOf: each ])
+	<layoutSample>
+	^ self monticelloSample
 ]
 
 { #category : 'samples' }
@@ -239,13 +240,6 @@ LmForceLayout class >> sampleRing [
 
 	<layoutSample>
 	^ self ringSample
-]
-
-{ #category : 'samples' }
-LmForceLayout class >> sampleSmall [
-	"Answer a ring of twelve numbers with two chords."
-
-	^ self sampleOn: self ringOfTwelve
 ]
 
 { #category : 'samples' }

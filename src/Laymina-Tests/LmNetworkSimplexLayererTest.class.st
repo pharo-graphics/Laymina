@@ -129,7 +129,7 @@ LmNetworkSimplexLayererTest >> testHeavierEdgeIsShortened [
 LmNetworkSimplexLayererTest >> testLargeSampleHasShorterEdgesThanWithShortEdgesLayerer [
 
 	| graph |
-	graph := LmSugiyamaLayout sampleLarge.
+	graph := LmSugiyamaLayout sampleLargeGraph graph.
 	self assert:
 		(self acyclicLengthOf: graph with: LmNetworkSimplexLayerer new) < (self acyclicLengthOf: graph with: LmShortEdgesLayerer new)
 ]

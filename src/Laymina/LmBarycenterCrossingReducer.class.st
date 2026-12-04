@@ -19,7 +19,7 @@ LmSugiyamaLayout exampleCrossingReducers
 
 - **Cheap and simple.** Sorting by the mean costs a sort per layer and per direction, and gives good orders on most graphs.
 - **Pulled by far neighbors.** A vertex with most of its neighbors on the left and one far right gets a mean in the middle, and may be put among vertices it then crosses. A sweep only looks at one side at a time, so it also misses swaps that pay off when both sides are counted. `LmMedianCrossingReducer` addresses both (median, transpose).
-- **Measured against the median.** With the other phases unchanged, I give more crossings than `LmMedianCrossingReducer` on ten of fourteen graphs of the image (the 400 Bloc classes of `LmSugiyamaLayout class>>sampleLarge`: 4165 against 2307), fewer on two small ones (Roassal: 0 against 2), and I am two to four times faster (123 ms against 327 there).
+- **Measured against the median.** With the other phases unchanged, I give more crossings than `LmMedianCrossingReducer` on ten of fourteen graphs of the image (the 400 Bloc classes that referenced each other, then the large sample: 4165 against 2307), fewer on two small ones (Roassal: 0 against 2), and I am two to four times faster (123 ms against 327 there).
 - Keeping the best order met guards against sweeps that make things worse, so I never answer more crossings than I was given.
 - **Deterministic.** A vertex without neighbor on the side looked at keeps its own position as key, and ties keep the current order: the same layering always gives the same result.
 

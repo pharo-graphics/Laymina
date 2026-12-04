@@ -55,6 +55,29 @@ LmAutomaticLayout class >> layoutName [
 	^ 'Automatic'
 ]
 
+{ #category : 'private - samples' }
+LmAutomaticLayout class >> modelOf: aShape number: aNumber [
+	"Answer the model of the node aNumber of the shape aShape, as 'ring/3'."
+
+	^ '{1}/{2}' format: {
+		  aShape.
+		  aNumber }
+]
+
+{ #category : 'private - samples' }
+LmAutomaticLayout class >> modelsOf: aShapeAssociation [
+	"Answer the models of the nodes of a shape (name -> pairs of numbers), each once, in the order they come."
+
+	| models |
+	models := OrderedCollection new.
+	aShapeAssociation value do: [ :pair |
+		pair do: [ :number |
+			| model |
+			model := self modelOf: aShapeAssociation key number: number.
+			(models includes: model) ifFalse: [ models add: model ] ] ].
+	^ models asArray
+]
+
 { #category : 'samples' }
 LmAutomaticLayout class >> samplePackages [
 	<layoutSample>
@@ -68,35 +91,29 @@ LmAutomaticLayout class >> sampleRing [
 ]
 
 { #category : 'samples' }
-LmAutomaticLayout class >> sampleSmall [
-	"Answer six small graphs of different shapes (shapeGraphEdges), each in a node of its own: the top level has no edge and gets a grid, and each shape gets the layout chosen for it. The model of a node is its shape and number, as 'ring/3'."
+LmAutomaticLayout class >> sampleShapes [
+	"Six small graphs of different shapes (shapeGraphEdges), each in a box of its own: the top level has no edge, and each shape gets the layout chosen for it. The model of a node is its shape and number, as 'ring/3'."
 
-	| graph shapes modelOf |
-	modelOf := [ :shape :number |
-		           '{1}/{2}' format: {
-			           shape.
-			           number } ].
-	shapes := self shapeGraphEdges asOrderedDictionary.
-	graph := LmGraph new.
-	graph nodes: shapes keys extent: [ :each | 12 @ 12 ] children: [ :each |
-		((shapes at: each ifAbsent: [ #(  ) ])
-			 flatCollect: [ :pair | pair collect: [ :number | modelOf value: each value: number ] ]
-			 as: OrderedCollection) removeDuplicates ].
-	shapes keysAndValuesDo: [ :shape :pairs |
-		(graph nodeFor: shape) padding: 20.
-		pairs do: [ :pair |
-			graph addEdgeFromModel: (modelOf value: shape value: pair first) toModel: (modelOf value: shape value: pair last) ] ].
-	^ self sampleOn: graph
+	<layoutSample>
+	| shapes |
+	shapes := self shapeGraphEdges.
+	^ self newSample
+		  name: 'Six shapes';
+		  description: 'Six small graphs of different shapes, each in a box: each box gets the layout chosen for its shape.';
+		  nodes: (shapes collect: [ :each | each key ]);
+		  boxes: (shapes collect: [ :each | each key -> (self modelsOf: each) ]);
+		  edges:
+			  (shapes flatCollect: [ :each |
+				   each value collect: [ :pair | pair collect: [ :number | self modelOf: each key number: number ] ] ]);
+		  nodeExtent: 12 @ 12;
+		  yourself
 ]
 
 { #category : 'samples' }
 LmAutomaticLayout class >> sampleSmallTree [
+
 	<layoutSample>
-	^ self newSample
-		  name: 'Small tree';
-		  description: 'Ten classes of the Collection hierarchy, each linked to its subclasses.';
-		  edges: self smallHierarchyEdges;
-		  yourself
+	^ self smallTreeSample
 ]
 
 { #category : 'private - demo' }

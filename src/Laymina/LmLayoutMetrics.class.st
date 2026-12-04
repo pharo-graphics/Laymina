@@ -61,7 +61,7 @@ LmLayoutMetrics class >> instanceSugiyama [
 	"The measures of the Bloc package dependencies laid out in layers, their long edges bent."
 
 	<sampleInstance>
-	^ self of: LmSugiyamaLayout sampleMedium computeLayout
+	^ self of: LmSugiyamaLayout samplePackages graph computeLayout
 ]
 
 { #category : 'instance creation' }

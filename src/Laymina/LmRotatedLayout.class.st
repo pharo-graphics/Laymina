@@ -62,10 +62,10 @@ LmRotatedLayout class >> description [
 
 { #category : 'examples' }
 LmRotatedLayout class >> exampleTiltedFlow [
-	"Inspect a small class hierarchy laid out by a flow whose rows rise by 30 degrees."
+	"Inspect twelve boxes laid out by a flow whose rows rise by 30 degrees."
 
 	<example>
-	^ self sampleSmall computeLayout inspect
+	^ self sampleTiltedFlow graph computeLayout inspect
 ]
 
 { #category : 'instances' }
@@ -124,12 +124,6 @@ LmRotatedLayout class >> parametersOn: aBuilder [
 		maximum: 360;
 		help:
 			'Degrees, counter-clockwise, by which the placement of the layout is turned: 90 turns rows filled from left to right into columns filled from bottom to top, 180 fills them from right to left.'
-]
-
-{ #category : 'private - demo' }
-LmRotatedLayout class >> sampleLayout [
-
-	^ self instanceTiltedFlow
 ]
 
 { #category : 'samples' }

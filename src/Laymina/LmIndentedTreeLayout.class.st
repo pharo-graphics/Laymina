@@ -49,10 +49,10 @@ LmIndentedTreeLayout class >> description [
 
 { #category : 'examples' }
 LmIndentedTreeLayout class >> exampleClasses [
-	"Inspect the indented tree of the medium sample, a class hierarchy."
+	"Inspect the indented tree of the large class tree."
 
 	<example>
-	^ self sampleMedium computeLayout inspect
+	^ self largeTreeSample graph computeLayout inspect
 ]
 
 { #category : 'instances' }

@@ -55,21 +55,21 @@ LmOverlapRemovalLayout class >> description [
 
 { #category : 'examples' }
 LmOverlapRemovalLayout class >> exampleCompacted [
-	"Inspect the medium sample laid out by a loose force layout, then compacted."
+	"Inspect the large class tree laid out by a loose force layout, then compacted."
 
 	<example>
 	| graph |
-	graph := self sampleMedium.
+	graph := self largeTreeSample graph.
 	graph layout: self instanceCompacted.
 	^ graph computeLayout inspect
 ]
 
 { #category : 'examples' }
 LmOverlapRemovalLayout class >> exampleForce [
-	"Inspect the medium sample laid out by a crowded force layout, its overlaps removed."
+	"Inspect the large class tree laid out by a crowded force layout, its overlaps removed."
 
 	<example>
-	^ self sampleMedium computeLayout inspect
+	^ self largeTreeSample graph computeLayout inspect
 ]
 
 { #category : 'instances' }
@@ -131,12 +131,6 @@ LmOverlapRemovalLayout class >> sampleCompactedBoxes [
 		  description: 'The same boxes pushed apart, then moved back toward each other to close the empty room, keeping the gap.';
 		  parameters: { (#compacts -> true) };
 		  yourself
-]
-
-{ #category : 'instances' }
-LmOverlapRemovalLayout class >> sampleLayout [
-
-	^ self instanceForce
 ]
 
 { #category : 'samples' }

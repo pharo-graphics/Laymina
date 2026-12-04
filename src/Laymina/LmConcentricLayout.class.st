@@ -60,7 +60,7 @@ LmConcentricLayout class >> exampleHubs [
 	"Inspect the layout of the ten Collection classes and their superclass edges on concentric rings: the classes with the most neighbors in the middle."
 
 	<example>
-	^ self sampleSmall computeLayout inspect
+	^ self smallTreeSample graph computeLayout inspect
 ]
 
 { #category : 'instances' }

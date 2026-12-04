@@ -75,8 +75,7 @@ LmBalloonTreeLayoutTest >> testSeveralRootsSurroundTheCenter [
 LmBalloonTreeLayoutTest >> testSiblingSubtreesDoNotOverlap [
 
 	| graph result bounds |
-	graph := LmLayout classHierarchyOf: LmLayout collectionClasses.
-	graph layout: LmBalloonTreeLayout new.
+	graph := LmBalloonTreeLayout largeTreeSample graph.
 	result := graph computeLayout.
 	bounds := graph nodes collect: [ :each | result boundsOfModel: each model ].
 	bounds doWithIndex: [ :each :index | index + 1 to: bounds size do: [ :other | self deny: (each intersects: (bounds at: other)) ] ]

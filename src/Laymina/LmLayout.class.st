@@ -21,7 +21,7 @@ LmTreeLayout exampleCollectionHierarchy
 - Layouts see a single level: nesting, padding and edge routing are done by `LmLayoutEngine` and `LmRouter`, so each algorithm stays small.
 - **Parameters are described to a builder.** A layout class sends one message per parameter to the `LmParameterBuilder` it receives in `parametersOn:` (`number:`, `choice:`, ...) and configures the `LmParameter` answered. `parameters` collects them with a plain builder. Each layout class sets its own defaults in its `initialize`, so a layout needs no builder (nor `Laymina-Spec2`) to be created; `LmLayoutParametersTest` checks that the defaults described and those set agree. A tool passes its own builder subclass to get something else from the same description (the layout studio of `Laymina-Spec2` gets editors), and the core does not know that tool.
 - **Most layouts place nodes of a given extent.** A layout that decides the extents itself (`LmTreeMapLayout`) answers true to `sizesNodes`, and `boundsOfDescendantsOf:` and `extent` instead of `place:`; `LmLayoutEngine` then lays out the whole subtree of its container top-down, and the other layouts cannot use it on a level (`LmComponentsLayout`).
-- **Each layout class shows itself.** `sampleSmall`, `sampleMedium` and `sampleLarge` answer graphs of about ten, a hundred and several hundred nodes, laid out with an instance of the class (`sampleLayout`). The graphs are built from data of the image (classes, packages) by the `private - demo` helpers I define once for all layouts. By default they are class hierarchies, or boxes of different heights for layouts that ignore edges (`usesEdges`); a subclass overrides a size when another graph shows it better (`LmTreeMapLayout class>>sampleSmall`: packages holding their classes). `sampleNested` puts small hierarchies in boxes, each laid out with an instance of the class, to show it inside a nested graph. Samples need no toolkit.
+- **Each layout class shows itself.** Class-side methods marked `<layoutSample>` answer samples (`LmLayoutSample`): a graph written as literals, so the same in every image, and the parameters of the layout it illustrates. `samples` collects those of a class and of its superclasses below me; a class without samples of its own shows my general ones, boxes without edges and nested boxes. The graphs shared by several layouts (a small and a large class tree, a ring, a grid, package dependencies, Monticello references, a large generated graph) are built once by my `private - samples` helpers. Samples need no toolkit.
 - Layouts are tolerant: they make a reasonable choice for graphs that do not fit them (a tree layout on a cyclic graph takes a spanning forest) and document it in their comment.
 
 ## Usage
@@ -29,7 +29,7 @@ LmTreeLayout exampleCollectionHierarchy
 1. A user creates a layout (`LmTreeLayout new`), sets parameters, and gives it to a container with `LmNodeContainer>>layout:`.
 2. `LmLayoutEngine>>layOut:` sends `place:` once per container using it.
 3. Tools read `parameters`, `layoutName` and `description`, or send `parametersOn:` with their own builder.
-4. The layout studio (`LmLayoutStudioPresenter>>showSample`) draws `sampleSmall`, `sampleMedium`, `sampleLarge` or `sampleNested` of the chosen class and edits its layout.
+4. The layout studio (`LmLayoutStudioPresenter>>showSample`) draws the chosen sample of the chosen class and edits its layout.
 5. `usesEdgesSatisfying:` (a block on `LmEdge`, not a parameter) restricts the edges I place the nodes with: `LmLayoutEngine>>layOutBottomUp:with:` gives me only the edges `usedEdgesOf:` answers, and the router still draws the others, without waypoints (Roassal's `userDefinedLines`).
 
 Layouts are mutable through their parameter setters and are otherwise stateless.
@@ -48,106 +48,6 @@ Class {
 	#package : 'Laymina',
 	#tag : 'Layouts'
 }
-
-{ #category : 'private - demo' }
-LmLayout class >> blocClassesByPackage [
-	"Answer the names of the Bloc packages, tests, examples and demos excluded, associated with their classes: more than a thousand classes."
-
-	^ self classesByPackageNamed: self blocPackageNames
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> blocClassesInHierarchies [
-	"Answer the classes of the Bloc package having a superclass or a subclass in it, sorted by name: several hundred."
-
-	| classes inBloc |
-	classes := 'Bloc' asPackage definedClasses asArray.
-	inBloc := classes asIdentitySet.
-	^ (classes select: [ :each |
-		   (inBloc includes: each superclass) or: [ each subclasses anySatisfy: [ :subclass | inBloc includes: subclass ] ] ]) sorted: [
-		  :a
-		  :b | a name <= b name ]
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> blocPackageNames [
-	"Answer the names of the Bloc packages of the image, tests, examples and demos excluded, sorted."
-
-	^ (PackageOrganizer default packages
-		   select: [ :each |
-			   (each name beginsWith: 'Bloc') and: [
-				   #( 'Test' 'Example' 'Demo' ) noneSatisfy: [ :word | each name includesSubstring: word ] ] ]
-		   thenCollect: [ :each | each name ]) asArray sorted
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> boxExtentOf: aClass [
-	"Answer the extent of a box showing the name of aClass, the higher the more methods it has."
-
-	^ aClass name size * 7 + 12 @ (22 + (aClass methods size sqrt * 6) rounded)
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> classBoxesOf: aCollectionOfClasses [
-	"Answer a graph of the classes without edges, each the higher the more methods it has."
-
-	^ LmGraph new
-		  nodes: aCollectionOfClasses extent: [ :each | self boxExtentOf: each ];
-		  yourself
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> classHierarchyOf: aCollectionOfClasses [
-
-	^ self classHierarchyOf: aCollectionOfClasses sizedBy: [ :each | self labelExtentOf: each ]
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> classHierarchyOf: aCollectionOfClasses sizedBy: aBlock [
-	"Answer a graph of the classes, of the extents aBlock answers, with an edge from each class to its subclasses."
-
-	| graph |
-	graph := LmGraph new.
-	graph nodes: aCollectionOfClasses extent: aBlock.
-	graph edgesFrom: #superclass.
-	^ graph
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> classesByPackageNamed: aCollectionOfNames [
-
-	^ aCollectionOfNames asArray collect: [ :each |
-		  each -> (each asPackage definedClasses asArray sorted: [ :a :b | a name <= b name ]) ]
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> classesReferencingEachOtherIn: aPackage [
-	"Answer the classes of aPackage that reference, or are referenced by, another class of aPackage, sorted by name."
-
-	| classes referenced |
-	classes := aPackage definedClasses asArray sorted: [ :a :b | a name <= b name ].
-	referenced := IdentitySet new.
-	classes do: [ :each | referenced addAll: ((self referencedClassesOf: each) select: [ :other | other package == aPackage ]) ].
-	^ classes select: [ :each |
-		  (referenced includes: each) or: [ (self referencedClassesOf: each) anySatisfy: [ :other | other package == aPackage ] ] ]
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> collectionClasses [
-	"Answer the classes of the Collection hierarchy defined in the Collections packages, sorted by name: about sixty."
-
-	^ (Collection withAllSubclasses select: [ :each | each package name beginsWith: 'Collections' ]) asArray sorted: [ :a :b |
-		  a name <= b name ]
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> collectionClassesByPackage [
-	"Answer the names of the Collections packages, tests excluded, associated with their classes, sorted by name."
-
-	^ self classesByPackageNamed: (PackageOrganizer default packages
-		   select: [ :each | (each name beginsWith: 'Collections-') and: [ (each name includesSubstring: 'Test') not ] ]
-		   thenCollect: [ :each | each name ]) asArray sorted
-]
 
 { #category : 'describing' }
 LmLayout class >> description [
@@ -199,24 +99,6 @@ LmLayout class >> gridSample [
 		  yourself
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> groupedClasses: aCollectionOfAssociations [
-	"Answer a graph with a node per group (name -> classes) holding a node per class, padded to leave room for its label. Empty groups are left out: they would be leaves that are not classes."
-
-	| graph groups |
-	graph := LmGraph new.
-	groups := (aCollectionOfAssociations reject: [ :each | each value isEmpty ]) asOrderedDictionary.
-	graph
-		nodes: groups keys
-		extent: [ :each |
-			each isString
-				ifTrue: [ 0 @ 0 ]
-				ifFalse: [ self labelExtentOf: each ] ]
-		children: [ :each | groups at: each ifAbsent: [ #(  ) ] ].
-	graph nodes do: [ :each | each isLeaf ifFalse: [ each padding: 18 ] ].
-	^ graph
-]
-
 { #category : 'instances' }
 LmLayout class >> instanceDefault [
 	"A layout with the default parameters; an abstract class answers its first concrete subclass."
@@ -233,11 +115,28 @@ LmLayout class >> isAbstract [
 	^ self == LmLayout
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> labelExtentOf: aClass [
-	"Answer the extent of a box showing the name of aClass."
+{ #category : 'private - samples' }
+LmLayout class >> largeGraphEdges [
+	"Answer the edges of a large sparse directed graph of 400 numbered nodes: a tree where node n hangs under node n // 3, plus 200 more edges between nodes chosen by a fixed pseudo-random sequence, some of them closing cycles. The same edges come every time."
 
-	^ aClass name size * 7 + 12 @ 22
+	| edges seed |
+	edges := OrderedCollection new.
+	2 to: 400 do: [ :each |
+		edges add: {
+			(each // 3 max: 1).
+			each } ].
+	seed := 7.
+	200 timesRepeat: [
+		| from to |
+		seed := seed * 1103515245 + 12345 \\ 2147483648.
+		from := seed \\ 400 + 1.
+		seed := seed * 1103515245 + 12345 \\ 2147483648.
+		to := seed \\ 400 + 1.
+		from = to ifFalse: [
+			edges add: {
+				from.
+				to } ] ].
+	^ edges asArray
 ]
 
 { #category : 'private - samples' }
@@ -266,14 +165,27 @@ LmLayout class >> largeHierarchyEdges [
 	     #( #OrderPreservingStringDictionary #OrderPreservingIdentityStringDictionary ) )
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> layminaClassesByTag [
-	"Answer the package tags of Laymina associated with their classes, sorted by name."
+{ #category : 'private - samples' }
+LmLayout class >> largeSample [
+	"Answer a sample of a large sparse graph of 400 small nodes."
 
-	| package |
-	package := 'Laymina' asPackage.
-	^ (package tags collect: [ :each | each name asString -> (each classes asArray sorted: [ :a :b | a name <= b name ]) ] as: Array)
-		  sorted: [ :a :b | a key <= b key ]
+	^ self newSample
+		  name: 'Large graph';
+		  description: 'Four hundred small nodes: a tree with 200 more edges between nodes chosen by a fixed pseudo-random sequence.';
+		  edges: self largeGraphEdges;
+		  nodeExtent: 10 @ 10;
+		  yourself
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> largeTreeSample [
+	"Answer a sample of a tree of sixty classes of the Collection hierarchy."
+
+	^ self newSample
+		  name: 'Large tree';
+		  description: 'Sixty classes of the Collection hierarchy, each linked to its subclasses: wide levels and long names.';
+		  edges: self largeHierarchyEdges;
+		  yourself
 ]
 
 { #category : 'describing' }
@@ -283,22 +195,49 @@ LmLayout class >> layoutName [
 	^ self subclassResponsibility
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> linkToItsSuperclass: aNode in: aGraph [
-	"Add an edge to aNode from the node of the superclass of its class, when aGraph has one."
+{ #category : 'private - samples' }
+LmLayout class >> monticelloEdges [
+	"Answer the edges of a directed graph of 43 nodes and 79 edges with cycles: classes of Monticello, each linked to the classes it references."
 
-	| parentClass |
-	parentClass := aNode model superclass.
-	(aGraph includesModel: parentClass) ifTrue: [ aGraph addEdgeFromModel: parentClass toModel: aNode model ]
+	^ #( #( #MCAbstractMetadataFullReader #MCPackage ) #( #MCAbstractMetadataFullReader #MCWorkingCopy )
+	     #( #MCAddition #MCRemoval ) #( #MCAncestry #MCVersionInfo ) #( #MCAncestry #MCVersionSorter )
+	     #( #MCAncestry #MCWorkingAncestry ) #( #MCDictionaryRepository #MCVersionSorter )
+	     #( #MCDirectoryRepository #MCReader ) #( #MCFileBasedRepository #MCDirectoryRepository )
+	     #( #MCFileBasedRepository #MCVersionReader ) #( #MCLazyVersionInfo #MCFileBasedRepository )
+	     #( #MCLazyVersionInfo #MCRepositoryGroup ) #( #MCLazyVersionInfo #MCWorkingAncestry )
+	     #( #MCMczReader #MCPackage ) #( #MCMczReader #MCStReader ) #( #MCMczReader #MCVersionDependency )
+	     #( #MCMczWriter #MCMczReader ) #( #MCMczWriter #MCStWriter ) #( #MCMultiPackageLoader #MCDefinitionIndex )
+	     #( #MCPackage #MCSnapshot ) #( #MCPackage #MCWorkingCopy ) #( #MCPackageLoader #MCDependencySorter )
+	     #( #MCPackageLoader #MCSnapshot ) #( #MCPatch #MCAddition ) #( #MCPatch #MCDefinitionIndex )
+	     #( #MCPatch #MCModification ) #( #MCPatch #MCRemoval ) #( #MCPatcher #MCDefinitionIndex ) #( #MCPatcher #MCSnapshot )
+	     #( #MCRemoval #MCAddition ) #( #MCRepository #MCRepositoryError ) #( #MCRepositoryGroup #MCCacheRepository )
+	     #( #MCSnapshot #MCPackageLoader ) #( #MCSnapshot #MCPatch ) #( #MCStReader #MCDoItParser ) #( #MCStReader #MCSnapshot )
+	     #( #MCStWriter #MCDependencySorter ) #( #MCStWriter #MCStReader ) #( #MCThreeWayMerger #MCAddition )
+	     #( #MCThreeWayMerger #MCDefinitionIndex ) #( #MCThreeWayMerger #MCModification ) #( #MCThreeWayMerger #MCNoChangesException )
+	     #( #MCThreeWayMerger #MCPackageLoader ) #( #MCThreeWayMerger #MCPatcher ) #( #MCThreeWayMerger #MCRemoval )
+	     #( #MCThreeWayMerger #MCSnapshot ) #( #MCVersion #MCMczWriter ) #( #MCVersion #MCSnapshot ) #( #MCVersion #MCVersionInfo )
+	     #( #MCVersion #MCVersionLoader ) #( #MCVersion #MCVersionMerger ) #( #MCVersionDependency #MCRepositoryGroup )
+	     #( #MCVersionInfo #MCLazyVersionInfo ) #( #MCVersionInfo #MCRepositoryGroup ) #( #MCVersionLoader #MCMergeOrLoadWarning )
+	     #( #MCVersionLoader #MCMultiPackageLoader ) #( #MCVersionLoader #MCPackageLoader ) #( #MCVersionLoader #MCVersionLoaderStopped )
+	     #( #MCVersionLoader #MCVersionMerger ) #( #MCVersionMerger #MCMergeRecord ) #( #MCVersionMerger #MCMergeResolutionRequest )
+	     #( #MCVersionMerger #MCNoChangesException ) #( #MCVersionMerger #MCThreeWayMerger ) #( #MCVersionReader #MCDirectoryRepository )
+	     #( #MCVersionReader #MCSnapshot ) #( #MCVersionReader #MCVersion ) #( #MCWorkingAncestry #MCVersionInfo )
+	     #( #MCWorkingCopy #MCPackage ) #( #MCWorkingCopy #MCPackageLoader ) #( #MCWorkingCopy #MCRepositoryGroup )
+	     #( #MCWorkingCopy #MCSnapshot ) #( #MCWorkingCopy #MCVersion ) #( #MCWorkingCopy #MCVersionDependency )
+	     #( #MCWorkingCopy #MCVersionInfo ) #( #MCWorkingCopy #MCWorkingAncestry ) #( #MonticelloBootstrap #MCDirectoryRepository )
+	     #( #MonticelloBootstrap #MCMczReader ) #( #MonticelloBootstrap #MCMergeOrLoadWarning )
+	     #( #MonticelloBootstrap #MCWorkingCopy ) )
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> monticelloReferences [
-	"Answer a graph of the classes of Monticello that reference each other, each a box of its name, with an edge from each class to each of them it references: about forty classes, with cycles and long edges."
+{ #category : 'private - samples' }
+LmLayout class >> monticelloSample [
+	"Answer a sample of 43 Monticello classes referencing each other, a directed graph with many crossings and cycles."
 
-	^ self
-		  referenceGraphOf: (self classesReferencingEachOtherIn: 'Monticello' asPackage)
-		  sizedBy: [ :each | self labelExtentOf: each ]
+	^ self newSample
+		  name: 'Monticello references';
+		  description: 'Forty-three classes of Monticello, each linked to the classes it references: many crossings and some cycles.';
+		  edges: self monticelloEdges;
+		  yourself
 ]
 
 { #category : 'describing' }
@@ -339,28 +278,6 @@ LmLayout class >> nestedSample [
 		  yourself
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> nestedSampleGroups [
-	"Answer the boxes of my nested sample, as name -> classes, each group a small hierarchy."
-
-	^ {
-		  ('Collections' -> self tenCollectionClasses).
-		  ('Numbers' -> {
-			   Magnitude.
-			   Number.
-			   Integer.
-			   Float.
-			   Fraction.
-			   ScaledDecimal.
-			   Character }).
-		  ('Streams' -> {
-			   Stream.
-			   PositionableStream.
-			   ReadStream.
-			   WriteStream.
-			   ReadWriteStream }) }
-]
-
 { #category : 'private - samples' }
 LmLayout class >> newSample [
 	"Answer a sample laid out by one of my instances, for my sample methods to fill."
@@ -370,61 +287,55 @@ LmLayout class >> newSample [
 		  yourself
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> notATreeGraph [
-	"Answer a graph that is not a tree, to show the spanning forest tree layouts take: two roots (#a and #x), a node with two parents (#d, under #b and #c), a cycle (#e to #b), a loop (#c on itself) and nodes of different sizes."
+{ #category : 'private - samples' }
+LmLayout class >> notATreeSample [
+	"Answer a sample of a graph that is not a tree: two roots, a node with two parents, a cycle and a loop."
 
-	| graph |
-	graph := LmGraph new.
-	graph nodes: #( #a #b #c #d #e #x #y ) extent: [ :each |
-		(each = #c
-			 ifTrue: [ 80 ]
-			 ifFalse: [ 30 ]) @ 20 ].
-	#( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #b #e ) #( #e #b ) #( #c #c ) #( #x #y ) ) do: [ :each |
-		graph addEdgeFromModel: each first toModel: each last ].
-	^ graph
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> packageDependencies [
-	"Answer a graph of the Bloc packages with an edge from each package to each package it uses."
-
-	| graph |
-	graph := LmGraph new.
-	graph nodes: self blocPackageNames extent: [ :each | each size * 7 + 12 @ 22 ].
-	graph edgesToAll: [ :each | self packageNamesUsedBy: each asPackage ].
-	^ graph
+	^ self newSample
+		  name: 'Not a tree';
+		  description:
+			  'Two roots, a node with two parents, a cycle and a loop: a tree layout draws a spanning forest, each node under its first parent.';
+		  edges: #( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #b #e ) #( #e #b ) #( #c #c ) #( #x #y ) );
+		  extents: #( #( #c 80 20 ) );
+		  yourself
 ]
 
 { #category : 'private - samples' }
 LmLayout class >> packageDependencyEdges [
-	"Answer the edges of a directed graph with cycles: Bloc packages, each linked to the packages it uses."
+	"Answer the edges of a directed graph with cycles: the thirty Bloc packages, each linked to the packages it uses."
 
 	^ #( #( #Bloc #'Bloc-Layout' ) #( #Bloc #'Bloc-SVG' ) #( #Bloc #'Bloc-Text-Elements' ) #( #'Bloc-Alexandrie' #Bloc )
-	     #( #'Bloc-Alexandrie' #'Bloc-Text' ) #( #'Bloc-Animation' #Bloc ) #( #'Bloc-DevTool' #Bloc ) #( #'Bloc-DevTool'
-	        #'Bloc-Layout' ) #( #'Bloc-DevTool' #'Bloc-Text-Rope' ) #( #'Bloc-DragNDrop' #Bloc ) #( #'Bloc-DragNDrop'
-	        #'Bloc-Animation' ) #( #'Bloc-Infinite' #Bloc ) #( #'Bloc-Infinite' #'Bloc-PullAndSlide' )
-	     #( #'Bloc-Layout' #Bloc ) #( #'Bloc-PullAndSlide' #Bloc ) #( #'Bloc-SVG' #Bloc ) #( #'Bloc-SVG' #'Bloc-Text' )
-	     #( #'Bloc-Spec2' #Bloc ) #( #'Bloc-Spec2' #'BlocHost-Morphic' ) #( #'Bloc-Text' #Bloc ) #( #'Bloc-Text-Elements'
-	        #'Bloc-Text' ) #( #'Bloc-Text-Elements' #'Bloc-Text-Rope' ) #( #'Bloc-Text-Rope' #'Bloc-Text' )
-	     #( #'BlocHost-Morphic' #Bloc ) #( #'BlocHost-OSWindow' #Bloc ) )
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> packageNamesUsedBy: aPackage [
-	"Answer the names of the packages defining a class referenced by a method of aPackage, other than aPackage, sorted."
-
-	^ (((aPackage methods flatCollect: [ :each | each referencedClasses ]) collect: [ :each | each package name ] as: Set)
-		   copyWithout: aPackage name) asArray sorted
+	     #( #'Bloc-Alexandrie' #'Bloc-Text' ) #( #'Bloc-Alexandrie-SVG' #'Bloc-SVG' ) #( #'Bloc-Animation' #Bloc )
+	     #( #'Bloc-ColorPicker' #Bloc ) #( #'Bloc-ColorPicker' #'Bloc-Layout' ) #( #'Bloc-ColorPicker' #'Bloc-Text-Elements' )
+	     #( #'Bloc-CommandApplier' #Bloc ) #( #'Bloc-DevTool' #Bloc ) #( #'Bloc-DevTool' #'Bloc-Layout' )
+	     #( #'Bloc-DevTool' #'Bloc-Text-Elements' ) #( #'Bloc-DevTool' #'Bloc-Text-Rope' ) #( #'Bloc-DragNDrop' #Bloc )
+	     #( #'Bloc-DragNDrop' #'Bloc-Animation' ) #( #'Bloc-DragNDrop' #'Bloc-Layout' ) #( #'Bloc-DragNDrop' #'Bloc-Text-Elements' )
+	     #( #'Bloc-FocusFinder' #Bloc ) #( #'Bloc-Infinite' #Bloc ) #( #'Bloc-Infinite' #'Bloc-Layout' )
+	     #( #'Bloc-Infinite' #'Bloc-PullAndSlide' ) #( #'Bloc-Layout' #Bloc ) #( #'Bloc-LayoutZoomable' #Bloc )
+	     #( #'Bloc-LayoutZoomable' #'Bloc-Animation' ) #( #'Bloc-LayoutZoomable' #'Bloc-Layout' )
+	     #( #'Bloc-Overlay' #Bloc ) #( #'Bloc-PharoExtensions' #Bloc ) #( #'Bloc-PullAndSlide' #Bloc )
+	     #( #'Bloc-Rules' #Bloc ) #( #'Bloc-SVG' #Bloc ) #( #'Bloc-SVG' #'Bloc-Text' ) #( #'Bloc-SVG' #'Bloc-Text-Elements' )
+	     #( #'Bloc-SVG' #'Bloc-Text-Rope' ) #( #'Bloc-Scalable' #Bloc ) #( #'Bloc-Scripter' #Bloc ) #( #'Bloc-Scripter'
+	        #'Bloc-Layout' ) #( #'Bloc-Simulation' #Bloc ) #( #'Bloc-Spec2' #Bloc ) #( #'Bloc-Spec2' #'Bloc-Layout' )
+	     #( #'Bloc-Spec2' #'BlocHost-Morphic' ) #( #'Bloc-Text' #Bloc ) #( #'Bloc-Text-Elements' #Bloc )
+	     #( #'Bloc-Text-Elements' #'Bloc-Text' ) #( #'Bloc-Text-Elements' #'Bloc-Text-Rope' )
+	     #( #'Bloc-Text-Rope' #Bloc ) #( #'Bloc-Text-Rope' #'Bloc-Text' ) #( #'BlocHost-Morphic' #Bloc )
+	     #( #'BlocHost-OSWindow' #Bloc ) )
 ]
 
 { #category : 'private - samples' }
 LmLayout class >> packagesSample [
-	"Answer a sample of the dependencies of Bloc packages, a directed graph with a hub and cycles."
+	"Answer a sample of the dependencies of the thirty Bloc packages, a directed graph with a hub, cycles and four packages linked to none."
 
 	^ self newSample
 		  name: 'Package dependencies';
-		  description: 'Bloc packages, each linked to the packages it uses: a hub and some cycles.';
+		  description:
+			  'Thirty Bloc packages, each linked to the packages it uses: a hub, some cycles and four packages without dependencies.';
+		  nodes: #( #Bloc #'Bloc-Alexandrie' #'Bloc-Alexandrie-Exporter' #'Bloc-Alexandrie-SVG' #'Bloc-Animation' #'Bloc-ColorPicker'
+			     #'Bloc-CommandApplier' #'Bloc-DevTool' #'Bloc-Display' #'Bloc-DragNDrop' #'Bloc-FocusFinder' #'Bloc-Infinite'
+			     #'Bloc-Layout' #'Bloc-Layout-Resizer' #'Bloc-LayoutZoomable' #'Bloc-Overlay' #'Bloc-PharoExtensions'
+			     #'Bloc-PullAndSlide' #'Bloc-Rules' #'Bloc-SVG' #'Bloc-Scalable' #'Bloc-Scripter' #'Bloc-Simulation' #'Bloc-Spec2'
+			     #'Bloc-Text' #'Bloc-Text-Elements' #'Bloc-Text-Rope' #'BlocHost-Morphic' #'BlocHost-OSWindow' #'BlocHost-OSWindow-SDL2' );
 		  edges: self packageDependencyEdges;
 		  yourself
 ]
@@ -436,25 +347,6 @@ LmLayout class >> parametersOn: aBuilder [
 	
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> referenceGraphOf: aCollectionOfClasses sizedBy: aBlock [
-	"Answer a graph of the classes, of the extents aBlock answers, with an edge from each class to each of them it references."
-
-	| graph |
-	graph := LmGraph new.
-	graph nodes: aCollectionOfClasses extent: aBlock.
-	graph edgesToAll: [ :each | self referencedClassesOf: each ].
-	^ graph
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> referencedClassesOf: aClass [
-	"Answer the classes referenced by the methods of aClass and of its metaclass, other than aClass, sorted by name."
-
-	^ ((aClass methods , aClass class methods flatCollect: [ :each | each referencedClasses ]) asSet reject: [ :each |
-		   each == aClass ]) asArray sorted: [ :a :b | a name <= b name ]
-]
-
 { #category : 'private - samples' }
 LmLayout class >> ringEdges [
 	"Answer the edges of a ring of the numbers 1 to 12 with two chords."
@@ -463,18 +355,6 @@ LmLayout class >> ringEdges [
 		   {
 			   each.
 			   (each \\ 12 + 1) } ]) , #( #( 1 7 ) #( 3 9 ) )
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> ringOfTwelve [
-	"Answer a ring of the numbers 1 to 12 with two chords."
-
-	| graph |
-	graph := LmGraph new.
-	graph nodes: (1 to: 12) extent: [ :each | 30 @ 22 ].
-	1 to: 12 do: [ :each | graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
-	#( #( 1 7 ) #( 3 9 ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
-	^ graph
 ]
 
 { #category : 'private - samples' }
@@ -504,29 +384,6 @@ LmLayout class >> sampleBoxes [
 		  yourself
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> sampleGraphOf: aCollectionOfClasses [
-	"Answer the graph my default samples show for aCollectionOfClasses: their hierarchy, each class a box of its name, or, when my instances do not use edges, boxes of different heights."
-
-	^ self usesEdges
-		  ifTrue: [ self classHierarchyOf: aCollectionOfClasses ]
-		  ifFalse: [ self classBoxesOf: aCollectionOfClasses ]
-]
-
-{ #category : 'samples' }
-LmLayout class >> sampleLarge [
-	"Answer a graph of several hundred nodes, laid out with one of my instances."
-
-	^ self sampleOn: (self sampleGraphOf: self blocClassesInHierarchies)
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> sampleLayout [
-	"Answer the layout my samples use: my default instance; subclasses tune it for their samples."
-
-	^ self instanceDefault
-]
-
 { #category : 'samples' }
 LmLayout class >> sampleManyBoxes [
 
@@ -544,42 +401,10 @@ LmLayout class >> sampleManyBoxes [
 ]
 
 { #category : 'samples' }
-LmLayout class >> sampleMedium [
-	"Answer a graph of about a hundred nodes, laid out with one of my instances."
-
-	^ self sampleOn: (self sampleGraphOf: self collectionClasses)
-]
-
-{ #category : 'samples' }
-LmLayout class >> sampleNested [
-	"Answer a graph of boxes in a row, collections, numbers and streams, each holding some classes laid out with one of my instances; when my instances use edges, each class is linked to its subclasses."
-
-	| graph |
-	graph := self groupedClasses: self nestedSampleGroups.
-	graph layout: (LmHorizontalLineLayout new
-		 gap: 40;
-		 alignment: #start;
-		 yourself).
-	graph nodes do: [ :each |
-		each isLeaf
-			ifTrue: [ self usesEdges ifTrue: [ self linkToItsSuperclass: each in: graph ] ]
-			ifFalse: [ each layout: self sampleLayout ] ].
-	^ graph
-]
-
-{ #category : 'samples' }
 LmLayout class >> sampleNestedBoxes [
 
 	<layoutSample>
 	^ self nestedSample
-]
-
-{ #category : 'private - demo' }
-LmLayout class >> sampleOn: aGraph [
-	"Give aGraph the layout of my samples and answer it."
-
-	aGraph layout: self sampleLayout.
-	^ aGraph
 ]
 
 { #category : 'samples' }
@@ -596,13 +421,6 @@ LmLayout class >> sampleSelectors [
 LmLayout class >> sampleSelectorsOf: aMetaclass [
 
 	^ aMetaclass methods select: [ :each | each hasPragmaNamed: #layoutSample ] thenCollect: [ :each | each selector ]
-]
-
-{ #category : 'samples' }
-LmLayout class >> sampleSmall [
-	"Answer a small graph, a dozen nodes, laid out with one of my instances; subclasses answer one that shows them better."
-
-	^ self sampleOn: (self sampleGraphOf: self tenCollectionClasses)
 ]
 
 { #category : 'samples' }
@@ -623,21 +441,15 @@ LmLayout class >> smallHierarchyEdges [
 	     #( #Dictionary #IdentityDictionary ) )
 ]
 
-{ #category : 'private - demo' }
-LmLayout class >> tenCollectionClasses [
-	"Answer ten classes of the Collection hierarchy, forming a tree."
+{ #category : 'private - samples' }
+LmLayout class >> smallTreeSample [
+	"Answer a sample of a small tree, ten classes of the Collection hierarchy."
 
-	^ {
-		  Collection.
-		  SequenceableCollection.
-		  HashedCollection.
-		  OrderedCollection.
-		  ArrayedCollection.
-		  Array.
-		  String.
-		  Set.
-		  Dictionary.
-		  IdentityDictionary }
+	^ self newSample
+		  name: 'Small tree';
+		  description: 'Ten classes of the Collection hierarchy, each linked to its subclasses.';
+		  edges: self smallHierarchyEdges;
+		  yourself
 ]
 
 { #category : 'private - samples' }

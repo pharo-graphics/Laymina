@@ -33,7 +33,7 @@ LmBrandesKoepfCoordinateAssignerTest >> largeLayering [
 	"Answer the layering of the large sample of LmSugiyamaLayout, its crossings reduced."
 
 	| layering |
-	layering := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleLarge.
+	layering := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleLargeGraph graph.
 	LmMedianCrossingReducer new reduce: layering sweeps: 8.
 	^ layering
 ]

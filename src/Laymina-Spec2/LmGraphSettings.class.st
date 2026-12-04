@@ -63,7 +63,7 @@ LmGraphSettings class >> instanceSugiyamaSample [
 	"The settings of the small sample of the layered layout, whose edges bend through the layers."
 
 	<sampleInstance>
-	^ self on: LmSugiyamaLayout sampleSmall
+	^ self on: LmSugiyamaLayout sampleNotATree graph
 ]
 
 { #category : 'instance creation' }

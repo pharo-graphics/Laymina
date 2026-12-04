@@ -68,7 +68,7 @@ LmComponentsLayout class >> exampleTreesInFlow [
 
 	<example>
 	| graph |
-	graph := self notATreeGraph.
+	graph := self notATreeSample graph.
 	graph layout: self instanceTreesInFlow.
 	^ graph computeLayout inspect
 ]
@@ -104,44 +104,6 @@ LmComponentsLayout class >> parametersOn: aBuilder [
 		label: 'Arrangement layout';
 		default: LmFlowLayout new;
 		help: 'Places the components, each seen as a box enclosing its nodes.'
-]
-
-{ #category : 'private - demo' }
-LmComponentsLayout class >> sampleLayout [
-
-	^ self new
-		  componentLayout: (LmTreeLayout new
-			   horizontalGap: 10;
-			   verticalGap: 30;
-			   yourself);
-		  arrangementLayout: (LmFlowLayout new
-			   gap: 30;
-			   maximumLength: 1200;
-			   yourself);
-		  yourself
-]
-
-{ #category : 'samples' }
-LmComponentsLayout class >> sampleMedium [
-	"Answer the class hierarchies of Laymina, single classes included."
-
-	^ self sampleOn: (self classHierarchyOf: ('Laymina' asPackage definedClasses asArray sorted: [ :a :b | a name <= b name ]))
-]
-
-{ #category : 'samples' }
-LmComponentsLayout class >> sampleSmall [
-	"Answer three small class hierarchies of Laymina: routers, containers and tree runs."
-
-	^ self sampleOn: (self classHierarchyOf: {
-		   LmRouter.
-		   LmStraightRouter.
-		   LmPolylineRouter.
-		   LmNodeContainer.
-		   LmGraph.
-		   LmNode.
-		   LmTreeLayoutRun.
-		   LmClusterTreeLayoutRun.
-		   LmNonLayeredTreeLayoutRun })
 ]
 
 { #category : 'accessing' }

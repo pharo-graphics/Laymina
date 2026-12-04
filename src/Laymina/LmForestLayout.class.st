@@ -56,7 +56,7 @@ LmForestLayout class >> exampleBackwardEdges [
 
 	<example>
 	| graph |
-	graph := self packageDependencies.
+	graph := self packagesSample graph.
 	graph layout: self instanceBackwardEdges.
 	^ graph computeLayout inspect
 ]
@@ -78,7 +78,7 @@ LmForestLayout class >> exampleSortedChildren [
 
 	<example>
 	| graph |
-	graph := self notATreeGraph.
+	graph := self notATreeSample graph.
 	graph layout: self instanceSortedChildren.
 	^ graph computeLayout inspect
 ]
@@ -141,11 +141,7 @@ LmForestLayout class >> parametersOn: aBuilder [
 LmForestLayout class >> sampleLargeTree [
 
 	<layoutSample>
-	^ self newSample
-		  name: 'Large tree';
-		  description: 'Sixty classes of the Collection hierarchy, each linked to its subclasses: wide levels and long names.';
-		  edges: self largeHierarchyEdges;
-		  yourself
+	^ self largeTreeSample
 ]
 
 { #category : 'samples' }
@@ -158,25 +154,14 @@ LmForestLayout class >> sampleNestedBoxes [
 LmForestLayout class >> sampleNotATree [
 
 	<layoutSample>
-	^ self newSample
-		  name: 'Not a tree';
-		  description:
-			  'Two roots, a node with two parents, a cycle and a loop: the layout draws a spanning forest, each node under its first parent.';
-		  edges: #( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #b #e ) #( #e #b ) #( #c #c ) #( #x #y ) );
-		  extents: #( #( #c 80 20 ) );
-		  parameters: { (#parents -> #first) };
-		  yourself
+	^ self notATreeSample
 ]
 
 { #category : 'samples' }
 LmForestLayout class >> sampleSmallTree [
 
 	<layoutSample>
-	^ self newSample
-		  name: 'Small tree';
-		  description: 'Ten classes of the Collection hierarchy, each linked to its subclasses.';
-		  edges: self smallHierarchyEdges;
-		  yourself
+	^ self smallTreeSample
 ]
 
 { #category : 'private - demo' }

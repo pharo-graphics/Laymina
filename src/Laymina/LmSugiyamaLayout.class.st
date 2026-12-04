@@ -192,13 +192,10 @@ LmSugiyamaLayout class >> exampleClusters [
 
 { #category : 'examples' }
 LmSugiyamaLayout class >> exampleCompactLayers [
-	"Inspect the medium sample laid out in compacted layers."
+	"Inspect a graph with a tall node laid out in compacted layers."
 
 	<example>
-	| graph |
-	graph := self sampleMedium.
-	graph layout: self instanceCompactLayers.
-	^ graph computeLayout inspect
+	^ self sampleCompactLayers graph computeLayout inspect
 ]
 
 { #category : 'examples' }
@@ -220,7 +217,7 @@ LmSugiyamaLayout class >> exampleCoordinateAssigners [
 	^ ({
 		   self instanceDefault.
 		   self instanceSimpleCoordinates } collect: [ :each |
-			   each coordinateAssigner class name -> (self sampleMedium
+			   each coordinateAssigner class name -> (self samplePackages graph
 				    layout: each;
 				    computeLayout) metrics summary ]) asOrderedDictionary inspect
 ]
@@ -233,7 +230,7 @@ LmSugiyamaLayout class >> exampleCrossingReducers [
 	^ ({
 		   self instanceDefault.
 		   self instanceBarycenter } collect: [ :each |
-			   each crossingReducer class name -> (self sampleMedium
+			   each crossingReducer class name -> (self samplePackages graph
 				    layout: each;
 				    computeLayout) metrics summary ]) asOrderedDictionary inspect
 ]
@@ -246,7 +243,7 @@ LmSugiyamaLayout class >> exampleCycleRemovers [
 	^ ({
 		   self instanceDefault.
 		   self instanceGreedyCycleRemoval } collect: [ :each |
-			   each cycleRemover class name -> (self sampleMedium
+			   each cycleRemover class name -> (self samplePackages graph
 				    layout: each;
 				    computeLayout) metrics summary ]) asOrderedDictionary inspect
 ]
@@ -259,7 +256,7 @@ LmSugiyamaLayout class >> exampleLayererMeasures [
 	^ ({
 		   self instanceDefault.
 		   self instanceShortEdgesLayering } collect: [ :each |
-			   each layerer class name -> (self sampleLarge
+			   each layerer class name -> (self sampleLargeGraph graph
 				    layout: each;
 				    computeLayout) metrics summary ]) asOrderedDictionary inspect
 ]
@@ -428,20 +425,6 @@ LmSugiyamaLayout class >> layoutName [
 	^ 'Layered (Sugiyama)'
 ]
 
-{ #category : 'private - samples' }
-LmSugiyamaLayout class >> linkReferencesAcrossBoxesIn: aGraph [
-	"Add an edge from each class node to the node of each class of another box its methods refer to."
-
-	| classes |
-	classes := aGraph nodes reject: [ :each | each isLeaf ].
-	classes := classes flatCollect: [ :each | each children ].
-	classes do: [ :source |
-		| referenced |
-		referenced := source model methods flatCollect: [ :method | method referencedClasses ] as: IdentitySet.
-		classes do: [ :target |
-			(source parent ~~ target parent and: [ referenced includes: target model ]) ifTrue: [ aGraph addEdgeFrom: source to: target ] ] ]
-]
-
 { #category : 'describing' }
 LmSugiyamaLayout class >> parametersOn: aBuilder [
 
@@ -567,10 +550,10 @@ LmSugiyamaLayout class >> sampleCompactLayers [
 ]
 
 { #category : 'samples' }
-LmSugiyamaLayout class >> sampleLarge [
-	"Answer the classes of Bloc that reference each other, several hundred small boxes, with an edge from each class to each class it references."
+LmSugiyamaLayout class >> sampleLargeGraph [
 
-	^ self sampleOn: (self referenceGraphOf: (self classesReferencingEachOtherIn: 'Bloc' asPackage) sizedBy: [ :each | 10 @ 10 ])
+	<layoutSample>
+	^ self largeSample
 ]
 
 { #category : 'samples' }
@@ -588,24 +571,12 @@ LmSugiyamaLayout class >> sampleLongEdge [
 ]
 
 { #category : 'samples' }
-LmSugiyamaLayout class >> sampleMedium [
-	"Answer the Bloc packages, with an edge from each package to each package it uses."
+LmSugiyamaLayout class >> sampleMonticello [
 
-	^ self sampleOn: self packageDependencies
-]
-
-{ #category : 'samples' }
-LmSugiyamaLayout class >> sampleNested [
-	"Answer my nested sample laid out as clusters: the graph and every box use one of my instances with clusters on, so the classes of all boxes share the layers; besides the links to subclasses inside a box, a class is linked to each class of another box its methods refer to."
-
-	| graph |
-	graph := super sampleNested.
-	graph layout: (self sampleLayout
-		 clusters: true;
-		 yourself).
-	graph nodes do: [ :each | each isLeaf ifFalse: [ each layout clusters: true ] ].
-	self linkReferencesAcrossBoxesIn: graph.
-	^ graph
+	<layoutSample>
+	^ self monticelloSample
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
 ]
 
 { #category : 'samples' }
@@ -614,12 +585,13 @@ LmSugiyamaLayout class >> sampleNestedBoxes [
 	^ self nestedSample
 ]
 
-{ #category : 'private - demo' }
-LmSugiyamaLayout class >> sampleOn: aGraph [
-	"My samples route their edges through the bends I give long edges."
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleNotATree [
 
-	^ (super sampleOn: aGraph)
-		  router: LmPolylineRouter new;
+	<layoutSample>
+	^ self notATreeSample
+		  description: 'Two roots, a node with two parents, a cycle and a loop: the cycle is broken by reversing an edge.';
+		  graphParameters: { (#router -> LmPolylineRouter new) };
 		  yourself
 ]
 
@@ -630,13 +602,6 @@ LmSugiyamaLayout class >> samplePackages [
 	^ self packagesSample
 		  graphParameters: { (#router -> LmPolylineRouter new) };
 		  yourself
-]
-
-{ #category : 'samples' }
-LmSugiyamaLayout class >> sampleSmall [
-	"Answer a small graph that is not a tree: two roots, a node with two parents, a cycle and a loop."
-
-	^ self sampleOn: self notATreeGraph
 ]
 
 { #category : 'samples' }

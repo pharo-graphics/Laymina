@@ -47,10 +47,10 @@ LmFocusLayout class >> description [
 
 { #category : 'examples' }
 LmFocusLayout class >> exampleAroundAClass [
-	"Inspect the medium sample laid out around its first class."
+	"Inspect the large class tree laid out around its first class."
 
 	<example>
-	^ self sampleMedium computeLayout inspect
+	^ self largeTreeSample graph computeLayout inspect
 ]
 
 { #category : 'instances' }

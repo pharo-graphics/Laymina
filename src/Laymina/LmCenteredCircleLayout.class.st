@@ -81,13 +81,6 @@ LmCenteredCircleLayout class >> parametersOn: aBuilder [
 		help: 'Which node goes in the middle: the one with the most neighbors, or the first one.'
 ]
 
-{ #category : 'samples' }
-LmCenteredCircleLayout class >> sampleSmall [
-	"Answer ten Collection classes and their superclass edges: SequenceableCollection, the first of the classes with three neighbors, goes in the middle."
-
-	^ self sampleOn: (self sampleGraphOf: self tenCollectionClasses)
-]
-
 { #category : 'accessing' }
 LmCenteredCircleLayout >> center [
 	"Answer how the node in the middle is chosen: #mostConnected or #first."

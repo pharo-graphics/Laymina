@@ -64,7 +64,7 @@ LmConditionalLayout class >> exampleLeavesInAGrid [
 
 	<example>
 	| graph |
-	graph := self sampleSmall.
+	graph := self smallTreeSample graph.
 	^ graph computeLayout inspect
 ]
 
@@ -106,12 +106,6 @@ LmConditionalLayout class >> parametersOn: aBuilder [
 			 gap: 40;
 			 yourself);
 		help: 'Places the two groups, each seen as a box enclosing its nodes.'
-]
-
-{ #category : 'private - demo' }
-LmConditionalLayout class >> sampleLayout [
-
-	^ self instanceLeavesInAGrid
 ]
 
 { #category : 'accessing' }

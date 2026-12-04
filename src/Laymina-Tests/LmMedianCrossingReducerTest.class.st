@@ -85,8 +85,8 @@ LmMedianCrossingReducerTest >> testNodesWithoutNeighborsKeepTheirPlace [
 LmMedianCrossingReducerTest >> testReductionIsDeterministic [
 
 	| first second |
-	first := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleMedium.
-	second := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleMedium.
+	first := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout samplePackages graph.
+	second := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout samplePackages graph.
 	LmMedianCrossingReducer new reduce: first sweeps: 8.
 	LmMedianCrossingReducer new reduce: second sweeps: 8.
 	self assert: (self namesOfLayersOf: first) equals: (self namesOfLayersOf: second)
@@ -96,7 +96,7 @@ LmMedianCrossingReducerTest >> testReductionIsDeterministic [
 LmMedianCrossingReducerTest >> testReductionNeverAnswersMoreCrossings [
 
 	| layering before |
-	layering := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleLarge.
+	layering := LmSugiyamaLayoutTest new layeringOf: LmSugiyamaLayout sampleLargeGraph graph.
 	before := layering crossingCount.
 	LmMedianCrossingReducer new reduce: layering sweeps: 8.
 	self assert: layering crossingCount <= before

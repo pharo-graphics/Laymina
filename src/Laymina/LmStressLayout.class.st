@@ -104,16 +104,6 @@ LmStressLayout class >> sampleGrid [
 ]
 
 { #category : 'samples' }
-LmStressLayout class >> sampleMedium [
-	"Answer the classes of Laymina that reference each other."
-
-	^ self sampleOn:
-		  (self
-			   referenceGraphOf: (self classesReferencingEachOtherIn: 'Laymina' asPackage)
-			   sizedBy: [ :each | self labelExtentOf: each ])
-]
-
-{ #category : 'samples' }
 LmStressLayout class >> sampleNestedBoxes [
 	<layoutSample>
 	^ self nestedSample
@@ -131,13 +121,6 @@ LmStressLayout class >> sampleRing [
 
 	<layoutSample>
 	^ self ringSample
-]
-
-{ #category : 'samples' }
-LmStressLayout class >> sampleSmall [
-	"Answer a ring of twelve numbers with two chords."
-
-	^ self sampleOn: self ringOfTwelve
 ]
 
 { #category : 'samples' }
