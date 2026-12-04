@@ -1,5 +1,17 @@
 "
-I am what a user can tune on a whole `LmGraph` besides its layout: the router drawing its edges (`routing`, named after each `LmRouter` subclass: #straight, #polyline), the `padding` around its top-level nodes, and the `edgeWeight` and `edgeMinimumLength` of all its edges at once. Like a layout class, I describe these settings with `parametersOn:`, so the editors of an `LmParameterFormBuilder` edit them.
+I am what a user can tune on a whole `LmGraph` besides its layout: the router drawing its edges (`routing`, named after each `LmRouter` subclass: #straight, #polyline), where its parallel edges meet their nodes (`parallelEnds`: #clipped, #shared, #spread), the `padding` around its top-level nodes, and the `edgeWeight` and `edgeMinimumLength` of all its edges at once. Like a layout class, I describe these settings with `parametersOn:`, so the editors of an `LmParameterFormBuilder` edit them.
+
+```
+   LmGraph                       LmGraphSettings            Graph row of the studio
+   +---------------------+       +------------------+       +------------------------+
+   | router  ------------+------>| routing          |<----->| Edge routing    [v]    |
+   |   parallelEnds -----+------>| parallelEnds     |<----->| Parallel edge ends [v] |
+   | padding ------------+------>| padding          |<----->| Padding         [0]    |
+   | edges (weight, min  |------>| edgeWeight,      |<----->| Edge weight     [1]    |
+   |  length, each)      |       | edgeMinimumLength|       | Edge min length [1]    |
+   +---------------------+       +------------------+       +------------------------+
+   a new router (routing:) copies loop and parallel-edge settings from the old one
+```
 
 ## Examples
 
@@ -92,6 +104,12 @@ LmGraphSettings class >> parametersOn: aBuilder [
 		choices: self routingNames;
 		help:
 			'How edges are drawn: straight between their nodes, as polylines through the bends a layout gives long edges (layered layouts), or as smooth curves through those bends (spline).'.
+	(aBuilder choice: #parallelEnds)
+		label: 'Parallel edge ends';
+		default: #clipped;
+		choices: #( #clipped #shared #spread );
+		help:
+			'Where edges joining the same two nodes meet their nodes: clipped (each bends through its own middle point, its ends close to the others), shared (all start at one point and end at one point, spread only in the middle) or spread (straight and side by side, each with its own ends).'.
 	(aBuilder number: #padding)
 		label: 'Padding';
 		default: 0;
@@ -176,6 +194,19 @@ LmGraphSettings >> padding: aNumber [
 ]
 
 { #category : 'accessing' }
+LmGraphSettings >> parallelEnds [
+	"Answer where the edges joining the same two nodes meet their nodes (see LmRouter>>parallelEnds:)."
+
+	^ graph router parallelEnds
+]
+
+{ #category : 'accessing' }
+LmGraphSettings >> parallelEnds: aSymbol [
+
+	graph router parallelEnds: aSymbol
+]
+
+{ #category : 'accessing' }
 LmGraphSettings >> routing [
 	"Answer the name of the router of my graph."
 
@@ -184,9 +215,12 @@ LmGraphSettings >> routing [
 
 { #category : 'accessing' }
 LmGraphSettings >> routing: aSymbol [
-	"Give my graph a new router of the class named aSymbol."
+	"Give my graph a new router of the class named aSymbol, which draws parallel edges and loops as the router it replaces."
 
-	graph router: (self class routerClassNamed: aSymbol) new
+	| router |
+	router := (self class routerClassNamed: aSymbol) new.
+	router copySettingsFrom: graph router.
+	graph router: router
 ]
 
 { #category : 'initialization' }

@@ -64,11 +64,31 @@ LmGraphSettingsTest >> testPaddingIsThePaddingOfTheGraph [
 ]
 
 { #category : 'tests' }
+LmGraphSettingsTest >> testParallelEnds [
+
+	settings parallelEnds: #spread.
+	self assert: graph router parallelEnds equals: #spread.
+	self assert: settings parallelEnds equals: #spread
+]
+
+{ #category : 'tests' }
 LmGraphSettingsTest >> testRoutingChoicesNameEveryRouter [
 
 	| choices |
 	choices := (LmGraphSettings parameterOf: #routing) choices.
 	self assert: choices asSet equals: #( #straight #polyline #spline ) asSet
+]
+
+{ #category : 'tests' }
+LmGraphSettingsTest >> testRoutingKeepsParallelEdgeSettings [
+
+	graph router
+		parallelEnds: #shared;
+		parallelSpacing: 20.
+	settings routing: #polyline.
+	self assert: graph router class equals: LmPolylineRouter.
+	self assert: graph router parallelEnds equals: #shared.
+	self assert: graph router parallelSpacing equals: 20
 ]
 
 { #category : 'tests' }

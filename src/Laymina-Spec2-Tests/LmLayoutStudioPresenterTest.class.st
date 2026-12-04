@@ -288,7 +288,7 @@ LmLayoutStudioPresenterTest >> testParametersTableStartsWithTheGraphRow [
 	self assert: graphRow labelText equals: 'Graph'.
 	self
 		assert: (graphRow nestedEditors collect: [ :each | each parameter selector ] as: Array)
-		equals: #( #routing #padding #edgeWeight #edgeMinimumLength )
+		equals: #( #routing #parallelEnds #padding #edgeWeight #edgeMinimumLength )
 ]
 
 { #category : 'tests - preview' }

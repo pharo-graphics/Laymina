@@ -1,11 +1,30 @@
 "
-I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node, growing with its rank (`loopSize`), and edges joining the same two nodes are fanned apart (`parallelSpacing`). A subclass routes a single edge in `pointsOf:in:`.
+I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node, growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
 
 ```
    loop (rank 1, 2):   +---+          parallel edges a -> b, fanned
                 [a]-+   |               ___
                  +------+          [a] /___\ [b]   parallelSpacing apart
    a subclass routes a single edge (pointsOf:in:)
+```
+
+Edges a -> b in the three styles of `parallelEnds:`:
+
+```
+   #clipped (default)      #shared                 #spread
+   +-------+               +-------+               +-------+
+   |   a   |               |   a   |               |   a   |
+   +-------+               +-------+               +-------+
+      |||                      *                     | | |
+     / | \                   / | \                   | | |
+     \ | /                   \ | /                   | | |
+      |||                      *                     | | |
+   +-------+               +-------+               +-------+
+   |   b   |               |   b   |               |   b   |
+   +-------+               +-------+               +-------+
+   bent apart in the       one start, one end,     straight, each with its
+   middle, ends close      bent apart (dot)        own ends; closer when
+                                                   the node is too narrow
 ```
 
 ## Examples
@@ -34,7 +53,8 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'loopSize',
-		'parallelSpacing'
+		'parallelSpacing',
+		'parallelEnds'
 	],
 	#category : 'Laymina-Routing',
 	#package : 'Laymina',
@@ -135,6 +155,15 @@ LmRouter >> clip: aRectangle toward: aPoint [
 	^ self clip: aRectangle from: aRectangle floatCenter toward: aPoint
 ]
 
+{ #category : 'copying' }
+LmRouter >> copySettingsFrom: aRouter [
+	"Draw loops and parallel edges as aRouter does."
+
+	loopSize := aRouter loopSize.
+	parallelSpacing := aRouter parallelSpacing.
+	parallelEnds := aRouter parallelEnds
+]
+
 { #category : 'testing' }
 LmRouter >> drawsCurves [
 	"Answer whether my routes are drawn as curves through their points rather than straight segments."
@@ -147,7 +176,8 @@ LmRouter >> initialize [
 
 	super initialize.
 	loopSize := 20.
-	parallelSpacing := 12
+	parallelSpacing := 12.
+	parallelEnds := #clipped
 ]
 
 { #category : 'private' }
@@ -180,6 +210,19 @@ LmRouter >> loopSize: aNumber [
 ]
 
 { #category : 'accessing' }
+LmRouter >> parallelEnds [
+
+	^ parallelEnds
+]
+
+{ #category : 'accessing' }
+LmRouter >> parallelEnds: aSymbol [
+	"Set where edges joining the same two nodes meet their nodes: #clipped (each bends through its own middle point and is clipped toward it, so the ends are close), #shared (they all start at one point and end at one point, spread only in the middle, as in dot) or #spread (each runs straight, parallelSpacing apart from the next, with its own ends)."
+
+	parallelEnds := aSymbol
+]
+
+{ #category : 'accessing' }
 LmRouter >> parallelSpacing [
 
 	^ parallelSpacing
@@ -199,6 +242,27 @@ LmRouter >> pointsOf: anEdge in: aResult [
 ]
 
 { #category : 'private' }
+LmRouter >> pointsOf: anEdge offset: aVector in: aResult [
+	"Answer the route of anEdge in a bundle of parallel edges, moved sideways by aVector."
+
+	| source target middle |
+	aVector isZero ifTrue: [ ^ self pointsOf: anEdge in: aResult ].
+	source := (aResult absoluteBoundsOf: anEdge source) floatCenter.
+	target := (aResult absoluteBoundsOf: anEdge target) floatCenter.
+	middle := source + target / 2 + aVector.
+	parallelEnds = #shared ifTrue: [
+		^ {
+			  (self sourcePointOf: anEdge toward: target in: aResult).
+			  middle.
+			  (self targetPointOf: anEdge toward: source in: aResult) } ].
+	parallelEnds = #spread ifTrue: [
+		^ {
+			  (self clip: (aResult absoluteBoundsOf: anEdge clippingSource) from: source + aVector toward: target + aVector).
+			  (self clip: (aResult absoluteBoundsOf: anEdge clippingTarget) from: target + aVector toward: source + aVector) } ].
+	^ self pointsOf: anEdge through: middle in: aResult
+]
+
+{ #category : 'private' }
 LmRouter >> pointsOf: anEdge through: aPoint in: aResult [
 	"Answer a route of anEdge bent at aPoint."
 
@@ -211,22 +275,19 @@ LmRouter >> pointsOf: anEdge through: aPoint in: aResult [
 { #category : 'private' }
 LmRouter >> route: aBundle into: aDictionary in: aResult [
 
-	| first sourceCenter targetCenter direction normal count |
+	| first direction normal count spacing |
 	aBundle size = 1 ifTrue: [ ^ aDictionary at: aBundle first put: (self pointsOf: aBundle first in: aResult) ].
 	first := aBundle first.
-	sourceCenter := (aResult absoluteBoundsOf: first source) floatCenter.
-	targetCenter := (aResult absoluteBoundsOf: first target) floatCenter.
-	direction := targetCenter - sourceCenter.
+	direction := (aResult absoluteBoundsOf: first target) floatCenter - (aResult absoluteBoundsOf: first source) floatCenter.
 	normal := direction isZero
 		          ifTrue: [ 0 @ 1 ]
 		          ifFalse: [ direction normal ].
 	count := aBundle size.
+	spacing := parallelEnds = #spread
+		           ifTrue: [ self spacingOf: aBundle across: normal in: aResult ]
+		           ifFalse: [ parallelSpacing ].
 	aBundle doWithIndex: [ :each :index |
-		| offset |
-		offset := index - 1 - (count - 1 / 2) * parallelSpacing.
-		aDictionary at: each put: (offset isZero
-			 ifTrue: [ self pointsOf: each in: aResult ]
-			 ifFalse: [ self pointsOf: each through: sourceCenter + targetCenter / 2 + (normal * offset) in: aResult ]) ]
+		aDictionary at: each put: (self pointsOf: each offset: normal * (index - 1 - (count - 1 / 2) * spacing) in: aResult) ]
 ]
 
 { #category : 'routing' }
@@ -250,6 +311,20 @@ LmRouter >> sourcePointOf: anEdge toward: aPoint in: aResult [
 		  clip: (aResult absoluteBoundsOf: anEdge clippingSource)
 		  from: (aResult absoluteBoundsOf: anEdge source) floatCenter
 		  toward: aPoint
+]
+
+{ #category : 'private' }
+LmRouter >> spacingOf: aBundle across: aNormal in: aResult [
+	"Answer the distance between the straight edges of aBundle: parallelSpacing, made smaller when the bundle would not fit across its narrower node."
+
+	| room |
+	room := {
+		        aBundle first source.
+		        aBundle first target } inject: Float infinity into: [ :min :each |
+			        | extent |
+			        extent := (aResult absoluteBoundsOf: each) extent.
+			        min min: aNormal x abs * extent x + (aNormal y abs * extent y) ].
+	^ parallelSpacing min: room / aBundle size
 ]
 
 { #category : 'private' }

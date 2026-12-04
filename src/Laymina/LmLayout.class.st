@@ -240,6 +240,31 @@ LmLayout class >> monticelloSample [
 		  yourself
 ]
 
+{ #category : 'private - samples' }
+LmLayout class >> multigraphEdges [
+	"Answer the messages between four parts of a system: requests and answers between the same two parts are parallel edges, a part sending to itself is a loop."
+
+	^ #( #( 'Client' 'Server' ) #( 'Client' 'Server' ) #( 'Client' 'Server' ) #( 'Server' 'Client' ) #( 'Server' 'Client' )
+	     #( 'Server' 'Cache' ) #( 'Server' 'Cache' ) #( 'Server' 'Database' ) #( 'Server' 'Database' ) #( 'Server' 'Database' )
+	     #( 'Database' 'Database' ) #( 'Cache' 'Cache' ) #( 'Cache' 'Cache' ) )
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> multigraphSample [
+	"Answer a sample of messages between four parts of a system: parallel edges, drawn side by side with their own ends, and loops."
+
+	^ self newSample
+		  name: 'Multigraph';
+		  description:
+			  'Messages between four parts of a system: parallel edges, drawn side by side (try the parallel edge ends of the graph), and loops.';
+		  edges: self multigraphEdges;
+		  nodeExtent: 70 @ 30;
+		  graphParameters: { (#router -> (LmStraightRouter new
+			    parallelEnds: #spread;
+			    yourself)) };
+		  yourself
+]
+
 { #category : 'describing' }
 LmLayout class >> namedLayoutClasses [
 	"Answer the layout classes a user can choose, those answering a layoutName, sorted by that name."

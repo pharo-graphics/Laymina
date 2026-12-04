@@ -161,6 +161,53 @@ LmRouterTest >> testParallelEdgesAreFannedApart [
 ]
 
 { #category : 'tests' }
+LmRouterTest >> testParallelEdgesShareTheirEnds [
+
+	| graph first second result |
+	graph := self graphWithTwoNodes.
+	graph router parallelEnds: #shared.
+	first := graph addEdgeFromModel: #a toModel: #b.
+	second := graph addEdgeFromModel: #a toModel: #b.
+	result := graph computeLayout.
+	self assert: (result routeOf: first) points first equals: (result routeOf: second) points first.
+	self assert: (result routeOf: first) points last equals: (result routeOf: second) points last.
+	self
+		assert: ((result routeOf: first) points second y - (result routeOf: second) points second y) abs
+		equals: LmRouter new parallelSpacing
+]
+
+{ #category : 'tests' }
+LmRouterTest >> testParallelEdgesSpreadTheirEnds [
+
+	| graph first second result firstPoints secondPoints |
+	graph := self graphWithTwoNodes.
+	graph nodes do: [ :each | each extent: 40 @ 40 ].
+	graph router parallelEnds: #spread.
+	first := graph addEdgeFromModel: #a toModel: #b.
+	second := graph addEdgeFromModel: #a toModel: #b.
+	result := graph computeLayout.
+	firstPoints := (result routeOf: first) points.
+	secondPoints := (result routeOf: second) points.
+	self assert: firstPoints size equals: 2.
+	self assert: firstPoints first y equals: firstPoints last y.
+	self assert: (firstPoints first y - secondPoints first y) abs equals: LmRouter new parallelSpacing
+]
+
+{ #category : 'tests' }
+LmRouterTest >> testParallelEdgesSpreadWithinASmallNode [
+
+	| graph edges result starts bounds |
+	graph := self graphWithTwoNodes.
+	graph router parallelEnds: #spread.
+	edges := (1 to: 3) collect: [ :each | graph addEdgeFromModel: #a toModel: #b ].
+	result := graph computeLayout.
+	starts := edges collect: [ :each | (result routeOf: each) points first ].
+	bounds := (result absoluteBoundsOf: (graph nodeFor: #a)) expandBy: 0.5.
+	self assert: (starts allSatisfy: [ :each | bounds containsPoint: each ]).
+	self assert: (starts collect: [ :each | each y ] as: Set) size equals: 3
+]
+
+{ #category : 'tests' }
 LmRouterTest >> testPolylineFollowsTheWaypointsOfTheLayout [
 	"The ends are clipped toward the waypoint, on the bottom side of each node."
 

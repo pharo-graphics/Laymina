@@ -155,6 +155,13 @@ LmCircleLayout class >> sampleMonticello [
 ]
 
 { #category : 'samples' }
+LmCircleLayout class >> sampleMultigraph [
+
+	<layoutSample>
+	^ self multigraphSample
+]
+
+{ #category : 'samples' }
 LmCircleLayout class >> sampleNestedBoxes [
 	<layoutSample>
 	^ self nestedSample
