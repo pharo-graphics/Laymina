@@ -14,8 +14,8 @@ LmSpeedCriterion instanceDefault
 Class {
 	#name : 'LmSpeedCriterion',
 	#superclass : 'LmBidCriterion',
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

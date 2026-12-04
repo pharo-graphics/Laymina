@@ -27,8 +27,8 @@ LmLayoutAdvisor exampleCollectionHierarchy
 Class {
 	#name : 'LmLayoutSelector',
 	#superclass : 'Object',
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

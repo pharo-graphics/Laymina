@@ -4,8 +4,8 @@ I check that an `LmLayoutBasket` ranks its bids with its ranking, keeps the orde
 Class {
 	#name : 'LmLayoutBasketTest',
 	#superclass : 'TestCase',
-	#category : 'Laymina-Tests',
-	#package : 'Laymina-Tests'
+	#category : 'Laymina-Advisor-Tests',
+	#package : 'Laymina-Advisor-Tests'
 }
 
 { #category : 'private' }

@@ -29,8 +29,8 @@ Class {
 	#instVars : [
 		'weights'
 	],
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

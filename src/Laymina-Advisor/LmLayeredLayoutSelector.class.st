@@ -10,8 +10,8 @@ LmLayeredLayoutSelector instanceDefault
 Class {
 	#name : 'LmLayeredLayoutSelector',
 	#superclass : 'LmLayoutSelector',
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

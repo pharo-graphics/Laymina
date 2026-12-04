@@ -1,8 +1,8 @@
 Class {
 	#name : 'LmAutomaticLayoutTest',
 	#superclass : 'TestCase',
-	#category : 'Laymina-Tests',
-	#package : 'Laymina-Tests'
+	#category : 'Laymina-Advisor-Tests',
+	#package : 'Laymina-Advisor-Tests'
 }
 
 { #category : 'private' }

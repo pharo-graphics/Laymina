@@ -10,8 +10,8 @@ LmStressLayoutSelector instanceDefault
 Class {
 	#name : 'LmStressLayoutSelector',
 	#superclass : 'LmLayoutSelector',
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

@@ -10,8 +10,8 @@ LmTreeLayoutSelector instanceDefault
 Class {
 	#name : 'LmTreeLayoutSelector',
 	#superclass : 'LmLayoutSelector',
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

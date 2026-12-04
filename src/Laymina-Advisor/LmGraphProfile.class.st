@@ -37,8 +37,8 @@ Class {
 		'backEdgeCount',
 		'layerSizes'
 	],
-	#category : 'Laymina-Advisor',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Advisor',
+	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
 

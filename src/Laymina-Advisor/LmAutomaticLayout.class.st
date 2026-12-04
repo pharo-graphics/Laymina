@@ -38,8 +38,8 @@ Class {
 	#instVars : [
 		'advisor'
 	],
-	#category : 'Laymina-Layouts',
-	#package : 'Laymina',
+	#category : 'Laymina-Advisor-Layouts',
+	#package : 'Laymina-Advisor',
 	#tag : 'Layouts'
 }
 

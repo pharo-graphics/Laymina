@@ -4,8 +4,8 @@ I check the facts an `LmGraphProfile` measures on small graphs whose answer is k
 Class {
 	#name : 'LmGraphProfileTest',
 	#superclass : 'TestCase',
-	#category : 'Laymina-Tests',
-	#package : 'Laymina-Tests'
+	#category : 'Laymina-Advisor-Tests',
+	#package : 'Laymina-Advisor-Tests'
 }
 
 { #category : 'private' }

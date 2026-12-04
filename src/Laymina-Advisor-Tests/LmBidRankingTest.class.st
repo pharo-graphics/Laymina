@@ -4,8 +4,8 @@ I check the values that the criteria give to bids and how an `LmBidRanking` weig
 Class {
 	#name : 'LmBidRankingTest',
 	#superclass : 'TestCase',
-	#category : 'Laymina-Tests',
-	#package : 'Laymina-Tests'
+	#category : 'Laymina-Advisor-Tests',
+	#package : 'Laymina-Advisor-Tests'
 }
 
 { #category : 'private' }
