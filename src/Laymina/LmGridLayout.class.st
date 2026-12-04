@@ -49,6 +49,10 @@ Costs: two passes over the nodes, linear.
 ## Invariants and Assumptions
 
 - Cells never overlap; two neighbor columns are exactly `horizontalGap` apart, two neighbor rows exactly `verticalGap`.
+
+## Order
+
+Cells are filled row by row in my `order`: `#given` (the order of the nodes, the default), `#degree` (most neighbors first), `#area` (largest first) or `#name` (printed models, alphabetically); ties keep the given order. `sortBlock:`, a block on two models, wins over the order; it is not a parameter, a block cannot be edited in a form.
 "
 Class {
 	#name : 'LmGridLayout',
@@ -59,7 +63,9 @@ Class {
 		'horizontalAlignment',
 		'verticalAlignment',
 		'horizontalGap',
-		'verticalGap'
+		'verticalGap',
+		'order',
+		'sortBlock'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -123,6 +129,12 @@ LmGridLayout class >> parametersOn: aBuilder [
 		label: 'Square';
 		default: true;
 		help: 'Choose as many columns as rows (the ceiling of the square root of the node count).'.
+	(aBuilder choice: #order)
+		label: 'Order';
+		choices: #( #given #degree #area #name );
+		default: #given;
+		help:
+			'In which order the cells are filled: as the nodes were given, most neighbors first, largest first, or by name. A sort block set in code wins.'.
 	(aBuilder choice: #horizontalAlignment)
 		label: 'Horizontal alignment';
 		choices: #( #start #center #end );
@@ -222,13 +234,26 @@ LmGridLayout >> isSquare: aBoolean [
 	isSquare := aBoolean
 ]
 
+{ #category : 'accessing' }
+LmGridLayout >> order [
+
+	^ order ifNil: [ #given ]
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> order: aSymbol [
+	"Fill the cells in this order: #given (the order of the nodes), #degree (most neighbors first), #area (largest first) or #name (the printed models, alphabetically). A sort block, when set, wins."
+
+	order := aSymbol
+]
+
 { #category : 'placing' }
 LmGridLayout >> place: aLevel [
-	"Put each node in its cell, aligned as horizontalAlignment and verticalAlignment say."
+	"Put each node in its cell, in my order, aligned as horizontalAlignment and verticalAlignment say."
 
 	| placement nodes columnCount widths heights lefts tops |
 	placement := LmPlacement on: aLevel.
-	nodes := aLevel nodes.
+	nodes := self sortedNodesOf: aLevel.
 	columnCount := self columnCountFor: nodes size.
 	widths := Array new: columnCount withAll: 0.
 	heights := Array new: (nodes size / columnCount) ceiling withAll: 0.
@@ -249,6 +274,38 @@ LmGridLayout >> place: aLevel [
 		placement at: each put: (lefts at: column) + (self offsetOf: extent x in: (widths at: column) aligned: horizontalAlignment)
 			@ ((tops at: row) + (self offsetOf: extent y in: (heights at: row) aligned: verticalAlignment)) ].
 	^ placement
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> sortBlock [
+
+	^ sortBlock
+]
+
+{ #category : 'accessing' }
+LmGridLayout >> sortBlock: aBlock [
+	"Fill the cells in the order aBlock gives on two models (true when the first comes first), instead of my order."
+
+	sortBlock := aBlock
+]
+
+{ #category : 'private' }
+LmGridLayout >> sortedNodesOf: aLevel [
+	"Answer the nodes of aLevel in the order their cells are filled; ties keep the order of the level."
+
+	| nodes key |
+	nodes := aLevel nodes asArray.
+	sortBlock ifNotNil: [ ^ nodes sort: [ :a :b | sortBlock value: a model value: b model ] ].
+	key := self order = #degree
+		       ifTrue: [ [ :each | (aLevel neighborsOf: each) size negated ] ]
+		       ifFalse: [
+			       self order = #area
+				       ifTrue: [ [ :each | (aLevel extentOf: each) x * (aLevel extentOf: each) y negated ] ]
+				       ifFalse: [
+					       self order = #name
+						       ifTrue: [ [ :each | each model printString ] ]
+						       ifFalse: [ ^ nodes ] ] ].
+	^ nodes sort: [ :a :b | (key value: a) <= (key value: b) ]
 ]
 
 { #category : 'private' }

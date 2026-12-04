@@ -35,6 +35,24 @@ LmGridLayoutTest >> resultOf: aLayout count: anInteger [
 	^ graph computeLayout
 ]
 
+{ #category : 'tests - order' }
+LmGridLayoutTest >> rowOrderWith: aLayout [
+	"Lay out #b, #c (40 @ 40, two neighbors) and #a (10 @ 10) in one row; answer the models from left to right."
+
+	| graph result |
+	graph := LmGraph new.
+	graph addNode: #b extent: 20 @ 20.
+	graph addNode: #c extent: 40 @ 40.
+	graph addNode: #a extent: 10 @ 10.
+	graph addEdgeFromModel: #c toModel: #b.
+	graph addEdgeFromModel: #c toModel: #a.
+	graph layout: (aLayout
+		 columns: 3;
+		 yourself).
+	result := graph computeLayout.
+	^ #( #a #b #c ) asSortedCollection: [ :x :y | (result boundsOfModel: x) left <= (result boundsOfModel: y) left ]
+]
+
 { #category : 'tests' }
 LmGridLayoutTest >> testColumnCountNeverExceedsNodeCount [
 
@@ -111,6 +129,54 @@ LmGridLayoutTest >> testHorizontalAndVerticalGapsAreSeparate [
 LmGridLayoutTest >> testNodesAreCenteredInTheirCellByDefault [
 
 	self assert: (self boundsIn: LmGridLayout new) origin equals: 15 @ 55
+]
+
+{ #category : 'tests - order' }
+LmGridLayoutTest >> testOrderByArea [
+
+	self
+		assert: (self rowOrderWith: (LmGridLayout new
+			  order: #area;
+			  yourself)) asArray
+		equals: #( #c #b #a )
+]
+
+{ #category : 'tests - order' }
+LmGridLayoutTest >> testOrderByDegree [
+
+	self
+		assert: (self rowOrderWith: (LmGridLayout new
+			  order: #degree;
+			  yourself)) first
+		equals: #c
+]
+
+{ #category : 'tests - order' }
+LmGridLayoutTest >> testOrderByName [
+
+	self
+		assert: (self rowOrderWith: (LmGridLayout new
+			  order: #name;
+			  yourself)) asArray
+		equals: #( #a #b #c )
+]
+
+{ #category : 'tests - order' }
+LmGridLayoutTest >> testOrderIsGivenByDefault [
+
+	self assert: LmGridLayout new order equals: #given.
+	self assert: (self rowOrderWith: LmGridLayout new) asArray equals: #( #b #c #a )
+]
+
+{ #category : 'tests - order' }
+LmGridLayoutTest >> testSortBlockWinsOverTheOrder [
+
+	self
+		assert: (self rowOrderWith: (LmGridLayout new
+			  order: #name;
+			  sortBlock: [ :x :y | x >= y ];
+			  yourself)) asArray
+		equals: #( #c #b #a )
 ]
 
 { #category : 'tests' }
