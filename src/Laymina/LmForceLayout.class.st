@@ -249,6 +249,18 @@ LmForceLayout class >> sampleTwoClusters [
 	^ self twoClustersSample
 ]
 
+{ #category : 'samples' }
+LmForceLayout class >> sampleTwoClustersOrthogonal [
+
+	<layoutSample>
+	^ self twoClustersSample
+		  name: 'Two clusters, orthogonal edges';
+		  description:
+			  'The two clusters with orthogonal edges that go around the nodes in their way: each edge leaves its node through the middle of a side and keeps a margin from the other nodes.';
+		  graphParameters: { (#router -> LmOrthoRouter new) };
+		  yourself
+]
+
 { #category : 'simulating' }
 LmForceLayout >> addBoundaryForcesTo: aDictionary at: aDictionaryOfCenters in: aLevel [
 	"Hook of the simulation: add to the force of each node of aLevel (aDictionary) the force keeping it in my area, given the current centers. I have no boundary."

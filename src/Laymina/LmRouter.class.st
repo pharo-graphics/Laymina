@@ -188,6 +188,13 @@ LmRouter >> initialize [
 ]
 
 { #category : 'private' }
+LmRouter >> is: aPoint between: aStart and: anEnd [
+	"Answer whether aPoint lies on the same horizontal or vertical line as aStart and anEnd, so that it is no corner of a route going from aStart to anEnd through it."
+
+	^ (aStart x = aPoint x and: [ aPoint x = anEnd x ]) or: [ aStart y = aPoint y and: [ aPoint y = anEnd y ] ]
+]
+
+{ #category : 'private' }
 LmRouter >> is: aPoint within: aRectangle [
 	"Answer whether aPoint lies in aRectangle or on its border. Points are not magnitudes, so between:and: does not apply."
 
@@ -366,4 +373,17 @@ LmRouter >> waypointsOf: anEdge outsideItsContainersIn: aResult [
 		bounds := aResult absoluteBoundsOf: anEdge clippingTarget.
 		[ hints isNotEmpty and: [ self is: hints last within: bounds ] ] whileTrue: [ hints removeLast ] ].
 	^ hints asArray
+]
+
+{ #category : 'private' }
+LmRouter >> withoutStraightPoints: aCollection [
+	"Answer the points of aCollection without repeated points and without those in the middle of a straight line, which are no corners."
+
+	| points |
+	points := OrderedCollection new.
+	aCollection do: [ :each |
+		(points isNotEmpty and: [ points last = each ]) ifFalse: [
+			(points size >= 2 and: [ self is: points last between: (points at: points size - 1) and: each ]) ifTrue: [ points removeLast ].
+			points add: each ] ].
+	^ points asArray
 ]

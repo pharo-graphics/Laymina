@@ -45,6 +45,21 @@ LmRouterTest >> is: aPoint onBorderOf: aRectangle [
 	^ ((aRectangle expandBy: 0.01) containsPoint: aPoint) and: [ ((aRectangle insetBy: 0.01) containsPoint: aPoint) not ]
 ]
 
+{ #category : 'tests - ortho' }
+LmRouterTest >> lineGraphRoutedBy: aRouter [
+	"Answer a graph with the nodes a, b and c in a row, 60 apart, and an edge from a to c."
+
+	| graph |
+	graph := LmGraph new.
+	graph layout: (LmHorizontalLineLayout new
+		 gap: 60;
+		 yourself).
+	graph router: aRouter.
+	graph nodes: #( #a #b #c ) extent: [ :each | 30 @ 20 ].
+	graph addEdgeFromModel: #a toModel: #c.
+	^ graph
+]
+
 { #category : 'tests' }
 LmRouterTest >> testClipFromAPointLeavesTheRectangleOnItsLine [
 
@@ -235,6 +250,60 @@ LmRouterTest >> testOnlyTheSplineRouterDrawsCurves [
 	self deny: LmStraightRouter new drawsCurves.
 	self deny: LmPolylineRouter new drawsCurves.
 	self assert: LmSplineRouter new drawsCurves
+]
+
+{ #category : 'tests - ortho' }
+LmRouterTest >> testOrthoRouteBetweenFreeNodesIsStraight [
+
+	| graph result points |
+	graph := self lineGraphRoutedBy: LmOrthoRouter new.
+	graph addEdgeFromModel: #a toModel: #b.
+	result := graph computeLayout.
+	points := result absolutePointsOf: graph edges last.
+	self assert: points equals: {
+		(30 @ 10).
+		(90 @ 10) }
+]
+
+{ #category : 'tests - ortho' }
+LmRouterTest >> testOrthoRouteEntersItsTargetThroughASide [
+
+	| graph result points c |
+	graph := self lineGraphRoutedBy: LmOrthoRouter new.
+	result := graph computeLayout.
+	points := result absolutePointsOf: graph edges first.
+	c := result absoluteBoundsOf: (graph nodeFor: #c).
+	self assert: points last equals: c bottomCenter.
+	self assert: (points at: points size - 1) x equals: points last x
+]
+
+{ #category : 'tests - ortho' }
+LmRouterTest >> testOrthoRouteGoesAroundANode [
+
+	| graph result points b |
+	graph := self lineGraphRoutedBy: LmOrthoRouter new.
+	result := graph computeLayout.
+	points := result absolutePointsOf: graph edges first.
+	b := result absoluteBoundsOf: (graph nodeFor: #b).
+	self assertOrthogonal: points.
+	self assert: points size equals: 4.
+	points overlappingPairsDo: [ :first :second |
+		self deny: ((b insetBy: 1) intersects: (Rectangle encompassing: {
+			  first.
+			  second })) ]
+]
+
+{ #category : 'tests - ortho' }
+LmRouterTest >> testOrthoRouteKeepsItsMarginFromNodes [
+
+	| graph result points b |
+	graph := self lineGraphRoutedBy: (LmOrthoRouter new
+		          margin: 25;
+		          yourself).
+	result := graph computeLayout.
+	points := result absolutePointsOf: graph edges first.
+	b := result absoluteBoundsOf: (graph nodeFor: #b).
+	self assert: (points detectMax: [ :each | each y ]) y equals: b bottom + 25
 ]
 
 { #category : 'tests' }

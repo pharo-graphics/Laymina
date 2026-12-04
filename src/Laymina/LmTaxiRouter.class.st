@@ -20,7 +20,7 @@ LmTaxiRouter exampleOrgChart
 
 ## Design Rationale
 
-- **A first step toward orthogonal routing (E17).** I do not avoid nodes: I rely on the layout putting nodes in levels, so that the space between two levels is free. A general orthogonal router, searching paths around nodes, is planned separately.
+- **A first step toward orthogonal routing (E17).** I do not avoid nodes: I rely on the layout putting nodes in levels, so that the space between two levels is free. `LmOrthoRouter` searches routes around the nodes, for any layout.
 - **The axis of `LmLinkRouter`.** `#auto` takes the axis the edges mostly follow; a radial drawing has none, so I route it vertically (`axisFor:in:`).
 - **Edges of the same parent share their trunk and their bar**, since they turn at the same height: the drawing reads as one fork per parent.
 - Corners on a straight line and repeated points are dropped (`withoutStraightPoints:`), so a child right below its parent gets a straight edge and `LmLayoutMetrics` counts only real bends.
@@ -98,13 +98,6 @@ LmTaxiRouter >> elbowFrom: aPoint to: anotherPoint [
 ]
 
 { #category : 'private' }
-LmTaxiRouter >> is: aPoint between: aStart and: anEnd [
-	"Answer whether aPoint lies on the same horizontal or vertical line as aStart and anEnd, so that it is no corner of a route going from aStart to anEnd through it."
-
-	^ (aStart x = aPoint x and: [ aPoint x = anEnd x ]) or: [ aStart y = aPoint y and: [ aPoint y = anEnd y ] ]
-]
-
-{ #category : 'private' }
 LmTaxiRouter >> pointsOf: anEdge offset: aVector in: aResult [
 	"Answer the orthogonal route of anEdge, moved sideways by aVector when other edges join the same nodes: it leaves its source along my axis, goes through the waypoints of the layout, turning halfway between two of them, and reaches its target along my axis."
 
@@ -131,17 +124,4 @@ LmTaxiRouter >> pointsOf: anEdge offset: aVector in: aResult [
 			addAll: (self elbowFrom: from to: to);
 			add: to ].
 	^ self withoutStraightPoints: points
-]
-
-{ #category : 'private' }
-LmTaxiRouter >> withoutStraightPoints: aCollection [
-	"Answer the points of aCollection without repeated points and without those in the middle of a straight line, which are no corners."
-
-	| points |
-	points := OrderedCollection new.
-	aCollection do: [ :each |
-		(points isNotEmpty and: [ points last = each ]) ifFalse: [
-			(points size >= 2 and: [ self is: points last between: (points at: points size - 1) and: each ]) ifTrue: [ points removeLast ].
-			points add: each ] ].
-	^ points asArray
 ]
