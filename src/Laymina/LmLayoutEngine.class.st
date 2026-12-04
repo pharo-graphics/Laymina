@@ -217,5 +217,6 @@ LmLayoutEngine >> routeEdges [
 		result setRoute:
 			((LmEdgeRoute edge: each points: ((points at: each) collect: [ :point | point - origin ]) container: container)
 				 curved: graph router drawsCurves;
+				 bezier: graph router drawsBezierCurves;
 				 yourself) ]
 ]

@@ -138,6 +138,18 @@ LmForestLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmForestLayout class >> sampleCurvedLinks [
+
+	<layoutSample>
+	^ self smallTreeSample
+		  name: 'Small tree, curved links';
+		  description:
+			  'The small tree with S-shaped links from each parent to its children, which leave and reach the nodes along the direction of the tree.';
+		  graphParameters: { (#router -> LmLinkRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmForestLayout class >> sampleLargeTree [
 
 	<layoutSample>

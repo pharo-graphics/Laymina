@@ -132,6 +132,20 @@ LmLayoutMetricsTest >> testHiddenEdgesAreNotMeasured [
 ]
 
 { #category : 'tests' }
+LmLayoutMetricsTest >> testLinksOfATreeHaveNoBend [
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c ) extent: [ :each | 20 @ 10 ].
+	graph
+		addEdgeFromModel: #a toModel: #b;
+		addEdgeFromModel: #a toModel: #c.
+	graph layout: LmTreeLayout new.
+	graph router: LmLinkRouter new.
+	self assert: (LmLayoutMetrics of: graph computeLayout) bends equals: 0
+]
+
+{ #category : 'tests' }
 LmLayoutMetricsTest >> testRoutesInANodeAreMeasuredInGraphCoordinates [
 
 	| graph box result |

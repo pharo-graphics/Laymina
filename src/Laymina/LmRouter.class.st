@@ -165,6 +165,13 @@ LmRouter >> copySettingsFrom: aRouter [
 ]
 
 { #category : 'testing' }
+LmRouter >> drawsBezierCurves [
+	"Answer whether the points of my routes are the control points of cubic Bezier segments (LmEdgeRoute>>bezier:) rather than points a curve or a polyline goes through."
+
+	^ false
+]
+
+{ #category : 'testing' }
 LmRouter >> drawsCurves [
 	"Answer whether my routes are drawn as curves through their points rather than straight segments."
 

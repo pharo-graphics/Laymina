@@ -164,6 +164,16 @@ LmLayoutMetrics >> lengthOf: aRoute [
 	^ length
 ]
 
+{ #category : 'private - measuring' }
+LmLayoutMetrics >> pointsOf: aRoute in: aResult [
+	"Answer the absolute points of aRoute that its drawing goes through: all of them, or only the ends of its curves when they are control points of Bezier curves, whose other points do not lie on the drawing."
+
+	| points |
+	points := aResult absolutePointsOf: aRoute edge.
+	aRoute isBezier ifFalse: [ ^ points ].
+	^ (1 to: points size by: 3) collect: [ :index | points at: index ]
+]
+
 { #category : 'printing' }
 LmLayoutMetrics >> print: anInteger of: aString on: aStream [
 	"Print anInteger followed by aString, in the plural unless anInteger is 1."
@@ -211,7 +221,7 @@ LmLayoutMetrics >> setResult: aResult [
 
 	| routes |
 	routes := OrderedCollection new.
-	aResult routesDo: [ :each | routes add: (aResult absolutePointsOf: each edge) ].
+	aResult routesDo: [ :each | routes add: (self pointsOf: each in: aResult) ].
 	edgeLength := routes inject: 0 into: [ :sum :each | sum + (self lengthOf: each) ].
 	bends := routes inject: 0 into: [ :sum :each | sum + (self bendsOf: each) ].
 	crossings := self crossingsOf: routes.

@@ -20,7 +20,15 @@ LmEdgeRoute instanceAcrossPackages
 ## Design Rationale
 
 - Using the coordinates of the common container lets a toolkit put the edge element inside that container's element, so it moves with it.
-- v1 routes are polylines; curved segments are planned for a spline router.
+- I am drawn as straight segments, or as a curve when `curved:` is true: through my points (Catmull-Rom tangents, `LmSplineRouter`), or, when `bezier:` is true too, with my points as the control points of cubic Bezier segments sharing their ends (`LmLinkRouter`).
+
+```
+   curved through the points          Bezier control points (4 for one segment)
+   *.                                  start *        * c1
+     '-.       .-*                            \_      :
+         '-*-'                                 '-.__:__   * c2
+   every point is on the curve                         '--> * end
+```
 - I answer `endDirection`, the unit vector along my last segment of some length, so that a toolkit can draw an arrowhead at my target without knowing how I was routed (`LmBlocGraphBuilder>>placeArrowhead:of:along:`). A route whose points are all the same answers 0 @ 0, and gets no arrowhead.
 
 ## Usage
@@ -34,7 +42,8 @@ Class {
 		'edge',
 		'points',
 		'container',
-		'curved'
+		'curved',
+		'bezier'
 	],
 	#category : 'Laymina-Result',
 	#package : 'Laymina',
@@ -56,6 +65,13 @@ LmEdgeRoute class >> instanceAcrossPackages [
 	| graph |
 	graph := LmGraph instanceNestedPackages.
 	^ graph computeLayout routeOf: graph edges first
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> bezier: aBoolean [
+	"Take my points as the control points of cubic Bezier segments, the last point of one being the first of the next (first, two control points, end, two control points, end...), instead of points my curve goes through."
+
+	bezier := aBoolean
 ]
 
 { #category : 'accessing' }
@@ -81,8 +97,9 @@ LmEdgeRoute >> curved: aBoolean [
 
 { #category : 'accessing' }
 LmEdgeRoute >> curves [
-	"Answer the cubic Bezier segments of my curve, one per pair of consecutive points, each as its four control points. Tangents are those of a Catmull-Rom spline: at a point, parallel to the line joining its two neighbors, so the curve goes through every point and turns smoothly there; at my ends, along my first and last segments."
+	"Answer the cubic Bezier segments of my curve, each as its four control points. When I am a Bezier route, they are my points taken four by four, sharing their ends. Otherwise there is one per pair of consecutive points, with the tangents of a Catmull-Rom spline: at a point, parallel to the line joining its two neighbors, so the curve goes through every point and turns smoothly there; at my ends, along my first and last segments."
 
+	self isBezier ifTrue: [ ^ (1 to: points size - 3 by: 3) collect: [ :index | points copyFrom: index to: index + 3 ] ].
 	^ (1 to: points size - 1) collect: [ :index |
 		  | previous start end next |
 		  start := points at: index.
@@ -133,6 +150,12 @@ LmEdgeRoute >> endDirection [
 LmEdgeRoute >> endPoint [
 
 	^ points last
+]
+
+{ #category : 'testing' }
+LmEdgeRoute >> isBezier [
+
+	^ bezier ifNil: [ false ]
 ]
 
 { #category : 'testing' }

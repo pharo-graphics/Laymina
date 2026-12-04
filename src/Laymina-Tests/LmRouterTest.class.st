@@ -116,6 +116,91 @@ LmRouterTest >> testHeadContainerWithTheStraightAndPolylineRouters [
 			self assert: (self is: (result absolutePointsOf: edge) last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #x))) ]
 ]
 
+{ #category : 'tests - link' }
+LmRouterTest >> testLinkRouteFollowsALeftToRightTree [
+
+	| graph result points sourceBounds targetBounds |
+	graph := self treeGraphOrientedBy: #leftRight.
+	result := graph computeLayout.
+	points := result absolutePointsOf: graph edges last.
+	sourceBounds := result absoluteBoundsOf: (graph nodeFor: #a).
+	targetBounds := result absoluteBoundsOf: (graph nodeFor: #c).
+	self assert: points first equals: sourceBounds right @ sourceBounds center y.
+	self assert: points last equals: targetBounds left @ targetBounds center y.
+	self assert: points second y equals: points first y.
+	self assert: points third y equals: points last y
+]
+
+{ #category : 'tests - link' }
+LmRouterTest >> testLinkRouteIsAnSCurveFromParentToChild [
+
+	| graph result route sourceBounds targetBounds middle |
+	graph := self treeGraphOrientedBy: #topDown.
+	result := graph computeLayout.
+	route := result routeOf: graph edges last.
+	sourceBounds := result absoluteBoundsOf: (graph nodeFor: #a).
+	targetBounds := result absoluteBoundsOf: (graph nodeFor: #c).
+	middle := sourceBounds bottom + targetBounds top / 2.
+	self assert: route isCurved.
+	self assert: route isBezier.
+	self assert: (result absolutePointsOf: graph edges last) equals: {
+		(sourceBounds center x @ sourceBounds bottom).
+		(sourceBounds center x @ middle).
+		(targetBounds center x @ middle).
+		(targetBounds center x @ targetBounds top) }
+]
+
+{ #category : 'tests - link' }
+LmRouterTest >> testLinkRouteOfALoopIsRound [
+
+	| graph edge route |
+	graph := self treeGraphOrientedBy: #topDown.
+	edge := graph addEdgeFromModel: #b toModel: #b.
+	route := graph computeLayout routeOf: edge.
+	self assert: route points size equals: 4.
+	self assert: route curves size equals: 1
+]
+
+{ #category : 'tests - link' }
+LmRouterTest >> testLinkRouteOfARadialTreeLeavesItsNodesAlongTheRadius [
+
+	| graph result center |
+	graph := self treeGraphOrientedBy: #topDown.
+	#( #d #e #f ) do: [ :each |
+		graph addNode: each extent: 20 @ 10.
+		graph addEdgeFromModel: #b toModel: each ].
+	graph layout: LmRadialTreeLayout new.
+	graph router orientation: #radial.
+	result := graph computeLayout.
+	center := (result absoluteBoundsOf: (graph nodeFor: #a)) floatCenter.
+	graph edges reject: [ :each | each source model = #a ] thenDo: [ :each |
+		| points |
+		points := result absolutePointsOf: each.
+		self assert: (points second - points first crossProduct: points first - center) abs < 0.001.
+		self assert: (points third - points last crossProduct: points last - center) abs < 0.001 ]
+]
+
+{ #category : 'tests - link' }
+LmRouterTest >> testLinkRouterIsRadialForARadialTree [
+
+	| graph |
+	graph := self treeGraphOrientedBy: #topDown.
+	graph layout: LmRadialTreeLayout new.
+	self assert: (graph router axisOf: graph edges in: graph computeLayout) equals: #radial
+]
+
+{ #category : 'tests - link' }
+LmRouterTest >> testLinkRoutesOfParallelEdgesAreApart [
+
+	| graph first second result |
+	graph := self treeGraphOrientedBy: #topDown.
+	first := graph edges first.
+	second := graph addEdgeFromModel: #a toModel: #b.
+	result := graph computeLayout.
+	self assert: (result routeOf: second) points size equals: 4.
+	self deny: (result routeOf: first) points first equals: (result routeOf: second) points first
+]
+
 { #category : 'tests' }
 LmRouterTest >> testLoopsGoAroundTheRightSideAndGrow [
 
@@ -276,4 +361,20 @@ LmRouterTest >> testTailContainerStartsTheEdgeAtTheContainerBorder [
 	points := result absolutePointsOf: edge.
 	self assert: (self is: points first onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #x))).
 	self assert: (self is: points last onBorderOf: (result absoluteBoundsOf: (graph nodeFor: #a)))
+]
+
+{ #category : 'tests - link' }
+LmRouterTest >> treeGraphOrientedBy: aSymbol [
+
+	| graph |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c ) extent: [ :each | 20 @ 10 ].
+	graph
+		addEdgeFromModel: #a toModel: #b;
+		addEdgeFromModel: #a toModel: #c.
+	graph layout: (LmTreeLayout new
+		 orientation: aSymbol;
+		 yourself).
+	graph router: LmLinkRouter new.
+	^ graph
 ]

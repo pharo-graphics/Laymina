@@ -523,6 +523,13 @@ LmLayout >> effectiveLayoutFor: aContainer [
 	^ self
 ]
 
+{ #category : 'testing' }
+LmLayout >> isRadial [
+	"Answer whether I put the nodes on circles around a root, so that their edges go along the rays from that root (LmLinkRouter)."
+
+	^ false
+]
+
 { #category : 'private' }
 LmLayout >> offsetOf: aSize in: aRoom aligned: aSymbol [
 	"Answer where something of aSize starts in aRoom when aligned at its #start, #center or #end."

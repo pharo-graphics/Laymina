@@ -258,6 +258,12 @@ LmRadialTreeLayout >> innerReachOf: aCollection in: aLevel angles: anAngleDictio
 	^ aCollection inject: 0 into: [ :max :each | max max: (self half: (aLevel extentOf: each) along: (anAngleDictionary at: each)) ]
 ]
 
+{ #category : 'testing' }
+LmRadialTreeLayout >> isRadial [
+
+	^ true
+]
+
 { #category : 'private' }
 LmRadialTreeLayout >> leafAnglesOf: aForest [
 	"Answer an IdentityDictionary with the angle of each leaf. A leaf needs, along the ring, its extent projected on the tangent at its angle plus nodeGap: a wide node needs its width where it lies side by side with its neighbors (top and bottom) and only its height where they are stacked (left and right). Since that room depends on the angle, three passes start from equal angles and give each step between two leaves the mean of their needs, scaled to the full circle."
