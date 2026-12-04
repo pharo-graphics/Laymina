@@ -36,6 +36,17 @@ LmOverlapRemovalLayoutTest >> resultOf: aLayout [
 	^ graph computeLayout
 ]
 
+{ #category : 'private' }
+LmOverlapRemovalLayoutTest >> sparseGrid [
+	"A grid whose cells are 100 apart."
+
+	^ LmGridLayout new
+		  columns: 3;
+		  horizontalGap: 100;
+		  verticalGap: 100;
+		  yourself
+]
+
 { #category : 'tests' }
 LmOverlapRemovalLayoutTest >> testAPlacementWithoutOverlapIsUnchanged [
 
@@ -45,6 +56,53 @@ LmOverlapRemovalLayoutTest >> testAPlacementWithoutOverlapIsUnchanged [
 		           layout: LmGridLayout new;
 		           yourself)).
 	self assert: after equals: before
+]
+
+{ #category : 'tests' }
+LmOverlapRemovalLayoutTest >> testCompactionClosesEmptySpace [
+	"A sparse grid, its cells 100 apart, becomes a grid whose cells are gap apart."
+
+	| boxes |
+	boxes := self boundsIn: (self resultOf: (LmOverlapRemovalLayout new
+		           layout: self sparseGrid;
+		           gap: 10;
+		           compacts: true;
+		           yourself)).
+	self assert: boxes second left - boxes first right equals: 10.
+	self assert: boxes third left - boxes second right equals: 10.
+	self assert: boxes fourth top - boxes first bottom equals: 10.
+	self assert: boxes fourth left equals: boxes first left
+]
+
+{ #category : 'tests' }
+LmOverlapRemovalLayoutTest >> testCompactionKeepsTheGap [
+
+	| boxes |
+	boxes := self boundsIn: (self resultOf: (LmOverlapRemovalLayout new
+		           layout: self crowdedGrid;
+		           gap: 10;
+		           compacts: true;
+		           yourself)).
+	1 to: boxes size do: [ :i |
+	i + 1 to: boxes size do: [ :j | self deny: (((boxes at: i) expandBy: 4.9) intersects: (boxes at: j)) ] ]
+]
+
+{ #category : 'tests' }
+LmOverlapRemovalLayoutTest >> testCompactionKeepsTheOrderOfNeighbors [
+	"Of two nodes facing each other along an axis, the one before stays before."
+
+	| before after |
+	before := self boundsIn: (self resultOf: self sparseGrid).
+	after := self boundsIn: (self resultOf: (LmOverlapRemovalLayout new
+		           layout: self sparseGrid;
+		           compacts: true;
+		           yourself)).
+	1 to: before size do: [ :i |
+		1 to: before size do: [ :j |
+			((before at: i) top = (before at: j) top and: [ (before at: i) left < (before at: j) left ]) ifTrue: [
+				self assert: (after at: i) left < (after at: j) left ].
+			((before at: i) left = (before at: j) left and: [ (before at: i) top < (before at: j) top ]) ifTrue: [
+				self assert: (after at: i) top < (after at: j) top ] ] ]
 ]
 
 { #category : 'tests' }
@@ -93,4 +151,15 @@ LmOverlapRemovalLayoutTest >> testTheLayoutAloneOverlaps [
 	| boxes |
 	boxes := self boundsIn: (self resultOf: self crowdedGrid).
 	self assert: (boxes first intersects: boxes second)
+]
+
+{ #category : 'tests' }
+LmOverlapRemovalLayoutTest >> testWithoutCompactionEmptySpaceStays [
+
+	| before after |
+	before := self boundsIn: (self resultOf: self sparseGrid).
+	after := self boundsIn: (self resultOf: (LmOverlapRemovalLayout new
+		           layout: self sparseGrid;
+		           yourself)).
+	self assert: after equals: before
 ]
