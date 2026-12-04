@@ -205,7 +205,7 @@ LmLayoutEngine >> originOf: aNode in: aPlacement container: aContainer [
 
 { #category : 'private' }
 LmLayoutEngine >> routeEdges [
-	"Ask the router of the graph for the absolute points of every shown edge, then store each route in the coordinates of the deepest container holding both ends."
+	"Ask the router of the graph for the absolute points of every shown edge, then store each route in the coordinates of the deepest container holding both ends, curved when the router draws curves."
 
 	| shown points |
 	shown := graph edges reject: [ :each | hiddenEdges includes: each ].
@@ -214,5 +214,8 @@ LmLayoutEngine >> routeEdges [
 		| container origin |
 		container := each source commonContainerWith: each target.
 		origin := result originOf: container.
-		result setRoute: (LmEdgeRoute edge: each points: ((points at: each) collect: [ :point | point - origin ]) container: container) ]
+		result setRoute:
+			((LmEdgeRoute edge: each points: ((points at: each) collect: [ :point | point - origin ]) container: container)
+				 curved: graph router drawsCurves;
+				 yourself) ]
 ]

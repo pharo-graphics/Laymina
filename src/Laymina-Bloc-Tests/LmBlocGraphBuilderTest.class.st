@@ -179,6 +179,30 @@ LmBlocGraphBuilderTest >> testChildElementsLiveInTheirCompoundElement [
 ]
 
 { #category : 'tests' }
+LmBlocGraphBuilderTest >> testCurvedEdgeElementFollowsTheFlattenedCurve [
+
+	| builder edge element route |
+	builder := LmBlocGraphBuilder new.
+	builder nodes: #( #a #b #c ).
+	builder edgesToAll: [ :each |
+		each = #a
+			ifTrue: [ #( #b #c ) ]
+			ifFalse: [
+				each = #b
+					ifTrue: [ #( #c ) ]
+					ifFalse: [ #(  ) ] ] ].
+	builder layout: LmSugiyamaLayout new.
+	builder router: LmSplineRouter new.
+	builder build forceLayout.
+	edge := builder graph edges detect: [ :each | each source model = #a and: [ each target model = #c ] ].
+	route := builder result routeOf: edge.
+	element := builder edgeElementFor: edge.
+	self assert: route isCurved.
+	self assert: element geometry vertices size equals: route drawnPoints size.
+	self assert: element geometry vertices size > route points size
+]
+
+{ #category : 'tests' }
 LmBlocGraphBuilderTest >> testDefaultElementsRender [
 
 	| builder form |

@@ -135,6 +135,13 @@ LmRouter >> clip: aRectangle toward: aPoint [
 	^ self clip: aRectangle from: aRectangle floatCenter toward: aPoint
 ]
 
+{ #category : 'testing' }
+LmRouter >> drawsCurves [
+	"Answer whether my routes are drawn as curves through their points rather than straight segments."
+
+	^ false
+]
+
 { #category : 'initialization' }
 LmRouter >> initialize [
 

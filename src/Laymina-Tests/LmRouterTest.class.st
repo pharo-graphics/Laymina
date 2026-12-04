@@ -138,6 +138,14 @@ LmRouterTest >> testOddMiddleParallelEdgeStaysStraight [
 	self assert: (result routeOf: edges second) points size equals: 2
 ]
 
+{ #category : 'tests - spline' }
+LmRouterTest >> testOnlyTheSplineRouterDrawsCurves [
+
+	self deny: LmStraightRouter new drawsCurves.
+	self deny: LmPolylineRouter new drawsCurves.
+	self assert: LmSplineRouter new drawsCurves
+]
+
 { #category : 'tests' }
 LmRouterTest >> testParallelEdgesAreFannedApart [
 
@@ -182,6 +190,20 @@ LmRouterTest >> testPolylineWithoutWaypointsIsStraight [
 	self assert: (result routeOf: edge) points asArray equals: {
 		(10 @ 5).
 		(30 @ 5) }
+]
+
+{ #category : 'tests - spline' }
+LmRouterTest >> testRoutesOfASplineRouterAreCurved [
+
+	| graph result |
+	graph := LmGraph new.
+	#( #a #b #c ) do: [ :each | graph addNode: each extent: 20 @ 10 ].
+	#( #( #a #b ) #( #b #c ) #( #a #c ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	graph layout: LmSugiyamaLayout new.
+	graph router: LmSplineRouter new.
+	result := graph computeLayout.
+	graph edges do: [ :each | self assert: (result routeOf: each) isCurved ].
+	self assert: (result routeOf: graph edges last) drawnPoints size > (result routeOf: graph edges last) points size
 ]
 
 { #category : 'tests' }

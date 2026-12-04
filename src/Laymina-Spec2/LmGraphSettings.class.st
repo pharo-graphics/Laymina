@@ -91,7 +91,7 @@ LmGraphSettings class >> parametersOn: aBuilder [
 		default: #straight;
 		choices: self routingNames;
 		help:
-			'How edges are drawn: straight between their nodes, or as polylines through the bends a layout gives long edges (layered layouts).'.
+			'How edges are drawn: straight between their nodes, as polylines through the bends a layout gives long edges (layered layouts), or as smooth curves through those bends (spline).'.
 	(aBuilder number: #padding)
 		label: 'Padding';
 		default: 0;

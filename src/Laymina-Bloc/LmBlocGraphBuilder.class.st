@@ -424,6 +424,14 @@ LmBlocGraphBuilder class >> exampleSugiyamaOrientations [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSugiyamaSplines [
+	"Layered layout with curved edges: long edges are smooth curves through their bends."
+
+	<example>
+	^ self open: self instanceSugiyamaSplines titled: 'Laymina: layered, curved edges'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleTree [
 	"Tree layout: a small class hierarchy."
 
@@ -1134,6 +1142,17 @@ LmBlocGraphBuilder class >> instanceSugiyamaOrientations [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaSplines [
+	"The layered layout of the medium sample with its edges drawn as curves through their bends."
+
+	<sampleInstance>
+	| builder |
+	builder := self on: LmSugiyamaLayout sampleMedium.
+	builder router: LmSplineRouter new.
+	^ builder
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceTree [
 	"A builder with a tree layout: ten collection classes and their superclass edges; it is not built yet."
 
@@ -1649,7 +1668,7 @@ LmBlocGraphBuilder >> place: aNode [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
-	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the points of aRoute, and put its arrowhead at the end."
+	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the drawn points of aRoute (its curve flattened when it is curved), and put its arrowhead at the end."
 
 	| bounds parent |
 	bounds := aRoute bounds.
@@ -1660,7 +1679,7 @@ LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
 		anEdgeElement removeFromParent.
 		parent addChild: anEdgeElement ].
 	anEdgeElement
-		geometry: (BlPolylineGeometry vertices: (aRoute points collect: [ :each | each - bounds origin ]));
+		geometry: (BlPolylineGeometry vertices: (aRoute drawnPoints collect: [ :each | each - bounds origin ]));
 		position: bounds origin;
 		extent: (bounds extent max: 1 @ 1).
 	arrowheadElements at: aRoute edge ifPresent: [ :arrowhead | self placeArrowhead: arrowhead of: anEdgeElement along: aRoute ]

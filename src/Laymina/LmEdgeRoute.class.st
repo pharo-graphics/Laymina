@@ -33,7 +33,8 @@ Class {
 	#instVars : [
 		'edge',
 		'points',
-		'container'
+		'container',
+		'curved'
 	],
 	#category : 'Laymina-Result',
 	#package : 'Laymina',
@@ -59,8 +60,9 @@ LmEdgeRoute class >> instanceAcrossPackages [
 
 { #category : 'accessing' }
 LmEdgeRoute >> bounds [
+	"Answer the rectangle holding my drawing, my curve included when I am curved."
 
-	^ Rectangle encompassing: points
+	^ Rectangle encompassing: self drawnPoints
 ]
 
 { #category : 'accessing' }
@@ -68,6 +70,46 @@ LmEdgeRoute >> container [
 	"Answer the node or graph whose coordinates my points use: the deepest container holding both ends of my edge."
 
 	^ container
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> curved: aBoolean [
+	"Draw me as a curve through my points (see curves) rather than as straight segments."
+
+	curved := aBoolean
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> curves [
+	"Answer the cubic Bezier segments of my curve, one per pair of consecutive points, each as its four control points. Tangents are those of a Catmull-Rom spline: at a point, parallel to the line joining its two neighbors, so the curve goes through every point and turns smoothly there; at my ends, along my first and last segments."
+
+	^ (1 to: points size - 1) collect: [ :index |
+		  | previous start end next |
+		  start := points at: index.
+		  end := points at: index + 1.
+		  previous := points at: (index - 1 max: 1).
+		  next := points at: (index + 2 min: points size).
+		  {
+			  start.
+			  (start + (end - previous / 6)).
+			  (end - (next - start / 6)).
+			  end } ]
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> drawnPoints [
+	"Answer the points a polyline goes through to draw me: my points when I am not curved or have only two, otherwise each of my curves flattened in steps of about four pixels, my points included."
+
+	| drawn |
+	(self isCurved and: [ points size > 2 ]) ifFalse: [ ^ points ].
+	drawn := OrderedCollection with: points first.
+	self curves do: [ :each |
+		| steps |
+		steps := ((each first distanceTo: each second) + (each second distanceTo: each third) + (each third distanceTo: each fourth) / 4)
+			         ceiling min: 32 max: 2.
+		1 to: steps - 1 do: [ :step | drawn add: (self pointOf: each at: step / steps) ].
+		drawn add: each fourth ].
+	^ drawn asArray
 ]
 
 { #category : 'accessing' }
@@ -91,6 +133,22 @@ LmEdgeRoute >> endDirection [
 LmEdgeRoute >> endPoint [
 
 	^ points last
+]
+
+{ #category : 'testing' }
+LmEdgeRoute >> isCurved [
+
+	^ curved ifNil: [ false ]
+]
+
+{ #category : 'private' }
+LmEdgeRoute >> pointOf: aCurve at: aNumber [
+	"Answer the point of aCurve, four control points, at the parameter aNumber from 0 to 1."
+
+	| u |
+	u := 1 - aNumber.
+	^ aCurve first * (u * u * u) + (aCurve second * (3 * u * u * aNumber)) + (aCurve third * (3 * u * aNumber * aNumber))
+	  + (aCurve fourth * (aNumber * aNumber * aNumber))
 ]
 
 { #category : 'accessing' }
