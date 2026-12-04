@@ -29,6 +29,8 @@ LmEdge exampleWeightAndMinimumLength
 2. `LmLevel` groups the edges between siblings for layouts; routers and `LmLayoutResult>>routeOf:` use me as a key.
 
 My ends and model never change; my weight and minimum length can be set until a layout runs (`LmLevel` reads them when it is created).
+
+An edge may carry a label (`labelExtent:`, nil by default): `LmEdgeRoute>>labelBounds` places it at the middle of the route, and a layered layout keeps room for it.
 "
 Class {
 	#name : 'LmEdge',
@@ -40,7 +42,8 @@ Class {
 		'weight',
 		'minimumLength',
 		'headContainer',
-		'tailContainer'
+		'tailContainer',
+		'labelExtent'
 	],
 	#category : 'Laymina-Graph',
 	#package : 'Laymina',
@@ -117,6 +120,12 @@ LmEdge >> connects: aNode to: anotherNode [
 	^ (source == aNode and: [ target == anotherNode ]) or: [ source == anotherNode and: [ target == aNode ] ]
 ]
 
+{ #category : 'testing' }
+LmEdge >> hasLabel [
+
+	^ labelExtent isNotNil
+]
+
 { #category : 'accessing' }
 LmEdge >> headContainer [
 	"Answer the container at whose border my route ends instead of at my target (dot's lhead), or nil."
@@ -143,6 +152,20 @@ LmEdge >> initialize [
 LmEdge >> isLoop [
 
 	^ source == target
+]
+
+{ #category : 'accessing' }
+LmEdge >> labelExtent [
+	"Answer the extent of my label, nil when I have none."
+
+	^ labelExtent
+]
+
+{ #category : 'accessing' }
+LmEdge >> labelExtent: aPoint [
+	"Give me a label of extent aPoint, drawn at the middle of my route; a layered layout keeps room for it."
+
+	labelExtent := aPoint
 ]
 
 { #category : 'accessing' }

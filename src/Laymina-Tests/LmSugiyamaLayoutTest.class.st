@@ -136,6 +136,20 @@ LmSugiyamaLayoutTest >> isAcyclic: aCollectionOfConnections [
 	^ removed = inDegrees size
 ]
 
+{ #category : 'tests - labels' }
+LmSugiyamaLayoutTest >> labelledGraphWith: aLayout [
+	"a above b and c; the edge a -> b carries a label 60 @ 12; c sits beside b. Edges follow their bends (polyline router)."
+
+	| graph |
+	graph := LmGraph new.
+	#( #a #b #c ) do: [ :each | graph addNode: each extent: 20 @ 10 ].
+	(graph addEdgeFromModel: #a toModel: #b) labelExtent: 60 @ 12.
+	graph addEdgeFromModel: #a toModel: #c.
+	graph layout: aLayout.
+	graph router: LmPolylineRouter new.
+	^ graph
+]
+
 { #category : 'helpers' }
 LmSugiyamaLayoutTest >> layeringOf: aGraph [
 	"Answer the layering LmSugiyamaLayout reduces the crossings of, for the top level of aGraph, assumed connected enough to be one problem."
@@ -243,6 +257,17 @@ LmSugiyamaLayoutTest >> testAGroupedLongEdgeIsStraight [
 	result := graph computeLayout.
 	route := result routeOf: (graph edges detect: [ :each | each source model = #a and: [ each target model = #c ] ]).
 	self assert: (route points collect: [ :each | each x ] as: Set) size equals: 1
+]
+
+{ #category : 'tests - labels' }
+LmSugiyamaLayoutTest >> testALabelledEdgeBendsWhereItsLabelGoes [
+
+	| graph result edge |
+	graph := self labelledGraphWith: LmSugiyamaLayout new.
+	result := graph computeLayout.
+	edge := graph edges first.
+	self assert: (result absoluteWaypointsOf: edge) size equals: 1.
+	self assert: (result routeOf: edge) labelCenter equals: (result absoluteWaypointsOf: edge) first
 ]
 
 { #category : 'tests - loops' }
@@ -612,6 +637,28 @@ LmSugiyamaLayoutTest >> testNoLoopRoomWithLoopSizeZero [
 			  loopSize: 0;
 			  yourself))
 		closeTo: LmSugiyamaLayout new nodeGap
+]
+
+{ #category : 'tests - labels' }
+LmSugiyamaLayoutTest >> testNoNodeOverlapsALabel [
+
+	| graph result label |
+	graph := self labelledGraphWith: LmSugiyamaLayout new.
+	result := graph computeLayout.
+	label := (result routeOf: graph edges first) labelBounds.
+	#( #a #b #c ) do: [ :each | self deny: ((result absoluteBoundsOfModel: each) intersects: label) ]
+]
+
+{ #category : 'tests - labels' }
+LmSugiyamaLayoutTest >> testNoNodeOverlapsALabelWithLayersAsColumns [
+
+	| graph result label |
+	graph := self labelledGraphWith: (LmSugiyamaLayout new
+		          orientation: #leftRight;
+		          yourself).
+	result := graph computeLayout.
+	label := (result routeOf: graph edges first) labelBounds.
+	#( #a #b #c ) do: [ :each | self deny: ((result absoluteBoundsOfModel: each) intersects: label) ]
 ]
 
 { #category : 'tests' }

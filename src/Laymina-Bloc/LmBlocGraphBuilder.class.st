@@ -65,7 +65,9 @@ Class {
 		'arrowheadExtent',
 		'showsArrowheads',
 		'highlightsOnHover',
-		'highlightedNode'
+		'highlightedNode',
+		'edgeLabelBlock',
+		'labelElements'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -405,6 +407,14 @@ LmBlocGraphBuilder class >> exampleSugiyamaClustersOffAndOn [
 			  (self panelOf: (self instanceSugiyamaClusters: false) titled: 'Clusters off: boxes laid out alone' extent: 900 @ 420).
 			  (self panelOf: (self instanceSugiyamaClusters: true) titled: 'Clusters on: one layered drawing' extent: 900 @ 420) }
 		  titled: 'Laymina: Sugiyama clusters off and on'
+]
+
+{ #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSugiyamaEdgeLabels [
+	"Layered layout with edge labels, placed by the layout so that no node covers them."
+
+	<example>
+	^ self open: self instanceSugiyamaEdgeLabels titled: 'Laymina: layered, edge labels'
 ]
 
 { #category : 'examples' }
@@ -1074,6 +1084,18 @@ LmBlocGraphBuilder class >> instanceSugiyamaClusters: aBoolean [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSugiyamaEdgeLabels [
+	"The layered layout of the small sample with a label on every edge: each label gets room in the middle of its edge."
+
+	<sampleInstance>
+	| builder |
+	builder := self on: LmSugiyamaLayout sampleSmall.
+	builder router: LmPolylineRouter new.
+	builder edgeLabel: [ :edge | 'to ' , edge target model printString ].
+	^ builder
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceSugiyamaLeftRightLarge [
 	"A builder with a Sugiyama (layered) layout from left to right, on a larger graph: the Bloc packages of the image (tests, examples and demos excluded), labeled by their plain names, with an edge from each package to each package it uses."
 
@@ -1442,7 +1464,7 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> createElementsOf: anEdge [
-	"Create the element of anEdge and, unless arrowheads are left out, its arrowhead as a child of it, painted like its border."
+	"Create the element of anEdge, its arrowhead as a child of it, painted like its border, unless arrowheads are left out, and its label element when the edge label block gives it one."
 
 	| element |
 	element := edgeShape value: anEdge.
@@ -1451,7 +1473,9 @@ LmBlocGraphBuilder >> createElementsOf: anEdge [
 	showsArrowheads ifTrue: [
 		arrowheadElements at: anEdge put: (BlElement new
 			 background: element border paint;
-			 yourself) ]
+			 yourself) ].
+	edgeLabelBlock ifNotNil: [
+		(edgeLabelBlock value: anEdge) ifNotNil: [ :text | labelElements at: anEdge put: (self defaultLabelElementFor: text asString) ] ]
 ]
 
 { #category : 'defaults' }
@@ -1469,6 +1493,21 @@ LmBlocGraphBuilder >> defaultEdgeElement [
 		  background: BlTransparentBackground new;
 		  border: (BlBorder paint: Color gray width: 1);
 		  outskirts: BlOutskirts centered;
+		  yourself
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> defaultLabelElementFor: aString [
+	"Answer the element of an edge label: the text on a white background, so that it stays readable over the edge."
+
+	^ BlElement new
+		  layout: BlFrameLayout new;
+		  constraintsDo: [ :c |
+			  c horizontal fitContent.
+			  c vertical fitContent ];
+		  padding: (BlInsets all: 2);
+		  background: Color white;
+		  addChild: (BlTextElement new text: aString asRopedText);
 		  yourself
 ]
 
@@ -1498,6 +1537,13 @@ LmBlocGraphBuilder >> dimmedOpacity [
 LmBlocGraphBuilder >> edgeElementFor: anEdge [
 
 	^ edgeElements at: anEdge
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> edgeLabel: aBlock [
+	"Label each edge with the string aBlock answers for it (an LmEdge), none when it answers nil. The label is measured and given to the edge (LmEdge>>labelExtent:), so a layered layout keeps room for it, and drawn at the middle of the route."
+
+	edgeLabelBlock := aBlock
 ]
 
 { #category : 'accessing' }
@@ -1577,12 +1623,19 @@ LmBlocGraphBuilder >> initialize [
 	nodeElements := IdentityDictionary new.
 	edgeElements := IdentityDictionary new.
 	arrowheadElements := IdentityDictionary new.
+	labelElements := IdentityDictionary new.
 	nodeShape := [ :model | self defaultNodeElementFor: model ].
 	compoundShape := [ :model | self defaultCompoundElementFor: model ].
 	edgeShape := [ :edge | self defaultEdgeElement ].
 	showsArrowheads := true.
 	arrowheadExtent := 8 @ 6.
 	highlightsOnHover := true
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> labelElementFor: anEdge [
+
+	^ labelElements at: anEdge
 ]
 
 { #category : 'accessing' }
@@ -1668,7 +1721,7 @@ LmBlocGraphBuilder >> place: aNode [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
-	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the drawn points of aRoute (its curve flattened when it is curved), and put its arrowhead at the end."
+	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the drawn points of aRoute (its curve flattened when it is curved), put its arrowhead at the end and its label, above it, where the route puts the label."
 
 	| bounds parent |
 	bounds := aRoute bounds.
@@ -1682,7 +1735,12 @@ LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
 		geometry: (BlPolylineGeometry vertices: (aRoute drawnPoints collect: [ :each | each - bounds origin ]));
 		position: bounds origin;
 		extent: (bounds extent max: 1 @ 1).
-	arrowheadElements at: aRoute edge ifPresent: [ :arrowhead | self placeArrowhead: arrowhead of: anEdgeElement along: aRoute ]
+	arrowheadElements at: aRoute edge ifPresent: [ :arrowhead | self placeArrowhead: arrowhead of: anEdgeElement along: aRoute ].
+	labelElements at: aRoute edge ifPresent: [ :label |
+		label parent == parent ifFalse: [
+			label removeFromParent.
+			parent addChild: label ].
+		label position: aRoute labelBounds origin ]
 ]
 
 { #category : 'private' }
@@ -1709,16 +1767,19 @@ LmBlocGraphBuilder >> placeArrowhead: anArrowheadElement of: anEdgeElement along
 
 { #category : 'building' }
 LmBlocGraphBuilder >> relayout [
-	"Measure the leaf elements again, lay the graph out and move the elements; the element of an edge the result does not show is taken out. Nothing is animated; positions show after the next Bloc layout pass."
+	"Measure the leaf elements and the edge labels again, lay the graph out and move the elements; the element of an edge the result does not show is taken out, with its label. Nothing is animated; positions show after the next Bloc layout pass."
 
 	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
+	labelElements keysAndValuesDo: [ :edge :label | edge labelExtent: (self measure: label) ].
 	result := graph computeLayout.
 	container extent: result extent.
 	graph nodes do: [ :each | self place: each ].
 	graph edges do: [ :each |
 		(result showsEdge: each)
 			ifTrue: [ self place: (edgeElements at: each) along: (result routeOf: each) ]
-			ifFalse: [ (edgeElements at: each) removeFromParent ] ]
+			ifFalse: [
+				(edgeElements at: each) removeFromParent.
+				labelElements at: each ifPresent: [ :label | label removeFromParent ] ] ]
 ]
 
 { #category : 'highlighting' }

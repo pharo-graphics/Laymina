@@ -79,6 +79,23 @@ LmBlocGraphBuilderTest >> isDimmed: anElement [
 	^ anElement opacity < 1
 ]
 
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> labelledBuilder [
+
+	| builder |
+	builder := LmBlocGraphBuilder new.
+	builder nodes: #( #a #b ).
+	builder edgesToAll: [ :each |
+		each = #a
+			ifTrue: [ #( #b ) ]
+			ifFalse: [ #(  ) ] ].
+	builder edgeLabel: [ :edge | edge source model , ' to ' , edge target model ].
+	builder layout: LmSugiyamaLayout new.
+	builder router: LmPolylineRouter new.
+	builder build forceLayout.
+	^ builder
+]
+
 { #category : 'tests - arrowheads' }
 LmBlocGraphBuilderTest >> testArrowheadExtentGivesItsLengthAndWidth [
 
@@ -244,6 +261,25 @@ LmBlocGraphBuilderTest >> testEdgeElementLivesInTheCommonContainerElement [
 ]
 
 { #category : 'tests' }
+LmBlocGraphBuilderTest >> testEdgeLabelElementGoesWhereTheRoutePutsTheLabel [
+
+	| builder edge |
+	builder := self labelledBuilder.
+	edge := builder graph edges first.
+	self assert: (builder labelElementFor: edge) position equals: (builder result routeOf: edge) labelBounds origin
+]
+
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> testEdgeLabelGivesItsEdgeTheExtentOfItsElement [
+
+	| builder edge |
+	builder := self labelledBuilder.
+	edge := builder graph edges first.
+	self assert: edge hasLabel.
+	self assert: edge labelExtent equals: (builder labelElementFor: edge) extent
+]
+
+{ #category : 'tests' }
 LmBlocGraphBuilderTest >> testElementsArePlacedAsTheResultSays [
 
 	| builder |
@@ -403,6 +439,17 @@ LmBlocGraphBuilderTest >> testLeavingAnotherLeafKeepsTheHighlight [
 	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
 	BlEvent fireEvent: BlMouseLeaveEvent new target: (builder elementFor: #b).
 	self assert: (self isDimmed: (builder elementFor: #c))
+]
+
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> testNoEdgeLabelByDefault [
+
+	| builder |
+	builder := LmBlocGraphBuilder new.
+	builder nodes: #( #a #b ).
+	builder graph addEdgeFromModel: #a toModel: #b.
+	builder build.
+	self deny: builder graph edges first hasLabel
 ]
 
 { #category : 'tests' }

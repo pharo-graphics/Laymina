@@ -77,6 +77,20 @@ References: K. Sugiyama, S. Tagawa, M. Toda, Methods for visual understanding of
 
 - Every edge that is neither a loop nor part of a broken cycle goes from a layer to a later one, in my orientation.
 - Nodes of a layer do not overlap and are at least `nodeGap` apart; layers do not overlap.
+
+## Edge labels
+
+An edge with a label (`LmEdge>>labelExtent:`) spans two layers at least, as in dot, and the bend in its middle takes the extent of the label, so that crossing reduction and coordinates keep room for it; the route puts the label there (`LmEdgeRoute>>labelBounds`). Use a router following the bends (polyline or spline).
+
+```
+      [a]           [a]
+       |             |
+       |   ->   +---------+   the middle bend is as
+       |        | uses    |   wide as the label
+      [b]       +---------+
+                     |
+                    [b]
+```
 "
 Class {
 	#name : 'LmSugiyamaLayout',
@@ -760,6 +774,23 @@ LmSugiyamaLayout >> keepEdgeOrderIn: aLayering edges: aCollectionOfEdges mapping
 ]
 
 { #category : 'private' }
+LmSugiyamaLayout >> keepLabelRoomIn: aLayering level: aLevel mapping: aMapping [
+	"Give the middle bend of each labelled edge the extent of its label, so that crossing reduction and coordinates keep room for it where the route puts it (LmEdgeRoute>>labelCenter); with an even number of bends, both middle bends take it. As dot does, the layering made a labelled edge span two layers at least."
+
+	aLevel edges do: [ :edge |
+		(edge hasLabel and: [ edge isLoop not ]) ifTrue: [
+			| bends extent middle |
+			bends := self bendsOf: edge in: aLayering mapping: aMapping.
+			bends ifNotEmpty: [
+				extent := self isVertical
+					          ifTrue: [ edge labelExtent ]
+					          ifFalse: [ edge labelExtent transposed ].
+				middle := bends size + 1 // 2.
+				aLayering extentOf: (bends at: middle) put: extent.
+				bends size even ifTrue: [ aLayering extentOf: (bends at: middle + 1) put: extent ] ] ] ]
+]
+
+{ #category : 'private' }
 LmSugiyamaLayout >> keepLoopRoomIn: aLayering level: aLevel [
 	"Keep room beside each node with loops, loopSize per loop, when layers are rows: the router draws loops on the right of their node, inside the layer (dagre makes room for self-loops the same way). With layers as columns, loops go into the gap between layers."
 
@@ -923,6 +954,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 		            connections: acyclic.
 	layering edgeGap: self edgeGap.
 	self keepLoopRoomIn: layering level: aLevel.
+	self keepLabelRoomIn: layering level: aLevel mapping: mapping.
 	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
 	self constrain: layering level: aLevel mapping: mapping.
 	crossingReducer reduce: layering sweeps: sweeps.

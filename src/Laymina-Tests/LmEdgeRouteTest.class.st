@@ -37,6 +37,14 @@ LmEdgeRouteTest >> testARouteIsNotCurvedByDefault [
 	self assert: route drawnPoints equals: route points
 ]
 
+{ #category : 'tests - labels' }
+LmEdgeRouteTest >> testARouteWithoutLabelHasNoLabelBounds [
+
+	self assert: (self routeThrough: {
+		 (0 @ 0).
+		 (10 @ 40) }) labelBounds isNil
+]
+
 { #category : 'tests - curves' }
 LmEdgeRouteTest >> testATwoPointCurvedRouteStaysStraight [
 
@@ -133,4 +141,44 @@ LmEdgeRouteTest >> testEndDirectionSkipsAnEmptyLastSegment [
 			 (0 @ 10).
 			 (0 @ 10) }) endDirection
 		equals: 0 @ 1
+]
+
+{ #category : 'tests - labels' }
+LmEdgeRouteTest >> testLabelBoundsAreCenteredOnTheLabelCenter [
+
+	| route |
+	route := self routeThrough: {
+		         (0 @ 0).
+		         (10 @ 40).
+		         (30 @ 80) }.
+	route edge labelExtent: 30 @ 10.
+	self assert: route labelBounds equals: (-5 @ 35 extent: 30 @ 10)
+]
+
+{ #category : 'tests - labels' }
+LmEdgeRouteTest >> testLabelCenterIsMidwayOnTheMiddleSegmentOfAnEvenRoute [
+
+	self
+		assert: (self routeThrough: {
+			 (0 @ 0).
+			 (10 @ 40).
+			 (30 @ 80).
+			 (30 @ 120) }) labelCenter
+		equals: 20 @ 60.
+	self
+		assert: (self routeThrough: {
+			 (0 @ 0).
+			 (10 @ 40) }) labelCenter
+		equals: 5 @ 20
+]
+
+{ #category : 'tests - labels' }
+LmEdgeRouteTest >> testLabelCenterIsTheMiddlePointOfAnOddRoute [
+
+	self
+		assert: (self routeThrough: {
+			 (0 @ 0).
+			 (10 @ 40).
+			 (30 @ 80) }) labelCenter
+		equals: 10 @ 40
 ]

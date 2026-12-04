@@ -141,6 +141,24 @@ LmEdgeRoute >> isCurved [
 	^ curved ifNil: [ false ]
 ]
 
+{ #category : 'accessing' }
+LmEdgeRoute >> labelBounds [
+	"Answer the box of the label of my edge, centered on labelCenter, in the coordinates of my container; nil when my edge has no label."
+
+	edge hasLabel ifFalse: [ ^ nil ].
+	^ self labelCenter - (edge labelExtent / 2) extent: edge labelExtent
+]
+
+{ #category : 'accessing' }
+LmEdgeRoute >> labelCenter [
+	"Answer where the label of my edge goes: my middle point when I have an odd number of points, otherwise midway on my middle segment. A layered layout puts the bend that keeps room for the label there."
+
+	| middle |
+	middle := points size + 1 // 2.
+	points size odd ifTrue: [ ^ points at: middle ].
+	^ (points at: middle) + (points at: middle + 1) / 2
+]
+
 { #category : 'private' }
 LmEdgeRoute >> pointOf: aCurve at: aNumber [
 	"Answer the point of aCurve, four control points, at the parameter aNumber from 0 to 1."

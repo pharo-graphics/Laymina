@@ -277,6 +277,13 @@ LmLayering >> extentOf: aVertex [
 	^ extents at: aVertex
 ]
 
+{ #category : 'accessing' }
+LmLayering >> extentOf: aVertex put: aPoint [
+	"Make aVertex, a dummy vertex carrying a label, take aPoint of room in its layer."
+
+	extents at: aVertex put: aPoint
+]
+
 { #category : 'clusters' }
 LmLayering >> extraGapBelow: aLayerIndex [
 	"Answer the room cluster borders need between the layer at aLayerIndex and the next one, besides the layer gap."

@@ -90,8 +90,12 @@ LmLevel class >> nodes: aSequence extents: aDictionary edges: anEdgeSequence [
 
 { #category : 'private' }
 LmLevel >> addWeightAndMinimumLengthOf: anEdge [
-	"Record the weight and minimum length of anEdge for its two ends, in both directions: a layout may reverse a connection to break a cycle."
+	"Record the weight and minimum length of anEdge for its two ends, in both directions: a layout may reverse a connection to break a cycle. A labelled edge spans two layers at least, so that a bend in the middle can carry its label."
 
+	| minimumLength |
+	minimumLength := anEdge hasLabel
+		                 ifTrue: [ anEdge minimumLength max: 2 ]
+		                 ifFalse: [ anEdge minimumLength ].
 	{
 		(anEdge source -> anEdge target).
 		(anEdge target -> anEdge source) } do: [ :pair |
@@ -99,7 +103,7 @@ LmLevel >> addWeightAndMinimumLengthOf: anEdge [
 			weightsOfEnd := weights at: pair key.
 			weightsOfEnd at: pair value put: (weightsOfEnd at: pair value ifAbsent: [ 0 ]) + anEdge weight.
 			lengthsOfEnd := minimumLengths at: pair key.
-			lengthsOfEnd at: pair value put: ((lengthsOfEnd at: pair value ifAbsent: [ 1 ]) max: anEdge minimumLength) ]
+			lengthsOfEnd at: pair value put: ((lengthsOfEnd at: pair value ifAbsent: [ 1 ]) max: minimumLength) ]
 ]
 
 { #category : 'initialization' }
