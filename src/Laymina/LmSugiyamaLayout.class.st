@@ -541,10 +541,50 @@ LmSugiyamaLayout class >> phaseParametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmSugiyamaLayout class >> sampleClassesLeftRight [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Large tree, left to right';
+		  description: 'Sixty classes of the Collection hierarchy in layers as columns.';
+		  edges: self largeHierarchyEdges;
+		  parameters: {
+			  (#orientation -> #leftRight).
+			  (#nodeGap -> 6) };
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleCompactLayers [
+
+	<layoutSample>
+	^ self sampleLongEdge
+		  name: 'Tall node, layers compacted';
+		  description: 'The same graph with compacted layers: each node moves up until it is the layer gap below the nodes above it.';
+		  parameters: { (#compactsLayers -> true) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmSugiyamaLayout class >> sampleLarge [
 	"Answer the classes of Bloc that reference each other, several hundred small boxes, with an edge from each class to each class it references."
 
 	^ self sampleOn: (self referenceGraphOf: (self classesReferencingEachOtherIn: 'Bloc' asPackage) sizedBy: [ :each | 10 @ 10 ])
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleLongEdge [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Tall node, layers not compacted';
+		  description:
+			  'A tall node pushes its whole layer down: the layer below starts under it, leaving empty room under the short nodes.';
+		  edges: self tallNodeEdges;
+		  extents: #( #( #b 30 120 ) );
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
 ]
 
 { #category : 'samples' }
@@ -568,6 +608,12 @@ LmSugiyamaLayout class >> sampleNested [
 	^ graph
 ]
 
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleNestedBoxes [
+	<layoutSample>
+	^ self nestedSample
+]
+
 { #category : 'private - demo' }
 LmSugiyamaLayout class >> sampleOn: aGraph [
 	"My samples route their edges through the bends I give long edges."
@@ -578,10 +624,56 @@ LmSugiyamaLayout class >> sampleOn: aGraph [
 ]
 
 { #category : 'samples' }
+LmSugiyamaLayout class >> samplePackages [
+
+	<layoutSample>
+	^ self packagesSample
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmSugiyamaLayout class >> sampleSmall [
 	"Answer a small graph that is not a tree: two roots, a node with two parents, a cycle and a loop."
 
 	^ self sampleOn: self notATreeGraph
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleStateMachine [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'State machine';
+		  description:
+			  'The states of a network connection: cycles back to earlier states, loops, and two transitions between the same states.';
+		  edges:
+			  #( #( #idle #connecting ) #( #connecting #connected ) #( #connecting #failed ) #( #connected #sending )
+			     #( #sending #connected ) #( #sending #sending ) #( #connected #closing ) #( #closing #idle ) #( #failed #idle )
+			     #( #failed #connecting ) #( #failed #connecting ) #( #connected #failed ) );
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleWideTree [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Large tree, layers wrapped';
+		  description:
+			  'Sixty classes of the Collection hierarchy, a wide and flat graph: a maximum layer width splits the widest layers.';
+		  edges: self largeHierarchyEdges;
+		  parameters: { (#maximumLayerWidth -> 1500) };
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> tallNodeEdges [
+	"Answer the edges of a graph whose node #b, given a tall extent, shows what compaction between layers does."
+
+	^ #( #( #a #c ) #( #b #d ) #( #c #e ) #( #d #e ) #( #a #e ) #( #a #f ) #( #f #g ) )
 ]
 
 { #category : 'accessing' }

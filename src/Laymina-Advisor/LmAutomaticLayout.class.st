@@ -56,6 +56,18 @@ LmAutomaticLayout class >> layoutName [
 ]
 
 { #category : 'samples' }
+LmAutomaticLayout class >> samplePackages [
+	<layoutSample>
+	^ self packagesSample
+]
+
+{ #category : 'samples' }
+LmAutomaticLayout class >> sampleRing [
+	<layoutSample>
+	^ self ringSample
+]
+
+{ #category : 'samples' }
 LmAutomaticLayout class >> sampleSmall [
 	"Answer six small graphs of different shapes (shapeGraphEdges), each in a node of its own: the top level has no edge and gets a grid, and each shape gets the layout chosen for it. The model of a node is its shape and number, as 'ring/3'."
 
@@ -75,6 +87,16 @@ LmAutomaticLayout class >> sampleSmall [
 		pairs do: [ :pair |
 			graph addEdgeFromModel: (modelOf value: shape value: pair first) toModel: (modelOf value: shape value: pair last) ] ].
 	^ self sampleOn: graph
+]
+
+{ #category : 'samples' }
+LmAutomaticLayout class >> sampleSmallTree [
+	<layoutSample>
+	^ self newSample
+		  name: 'Small tree';
+		  description: 'Ten classes of the Collection hierarchy, each linked to its subclasses.';
+		  edges: self smallHierarchyEdges;
+		  yourself
 ]
 
 { #category : 'private - demo' }

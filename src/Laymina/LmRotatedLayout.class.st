@@ -132,6 +132,37 @@ LmRotatedLayout class >> sampleLayout [
 	^ self instanceTiltedFlow
 ]
 
+{ #category : 'samples' }
+LmRotatedLayout class >> sampleTiltedFlow [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Tilted boxes';
+		  description: 'Twelve boxes in a flow, turned by 30 degrees.';
+		  nodes: (1 to: 12) asArray;
+		  extents: ((1 to: 12) collect: [ :each |
+			   {
+				   each.
+				   (each * 37 \\ 60 + 20).
+				   (each * 23 \\ 40 + 15) } ]);
+		  parameters: { (#angle -> 30) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmRotatedLayout class >> sampleTiltedTree [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Tilted tree';
+		  description: 'The small tree laid out by a tree layout, turned by -20 degrees.';
+		  edges: self smallHierarchyEdges;
+		  parameters: {
+			  (#layout -> LmTreeLayout new).
+			  (#angle -> -20) };
+		  yourself
+]
+
 { #category : 'accessing' }
 LmRotatedLayout >> angle [
 	"Answer the angle, in degrees counter-clockwise, by which I turn the placement of my layout."

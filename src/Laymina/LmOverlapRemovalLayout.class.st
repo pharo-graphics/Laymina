@@ -122,10 +122,38 @@ LmOverlapRemovalLayout class >> parametersOn: aBuilder [
 		help: 'Also shrink the empty space, moving nodes left then up, without changing the order of nodes facing each other.'
 ]
 
+{ #category : 'samples' }
+LmOverlapRemovalLayout class >> sampleCompactedBoxes [
+
+	<layoutSample>
+	^ self sampleOverlappingBoxes
+		  name: 'Large boxes on a ring, compacted';
+		  description: 'The same boxes pushed apart, then moved back toward each other to close the empty room, keeping the gap.';
+		  parameters: { (#compacts -> true) };
+		  yourself
+]
+
 { #category : 'instances' }
 LmOverlapRemovalLayout class >> sampleLayout [
 
 	^ self instanceForce
+]
+
+{ #category : 'samples' }
+LmOverlapRemovalLayout class >> sampleOverlappingBoxes [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Large boxes on a ring';
+		  description:
+			  'A ring of twelve large boxes: the force layout places them overlapping, then they are pushed apart, keeping empty room where they were pushed.';
+		  edges: self ringEdges;
+		  extents: ((1 to: 12) collect: [ :each |
+			   {
+				   each.
+				   (each * 37 \\ 60 + 50).
+				   (each * 23 \\ 40 + 40) } ]);
+		  yourself
 ]
 
 { #category : 'private' }

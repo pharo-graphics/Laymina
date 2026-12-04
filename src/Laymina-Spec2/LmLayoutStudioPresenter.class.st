@@ -46,7 +46,6 @@ Class {
 		'parametersTable',
 		'shownEditors',
 		'sampleGraph',
-		'sizeList',
 		'previewPresenter',
 		'previewBuilder',
 		'highlightCheckBox',
@@ -54,7 +53,9 @@ Class {
 		'relayoutButton',
 		'layoutListLabel',
 		'layoutClass',
-		'rows'
+		'rows',
+		'sampleList',
+		'keepSettingsCheckBox'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -150,7 +151,7 @@ LmLayoutStudioPresenter >> boxEditorsOn: aNode [
 
 { #category : 'layout' }
 LmLayoutStudioPresenter >> defaultLayout [
-	"The sample choice has a row of its own, leaving room on its right for other choices of the graph; the metrics of the drawing take the full width below it."
+	"The sample choice has a row of its own, with the choice to keep the settings on its right; the metrics of the drawing take the full width below it."
 
 	^ SpPanedLayout newLeftToRight
 		  positionOfSlider: 450;
@@ -161,7 +162,8 @@ LmLayoutStudioPresenter >> defaultLayout [
 			   add: descriptionText height: 110;
 			   add: (SpBoxLayout newLeftToRight
 				    spacing: 8;
-				    add: sizeList width: 120;
+				    add: sampleList width: 260;
+				    add: keepSettingsCheckBox;
 				    yourself)
 			   expand: false;
 			   add: drawingTimeLabel expand: false;
@@ -176,6 +178,19 @@ LmLayoutStudioPresenter >> defaultLayout [
 			   yourself);
 		  add: previewPresenter;
 		  yourself
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> descriptionOf: aSample [
+	"Answer the text describing the chosen layout class, then aSample."
+
+	^ String streamContents: [ :stream |
+		  stream
+			  nextPutAll: layoutClass description;
+			  cr;
+			  cr;
+			  nextPutAll: 'Sample: ';
+			  nextPutAll: aSample description ]
 ]
 
 { #category : 'private' }
@@ -243,10 +258,14 @@ LmLayoutStudioPresenter >> highlightCheckBox [
 { #category : 'initialization' }
 LmLayoutStudioPresenter >> initializeChoices [
 
-	sizeList := self newDropList.
-	sizeList
-		items: #( #sampleSmall #sampleMedium #sampleLarge #sampleNested );
-		display: [ :each | each allButFirst: 'sample' size ].
+	sampleList := self newDropList.
+	sampleList display: [ :each | each name ].
+	keepSettingsCheckBox := self newCheckBox.
+	keepSettingsCheckBox
+		label: 'Keep settings';
+		help:
+			'Keep the parameters edited when choosing another sample of the same layout, instead of taking those the sample illustrates.';
+		state: false.
 	layoutListLabel := self newLabel.
 	layoutListLabel label: 'Available layouts'.
 	layoutList := self newFilteringList.
@@ -286,7 +305,7 @@ LmLayoutStudioPresenter >> initializePresenters [
 	drawingTimeLabel := self newLabel.
 	previewPresenter := self instantiate: SpBlocPresenter.
 	layoutList whenSelectionChangedDo: [ :selection | selection selectedItem ifNotNil: [ :each | self layoutClassChosen: each ] ].
-	sizeList whenSelectedItemChangedDo: [ :each | self showSample ].
+	sampleList whenSelectedItemChangedDo: [ :each | (each isNotNil and: [ layoutClass isNotNil ]) ifTrue: [ self showSample ] ].
 	highlightCheckBox whenChangedDo: [ self drawPreview ].
 	arrowheadsCheckBox whenChangedDo: [ self drawPreview ].
 	self selectLayoutClass: LmTreeLayout
@@ -301,12 +320,23 @@ LmLayoutStudioPresenter >> initializeWindow: aWindowPresenter [
 		initialExtent: 1400 @ 850
 ]
 
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> keepSettingsCheckBox [
+
+	^ keepSettingsCheckBox
+]
+
 { #category : 'private' }
 LmLayoutStudioPresenter >> layoutClassChosen: aClass [
-	"A user chose aClass: show its description and its sample of the chosen size. I keep aClass, since searching may hide it from the list afterwards."
+	"A user chose aClass: list its samples and show the one of the same name as the sample shown, or its first one. I keep aClass, since searching may hide it from the list afterwards. While the list changes, layoutClass is nil so that the list does not draw each sample it selects."
 
+	| shownName samples |
+	shownName := sampleList selectedItem ifNotNil: [ :each | each name ].
+	samples := aClass samples.
+	layoutClass := nil.
+	sampleList items: samples.
+	sampleList selectItem: (samples detect: [ :each | each name = shownName ] ifNone: [ samples first ]).
 	layoutClass := aClass.
-	descriptionText text: aClass description.
 	self showSample
 ]
 
@@ -429,6 +459,12 @@ LmLayoutStudioPresenter >> sampleGraph [
 	^ sampleGraph
 ]
 
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> sampleList [
+
+	^ sampleList
+]
+
 { #category : 'api - selecting' }
 LmLayoutStudioPresenter >> selectLayoutClass: aClass [
 	"Edit the layout of the sample of aClass, of the chosen size."
@@ -437,10 +473,10 @@ LmLayoutStudioPresenter >> selectLayoutClass: aClass [
 ]
 
 { #category : 'api - selecting' }
-LmLayoutStudioPresenter >> selectSampleSize: aSelector [
-	"Show the sample answered by aSelector, #sampleSmall, #sampleMedium or #sampleLarge, of the chosen layout class."
+LmLayoutStudioPresenter >> selectSampleNamed: aString [
+	"Show the sample of the chosen layout class named aString."
 
-	sizeList selectItem: aSelector
+	sampleList selectItem: (sampleList items detect: [ :each | each name = aString ])
 ]
 
 { #category : 'private' }
@@ -468,10 +504,15 @@ LmLayoutStudioPresenter >> showParametersTable [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> showSample [
-	"Take the sample of the chosen layout class and size, edit its layout and draw it."
+	"Build the graph of the chosen sample, edit its layout, or keep editing the layout shown when a user asked to keep the settings and it is of the same class, and draw it."
 
-	sampleGraph := layoutClass perform: sizeList selectedItem.
-	editedLayout := sampleGraph layout.
+	| sample |
+	sample := sampleList selectedItem.
+	sampleGraph := sample graph.
+	(keepSettingsCheckBox state and: [ editedLayout class == sampleGraph layout class ])
+		ifTrue: [ sampleGraph layout: editedLayout ]
+		ifFalse: [ editedLayout := sampleGraph layout ].
+	descriptionText text: (self descriptionOf: sample).
 	self showEditors.
 	self drawPreview
 ]

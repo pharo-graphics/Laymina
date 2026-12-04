@@ -52,6 +52,22 @@ LmGroupingLayout class >> isAbstract [
 	^ self == LmGroupingLayout
 ]
 
+{ #category : 'samples' }
+LmGroupingLayout class >> sampleForest [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Forest and lone nodes';
+		  description:
+			  'Three small trees and four nodes without edges: each connected part is laid out alone, then the parts are arranged.';
+		  nodes:
+			  #( #Router #StraightRouter #PolylineRouter #SplineRouter #Container #Graph #Node #Run #ClusterRun #TreeRun #Point #Rectangle
+			     #Color #Font );
+		  edges: #( #( #Router #StraightRouter ) #( #Router #PolylineRouter ) #( #PolylineRouter #SplineRouter )
+			     #( #Container #Graph ) #( #Container #Node ) #( #Run #ClusterRun ) #( #Run #TreeRun ) );
+		  yourself
+]
+
 { #category : 'private' }
 LmGroupingLayout >> arrange: aCollectionOfPlacements on: aLevel [
 	"Place the boxes of aCollectionOfPlacements, each placing a part of aLevel, with the arrangement layout; answer a placement of aLevel where each part is moved where its box went."

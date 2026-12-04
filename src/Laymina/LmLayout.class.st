@@ -167,6 +167,38 @@ LmLayout class >> exampleCollectionHierarchy [
 	^ graph computeLayout inspect
 ]
 
+{ #category : 'private - samples' }
+LmLayout class >> gridEdges [
+	"Answer the edges of a grid of 5 by 5 nodes, each linked to its right and lower neighbors."
+
+	| edges |
+	edges := OrderedCollection new.
+	0 to: 4 do: [ :row |
+		0 to: 4 do: [ :column |
+			| node |
+			node := row * 5 + column + 1.
+			column < 4 ifTrue: [
+				edges add: {
+					node.
+					(node + 1) } ].
+			row < 4 ifTrue: [
+				edges add: {
+					node.
+					(node + 5) } ] ] ].
+	^ edges asArray
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> gridSample [
+	"Answer a sample of a grid of 5 by 5 nodes, for the layouts placing nodes by the length of their edges."
+
+	^ self newSample
+		  name: 'Grid';
+		  description: 'A grid of 5 by 5 nodes: a regular mesh that should unfold flat.';
+		  edges: self gridEdges;
+		  yourself
+]
+
 { #category : 'private - demo' }
 LmLayout class >> groupedClasses: aCollectionOfAssociations [
 	"Answer a graph with a node per group (name -> classes) holding a node per class, padded to leave room for its label. Empty groups are left out: they would be leaves that are not classes."
@@ -206,6 +238,32 @@ LmLayout class >> labelExtentOf: aClass [
 	"Answer the extent of a box showing the name of aClass."
 
 	^ aClass name size * 7 + 12 @ 22
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> largeHierarchyEdges [
+	"Answer the edges of a tree of sixty nodes: classes of the Collection hierarchy, each linked to its subclasses."
+
+	^ #( #( #Collection #SequenceableCollection ) #( #Collection #HashedCollection ) #( #Collection #Bag ) #( #Collection #CharacterSet )
+	     #( #Collection #CharacterSetComplement ) #( #Collection #BitmapCharacterSet ) #( #Collection #WideCharacterSet )
+	     #( #Collection #DoubleLinkedList ) #( #Collection #Heap ) #( #Collection #OrderedDictionary )
+	     #( #Collection #SmallDictionary ) #( #Collection #StandardOrderedDictionary ) #( #SequenceableCollection
+	        #ArrayedCollection ) #( #SequenceableCollection #Interval ) #( #SequenceableCollection #LinkedList )
+	     #( #SequenceableCollection #OrderedCollection ) #( #ArrayedCollection #Array ) #( #ArrayedCollection #ByteArray )
+	     #( #ArrayedCollection #DoubleByteArray ) #( #ArrayedCollection #DoubleWordArray ) #( #ArrayedCollection #Float32Array )
+	     #( #ArrayedCollection #Float64Array ) #( #ArrayedCollection #IntegerArray ) #( #ArrayedCollection #SparseLargeTable )
+	     #( #ArrayedCollection #String ) #( #ArrayedCollection #WordArray ) #( #Array #WeakArray ) #( #String #ByteString )
+	     #( #String #Symbol ) #( #String #WideString ) #( #Symbol #ByteSymbol ) #( #Symbol #WideSymbol ) #( #SparseLargeTable
+	        #SparseLargeArray ) #( #LinkedList #Stack ) #( #OrderedCollection #SortedCollection )
+	     #( #OrderedCollection #WeakOrderedCollection ) #( #HashedCollection #Dictionary ) #( #HashedCollection #Set )
+	     #( #Bag #IdentityBag ) #( #Dictionary #IdentityDictionary ) #( #Dictionary #KeyedTree ) #( #Dictionary #PluggableDictionary )
+	     #( #Dictionary #WeakKeyDictionary ) #( #Dictionary #WeakValueDictionary ) #( #IdentityDictionary #WeakIdentityKeyDictionary )
+	     #( #WeakValueDictionary #WeakIdentityValueDictionary ) #( #Set #IdentitySet ) #( #Set #PluggableSet )
+	     #( #Set #WeakSet ) #( #WeakSet #WeakIdentitySet ) #( #OrderedDictionary #OrderedIdentityDictionary )
+	     #( #SmallDictionary #SmallIdentityDictionary ) #( #StandardOrderedDictionary #StandardOrderedIdentityDictionary )
+	     #( #StandardOrderedDictionary #OrderPreservingDictionary ) #( #StandardOrderedDictionary #OrderPreservingStringDictionary )
+	     #( #OrderPreservingDictionary #OrderPreservingIdentityDictionary )
+	     #( #OrderPreservingStringDictionary #OrderPreservingIdentityStringDictionary ) )
 ]
 
 { #category : 'private - demo' }
@@ -251,6 +309,36 @@ LmLayout class >> namedLayoutClasses [
 		  a layoutName <= b layoutName ]
 ]
 
+{ #category : 'private - samples' }
+LmLayout class >> nestedSample [
+	"Answer a sample of three boxes in a row, collections, numbers and streams, each holding a small class hierarchy laid out by one of my instances; when my instances use edges, each class is linked to its subclasses."
+
+	^ self newSample
+		  name: 'Nested boxes';
+		  description: 'Three boxes in a row, each holding a small class hierarchy laid out with this layout.';
+		  nodes: #( 'Collections' 'Numbers' 'Streams' );
+		  boxes: {
+			  (#Collections
+			   ->
+				   #( #Collection #SequenceableCollection #HashedCollection #OrderedCollection #ArrayedCollection #Array #String #Set #Dictionary
+				      #IdentityDictionary )).
+			  ('Numbers' -> #( #Magnitude #Number #Integer #Float #Fraction #ScaledDecimal #Character )).
+			  ('Streams' -> #( #Stream #PositionableStream #ReadStream #WriteStream #ReadWriteStream )) };
+		  edges: (self usesEdges
+			   ifTrue: [
+				   self smallHierarchyEdges
+				   , #( #( #Magnitude #Number ) #( #Magnitude #Character ) #( #Number #Integer ) #( #Number #Float ) #( #Number #Fraction )
+					      #( #Fraction #ScaledDecimal ) #( #Stream #PositionableStream ) #( #PositionableStream #ReadStream )
+					      #( #PositionableStream #WriteStream ) #( #WriteStream #ReadWriteStream ) ) ]
+			   ifFalse: [ #(  ) ]);
+		  layoutClass: LmHorizontalLineLayout;
+		  parameters: {
+			  (#gap -> 40).
+			  (#alignment -> #start) };
+		  boxLayoutClass: self parameters: #(  );
+		  yourself
+]
+
 { #category : 'private - demo' }
 LmLayout class >> nestedSampleGroups [
 	"Answer the boxes of my nested sample, as name -> classes, each group a small hierarchy."
@@ -271,6 +359,15 @@ LmLayout class >> nestedSampleGroups [
 			   ReadStream.
 			   WriteStream.
 			   ReadWriteStream }) }
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> newSample [
+	"Answer a sample laid out by one of my instances, for my sample methods to fill."
+
+	^ LmLayoutSample new
+		  layoutClass: self;
+		  yourself
 ]
 
 { #category : 'private - demo' }
@@ -299,12 +396,37 @@ LmLayout class >> packageDependencies [
 	^ graph
 ]
 
+{ #category : 'private - samples' }
+LmLayout class >> packageDependencyEdges [
+	"Answer the edges of a directed graph with cycles: Bloc packages, each linked to the packages it uses."
+
+	^ #( #( #Bloc #'Bloc-Layout' ) #( #Bloc #'Bloc-SVG' ) #( #Bloc #'Bloc-Text-Elements' ) #( #'Bloc-Alexandrie' #Bloc )
+	     #( #'Bloc-Alexandrie' #'Bloc-Text' ) #( #'Bloc-Animation' #Bloc ) #( #'Bloc-DevTool' #Bloc ) #( #'Bloc-DevTool'
+	        #'Bloc-Layout' ) #( #'Bloc-DevTool' #'Bloc-Text-Rope' ) #( #'Bloc-DragNDrop' #Bloc ) #( #'Bloc-DragNDrop'
+	        #'Bloc-Animation' ) #( #'Bloc-Infinite' #Bloc ) #( #'Bloc-Infinite' #'Bloc-PullAndSlide' )
+	     #( #'Bloc-Layout' #Bloc ) #( #'Bloc-PullAndSlide' #Bloc ) #( #'Bloc-SVG' #Bloc ) #( #'Bloc-SVG' #'Bloc-Text' )
+	     #( #'Bloc-Spec2' #Bloc ) #( #'Bloc-Spec2' #'BlocHost-Morphic' ) #( #'Bloc-Text' #Bloc ) #( #'Bloc-Text-Elements'
+	        #'Bloc-Text' ) #( #'Bloc-Text-Elements' #'Bloc-Text-Rope' ) #( #'Bloc-Text-Rope' #'Bloc-Text' )
+	     #( #'BlocHost-Morphic' #Bloc ) #( #'BlocHost-OSWindow' #Bloc ) )
+]
+
 { #category : 'private - demo' }
 LmLayout class >> packageNamesUsedBy: aPackage [
 	"Answer the names of the packages defining a class referenced by a method of aPackage, other than aPackage, sorted."
 
 	^ (((aPackage methods flatCollect: [ :each | each referencedClasses ]) collect: [ :each | each package name ] as: Set)
 		   copyWithout: aPackage name) asArray sorted
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> packagesSample [
+	"Answer a sample of the dependencies of Bloc packages, a directed graph with a hub and cycles."
+
+	^ self newSample
+		  name: 'Package dependencies';
+		  description: 'Bloc packages, each linked to the packages it uses: a hub and some cycles.';
+		  edges: self packageDependencyEdges;
+		  yourself
 ]
 
 { #category : 'describing' }
@@ -333,6 +455,16 @@ LmLayout class >> referencedClassesOf: aClass [
 		   each == aClass ]) asArray sorted: [ :a :b | a name <= b name ]
 ]
 
+{ #category : 'private - samples' }
+LmLayout class >> ringEdges [
+	"Answer the edges of a ring of the numbers 1 to 12 with two chords."
+
+	^ ((1 to: 12) collect: [ :each |
+		   {
+			   each.
+			   (each \\ 12 + 1) } ]) , #( #( 1 7 ) #( 3 9 ) )
+]
+
 { #category : 'private - demo' }
 LmLayout class >> ringOfTwelve [
 	"Answer a ring of the numbers 1 to 12 with two chords."
@@ -343,6 +475,33 @@ LmLayout class >> ringOfTwelve [
 	1 to: 12 do: [ :each | graph addEdgeFromModel: each toModel: each \\ 12 + 1 ].
 	#( #( 1 7 ) #( 3 9 ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
 	^ graph
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> ringSample [
+	"Answer a sample of the numbers 1 to 12 in a ring with two chords, for the layouts that draw rings."
+
+	^ self newSample
+		  name: 'Ring';
+		  description: 'The numbers 1 to 12 in a ring with two chords.';
+		  edges: self ringEdges;
+		  yourself
+]
+
+{ #category : 'samples' }
+LmLayout class >> sampleBoxes [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Twelve boxes';
+		  description: 'Twelve boxes of different widths and heights, without edges.';
+		  nodes: (1 to: 12) asArray;
+		  extents: ((1 to: 12) collect: [ :each |
+			   {
+				   each.
+				   (each * 37 \\ 60 + 20).
+				   (each * 23 \\ 40 + 15) } ]);
+		  yourself
 ]
 
 { #category : 'private - demo' }
@@ -369,6 +528,22 @@ LmLayout class >> sampleLayout [
 ]
 
 { #category : 'samples' }
+LmLayout class >> sampleManyBoxes [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Sixty boxes';
+		  description: 'Sixty boxes of different widths and heights, without edges.';
+		  nodes: (1 to: 60) asArray;
+		  extents: ((1 to: 60) collect: [ :each |
+			   {
+				   each.
+				   (each * 37 \\ 60 + 15).
+				   (each * 23 \\ 40 + 10) } ]);
+		  yourself
+]
+
+{ #category : 'samples' }
 LmLayout class >> sampleMedium [
 	"Answer a graph of about a hundred nodes, laid out with one of my instances."
 
@@ -392,6 +567,13 @@ LmLayout class >> sampleNested [
 	^ graph
 ]
 
+{ #category : 'samples' }
+LmLayout class >> sampleNestedBoxes [
+
+	<layoutSample>
+	^ self nestedSample
+]
+
 { #category : 'private - demo' }
 LmLayout class >> sampleOn: aGraph [
 	"Give aGraph the layout of my samples and answer it."
@@ -401,10 +583,44 @@ LmLayout class >> sampleOn: aGraph [
 ]
 
 { #category : 'samples' }
+LmLayout class >> sampleSelectors [
+	"Answer the selectors of my samples, class-side methods marked <layoutSample>, mine and those of my superclasses below LmLayout, sorted. When there is none, answer the general samples of LmLayout, which only use the sizes of the nodes."
+
+	| selectors |
+	selectors := ((self withAllSuperclasses copyUpTo: LmLayout) flatCollect: [ :each | self sampleSelectorsOf: each class ]) asSet.
+	selectors ifEmpty: [ selectors := self sampleSelectorsOf: LmLayout class ].
+	^ selectors asArray sorted
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> sampleSelectorsOf: aMetaclass [
+
+	^ aMetaclass methods select: [ :each | each hasPragmaNamed: #layoutSample ] thenCollect: [ :each | each selector ]
+]
+
+{ #category : 'samples' }
 LmLayout class >> sampleSmall [
 	"Answer a small graph, a dozen nodes, laid out with one of my instances; subclasses answer one that shows them better."
 
 	^ self sampleOn: (self sampleGraphOf: self tenCollectionClasses)
+]
+
+{ #category : 'samples' }
+LmLayout class >> samples [
+	"Answer my samples, each a new LmLayoutSample telling which graph and which parameters show my instances well, the smallest first."
+
+	^ (self sampleSelectors collect: [ :each | self perform: each ]) sorted: [ :a :b |
+		  a nodeCount < b nodeCount or: [ a nodeCount = b nodeCount and: [ a name <= b name ] ] ]
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> smallHierarchyEdges [
+	"Answer the edges of a small tree: ten classes of the Collection hierarchy, each linked to its subclasses."
+
+	^ #( #( #Collection #SequenceableCollection ) #( #Collection #HashedCollection ) #( #SequenceableCollection
+	        #OrderedCollection ) #( #SequenceableCollection #ArrayedCollection ) #( #ArrayedCollection #Array )
+	     #( #ArrayedCollection #String ) #( #HashedCollection #Set ) #( #HashedCollection #Dictionary )
+	     #( #Dictionary #IdentityDictionary ) )
 ]
 
 { #category : 'private - demo' }
@@ -422,6 +638,19 @@ LmLayout class >> tenCollectionClasses [
 		  Set.
 		  Dictionary.
 		  IdentityDictionary }
+]
+
+{ #category : 'private - samples' }
+LmLayout class >> twoClustersSample [
+	"Answer a sample of two dense groups joined by one edge, for the layouts placing nodes by the length of their edges."
+
+	^ self newSample
+		  name: 'Two clusters';
+		  description: 'Two dense groups joined by a single bridge edge: each group should stay together.';
+		  edges:
+			  #( #( #a1 #a2 ) #( #a1 #a3 ) #( #a1 #a4 ) #( #a2 #a3 ) #( #a2 #a5 ) #( #a3 #a4 ) #( #a4 #a5 ) #( #a5 #a1 ) #( #b1 #b2 )
+			     #( #b1 #b3 ) #( #b2 #b3 ) #( #b2 #b4 ) #( #b3 #b5 ) #( #b4 #b5 ) #( #b5 #b1 ) #( #b4 #b1 ) #( #a5 #b1 ) );
+		  yourself
 ]
 
 { #category : 'describing' }

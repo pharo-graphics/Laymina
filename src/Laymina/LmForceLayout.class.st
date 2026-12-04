@@ -198,6 +198,13 @@ LmForceLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmForceLayout class >> sampleGrid [
+
+	<layoutSample>
+	^ self gridSample
+]
+
+{ #category : 'samples' }
 LmForceLayout class >> sampleLarge [
 	"Answer the classes of Bloc that reference each other, several hundred small boxes."
 
@@ -215,10 +222,37 @@ LmForceLayout class >> sampleMedium [
 ]
 
 { #category : 'samples' }
+LmForceLayout class >> sampleNestedBoxes [
+	<layoutSample>
+	^ self nestedSample
+]
+
+{ #category : 'samples' }
+LmForceLayout class >> samplePackages [
+
+	<layoutSample>
+	^ self packagesSample
+]
+
+{ #category : 'samples' }
+LmForceLayout class >> sampleRing [
+
+	<layoutSample>
+	^ self ringSample
+]
+
+{ #category : 'samples' }
 LmForceLayout class >> sampleSmall [
 	"Answer a ring of twelve numbers with two chords."
 
 	^ self sampleOn: self ringOfTwelve
+]
+
+{ #category : 'samples' }
+LmForceLayout class >> sampleTwoClusters [
+
+	<layoutSample>
+	^ self twoClustersSample
 ]
 
 { #category : 'simulating' }

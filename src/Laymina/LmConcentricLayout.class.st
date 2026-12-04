@@ -97,6 +97,19 @@ LmConcentricLayout class >> parametersOn: aBuilder [
 			'Space the rings evenly, so that values read as distances from the center; otherwise each ring is as close to the previous one as its nodes allow.'
 ]
 
+{ #category : 'samples' }
+LmConcentricLayout class >> sampleHubs [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Hubs';
+		  description: 'Two hubs linked to many nodes and to each other: the most linked nodes go to the inner rings.';
+		  edges:
+			  #( #( #hub #a ) #( #hub #b ) #( #hub #c ) #( #hub #d ) #( #hub #e ) #( #hub #f ) #( #hub #g ) #( #hub #core ) #( #core #h )
+			     #( #core #i ) #( #core #j ) #( #core #k ) #( #a #b ) #( #h #i ) );
+		  yourself
+]
+
 { #category : 'describing' }
 LmConcentricLayout class >> valueParametersOn: aBuilder [
 	"Describe how values make rings."

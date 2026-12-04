@@ -67,7 +67,7 @@ LmLayoutStudioPresenterTest >> testArrowheadsCanBeTurnedOff [
 { #category : 'tests - graph and boxes' }
 LmLayoutStudioPresenterTest >> testBoxRowEditsTheLayoutAndThePaddingOfItsBox [
 
-	studio selectSampleSize: #sampleNested.
+	studio selectSampleNamed: 'Nested boxes'.
 	self assert: (self boxRow nestedEditors collect: [ :each | each parameter selector ] as: Array) equals: #( #layout #padding )
 ]
 
@@ -75,7 +75,7 @@ LmLayoutStudioPresenterTest >> testBoxRowEditsTheLayoutAndThePaddingOfItsBox [
 LmLayoutStudioPresenterTest >> testChangingTheLayoutOfABoxDrawsAgain [
 
 	| before |
-	studio selectSampleSize: #sampleNested.
+	studio selectSampleNamed: 'Nested boxes'.
 	before := studio previewElement.
 	self boxRow nestedEditors first enter: LmGridLayout new.
 	self assert: (studio sampleGraph nodeFor: 'Collections') layout class identicalTo: LmGridLayout.
@@ -86,7 +86,7 @@ LmLayoutStudioPresenterTest >> testChangingTheLayoutOfABoxDrawsAgain [
 LmLayoutStudioPresenterTest >> testChangingTheLayoutOfABoxShowsItsParameters [
 
 	| layoutEditor |
-	studio selectSampleSize: #sampleNested.
+	studio selectSampleNamed: 'Nested boxes'.
 	layoutEditor := self boxRow nestedEditors first.
 	layoutEditor enter: LmGridLayout new.
 	self
@@ -102,6 +102,15 @@ LmLayoutStudioPresenterTest >> testChoosingARoutingDrawsTheSampleWithIt [
 	(self graphEditorOf: #routing) enter: #polyline.
 	self assert: studio sampleGraph router class identicalTo: LmPolylineRouter.
 	self deny: studio previewElement identicalTo: before
+]
+
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testChoosingAnotherLayoutKeepsTheSampleOfTheSameName [
+
+	studio selectLayoutClass: LmForceLayout.
+	studio selectSampleNamed: 'Grid'.
+	studio selectLayoutClass: LmStressLayout.
+	self assert: studio sampleList selectedItem name equals: 'Grid'
 ]
 
 { #category : 'tests' }
@@ -122,7 +131,6 @@ LmLayoutStudioPresenterTest >> testEditingANestedParameterDrawsThePreviewAgain [
 
 	| before arrangementEditor |
 	studio selectLayoutClass: LmComponentsLayout.
-	studio selectSampleSize: #sampleMedium.
 	before := studio previewElement.
 	arrangementEditor := studio editors detect: [ :each | each parameter selector = #arrangementLayout ].
 	(arrangementEditor nestedEditors detect: [ :each | each parameter selector = #maximumLength ]) enter: 100.
@@ -191,6 +199,18 @@ LmLayoutStudioPresenterTest >> testHighlightCanBeTurnedOff [
 	self deny: (self isDimmed: self lastNodeElement)
 ]
 
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testKeepSettingsKeepsTheEditedParameters [
+
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio selectSampleNamed: 'State machine'.
+	(studio editors detect: [ :each | each parameter selector = #layerGap ]) enter: 90.
+	studio keepSettingsCheckBox state: true.
+	studio selectSampleNamed: 'Package dependencies'.
+	self assert: studio editedLayout layerGap equals: 90.
+	self assert: studio sampleGraph layout identicalTo: studio editedLayout
+]
+
 { #category : 'tests - layout list' }
 LmLayoutStudioPresenterTest >> testLayoutListIsTitled [
 
@@ -207,7 +227,7 @@ LmLayoutStudioPresenterTest >> testLayoutRowIsNamedAfterTheEditedLayout [
 { #category : 'tests - graph and boxes' }
 LmLayoutStudioPresenterTest >> testLayoutRowOfTheNestedSampleIsThatOfTheTopLevel [
 
-	studio selectSampleSize: #sampleNested.
+	studio selectSampleNamed: 'Nested boxes'.
 	self assert: studio parametersTable roots second labelText equals: 'Layout: ' , studio sampleGraph layout class layoutName
 ]
 
@@ -216,7 +236,8 @@ LmLayoutStudioPresenterTest >> testMaximumLayerWidthNarrowsThePreview [
 
 	| before |
 	studio selectLayoutClass: LmSugiyamaLayout.
-	studio selectSampleSize: #sampleMedium.
+	studio selectSampleNamed: 'Large tree, layers wrapped'.
+	(studio editors detect: [ :each | each parameter selector = #maximumLayerWidth ]) enter: 0.
 	before := studio previewElement extent x.
 	(studio editors detect: [ :each | each parameter selector = #maximumLayerWidth ]) enter: 800.
 	self assert: studio editedLayout maximumLayerWidth equals: 800.
@@ -239,14 +260,14 @@ LmLayoutStudioPresenterTest >> testNestedEditorsAreChildrenOfTheirLayoutEditor [
 LmLayoutStudioPresenterTest >> testNestedSampleBoxesUseTheChosenLayout [
 
 	studio selectLayoutClass: LmCircleLayout.
-	studio selectSampleSize: #sampleNested.
+	studio selectSampleNamed: 'Nested boxes'.
 	self assert: (studio sampleGraph nodeFor: 'Streams') layout class identicalTo: LmCircleLayout
 ]
 
 { #category : 'tests - graph and boxes' }
 LmLayoutStudioPresenterTest >> testNestedSampleShowsOneRowPerBox [
 
-	studio selectSampleSize: #sampleNested.
+	studio selectSampleNamed: 'Nested boxes'.
 	self
 		assert: ((studio parametersTable roots last: 3) collect: [ :each | each labelText ] as: Array)
 		equals: #( 'Collections' 'Numbers' 'Streams' )
@@ -316,6 +337,15 @@ LmLayoutStudioPresenterTest >> testRelayoutShowsItsTime [
 	self assert: (studio drawingTimeText matchesRegex: 'Laid out again in \d+ ms; .*')
 ]
 
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testSamplesAreThoseOfTheChosenLayout [
+
+	studio selectLayoutClass: LmSugiyamaLayout.
+	self
+		assert: (studio sampleList items collect: [ :each | each name ] as: Set)
+		equals: (LmSugiyamaLayout samples collect: [ :each | each name ] as: Set)
+]
+
 { #category : 'tests - layout list' }
 LmLayoutStudioPresenterTest >> testSearchingKeepsTheMatchingLayouts [
 
@@ -337,9 +367,9 @@ LmLayoutStudioPresenterTest >> testSelectingALayoutEditsANewLayoutOfThatClass [
 LmLayoutStudioPresenterTest >> testSelectingALayoutShowsItsSample [
 
 	studio selectLayoutClass: LmTreeMapLayout.
-	self assert: studio sampleGraph nodes size equals: LmTreeMapLayout sampleSmall nodes size.
+	self assert: studio sampleGraph nodes size equals: LmTreeMapLayout samples first graph nodes size.
 	self assert: studio editedLayout identicalTo: studio sampleGraph layout.
-	self assert: studio editedLayout extent equals: LmTreeMapLayout sampleLayout extent
+	self assert: studio editedLayout extent equals: 900 @ 600
 ]
 
 { #category : 'tests' }
@@ -351,22 +381,40 @@ LmLayoutStudioPresenterTest >> testSelectingALayoutShowsOneEditorPerParameter [
 		equals: (LmGridLayout parameters collect: [ :each | each selector ] as: Array)
 ]
 
-{ #category : 'tests' }
-LmLayoutStudioPresenterTest >> testSelectingASizeDrawsTheSampleOfThatSize [
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testSelectingASampleDrawsIt [
 
 	| before |
 	studio selectLayoutClass: LmGridLayout.
 	before := studio previewElement.
-	studio selectSampleSize: #sampleMedium.
+	studio selectSampleNamed: 'Sixty boxes'.
 	self deny: studio previewElement identicalTo: before.
-	self assert: studio sampleGraph nodes size equals: LmGridLayout sampleMedium nodes size
+	self assert: studio sampleGraph nodes size equals: 60
 ]
 
-{ #category : 'tests - layout list' }
-LmLayoutStudioPresenterTest >> testSelectingASizeKeepsTheLayoutHiddenBySearch [
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testSelectingASampleKeepsTheLayoutHiddenBySearch [
 
 	studio selectLayoutClass: LmGridLayout.
 	studio layoutList filterInputPresenter text: 'circle'.
-	studio selectSampleSize: #sampleMedium.
+	studio selectSampleNamed: 'Sixty boxes'.
 	self assert: studio editedLayout class equals: LmGridLayout
+]
+
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testSelectingASampleTakesItsParameters [
+
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio selectSampleNamed: 'Tall node, layers compacted'.
+	self assert: studio editedLayout compactsLayers
+]
+
+{ #category : 'as yet unclassified' }
+LmLayoutStudioPresenterTest >> testSelectingAnotherSampleDropsTheEditedParameters [
+
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio selectSampleNamed: 'State machine'.
+	(studio editors detect: [ :each | each parameter selector = #layerGap ]) enter: 90.
+	studio selectSampleNamed: 'Package dependencies'.
+	self assert: studio editedLayout layerGap equals: 40
 ]

@@ -143,6 +143,32 @@ LmCircleLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmCircleLayout class >> sampleNestedBoxes [
+	<layoutSample>
+	^ self nestedSample
+]
+
+{ #category : 'samples' }
+LmCircleLayout class >> sampleRing [
+
+	<layoutSample>
+	^ self ringSample
+]
+
+{ #category : 'samples' }
+LmCircleLayout class >> sampleShuffledRing [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Shuffled ring, fewer crossings';
+		  description: 'The ring of twelve given in a scrambled order: ordering the nodes to cross less finds the ring again.';
+		  nodes: #( 1 7 4 10 2 8 5 11 3 9 6 12 );
+		  edges: self ringEdges;
+		  parameters: { (#nodeOrder -> #fewerCrossings) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmCircleLayout class >> sampleSmall [
 	"Answer a ring of twelve numbers with two chords."
 

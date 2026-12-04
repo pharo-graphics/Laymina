@@ -86,6 +86,32 @@ LmTreeMapLayout class >> layoutName [
 	^ 'Treemap'
 ]
 
+{ #category : 'samples' }
+LmTreeMapLayout class >> methodCounts [
+	"Answer the weights of the classes of my samples: about their number of methods."
+
+	^ Dictionary newFrom: {
+		  (#Collection -> 180).
+		  (#SequenceableCollection -> 230).
+		  (#HashedCollection -> 40).
+		  (#OrderedCollection -> 70).
+		  (#ArrayedCollection -> 50).
+		  (#Array -> 60).
+		  (#String -> 330).
+		  (#Set -> 30).
+		  (#Dictionary -> 90).
+		  (#Magnitude -> 15).
+		  (#Number -> 200).
+		  (#Integer -> 260).
+		  (#Float -> 170).
+		  (#Fraction -> 60).
+		  (#ScaledDecimal -> 30).
+		  (#Stream -> 90).
+		  (#PositionableStream -> 70).
+		  (#ReadStream -> 20).
+		  (#WriteStream -> 60) }
+]
+
 { #category : 'describing' }
 LmTreeMapLayout class >> parametersOn: aBuilder [
 
@@ -130,10 +156,44 @@ LmTreeMapLayout class >> sampleMedium [
 ]
 
 { #category : 'samples' }
+LmTreeMapLayout class >> sampleSliceDice [
+
+	<layoutSample>
+	^ self sampleWeightedBoxes
+		  name: 'Weighted packages, slice and dice';
+		  description: 'The same packages tiled by alternating slices instead of squares: thinner tiles, but in the given order.';
+		  parameters: {
+			  (#extent -> (900 @ 600)).
+			  (#tiling -> #sliceDice).
+			  (#weight -> [ :model | self methodCounts at: model ifAbsent: [ 1 ] ]) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmTreeMapLayout class >> sampleSmall [
 	"Answer the package tags of Laymina holding their classes, weighted by their number of methods."
 
 	^ self sampleOn: (self groupedClasses: self layminaClassesByTag)
+]
+
+{ #category : 'samples' }
+LmTreeMapLayout class >> sampleWeightedBoxes [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Weighted packages';
+		  description: 'Three packages holding their classes, each class weighted by its number of methods.';
+		  nodes: #( #Collections #Numbers #Streams );
+		  boxes: {
+			  (#Collections
+			   ->
+				   #( #Collection #SequenceableCollection #HashedCollection #OrderedCollection #ArrayedCollection #Array #String #Set #Dictionary )).
+			  (#Numbers -> #( #Magnitude #Number #Integer #Float #Fraction #ScaledDecimal )).
+			  (#Streams -> #( #Stream #PositionableStream #ReadStream #WriteStream )) };
+		  parameters: {
+			  (#extent -> (900 @ 600)).
+			  (#weight -> [ :model | self methodCounts at: model ifAbsent: [ 1 ] ]) };
+		  yourself
 ]
 
 { #category : 'describing' }

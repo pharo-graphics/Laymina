@@ -97,6 +97,13 @@ LmStressLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmStressLayout class >> sampleGrid [
+
+	<layoutSample>
+	^ self gridSample
+]
+
+{ #category : 'samples' }
 LmStressLayout class >> sampleMedium [
 	"Answer the classes of Laymina that reference each other."
 
@@ -107,10 +114,37 @@ LmStressLayout class >> sampleMedium [
 ]
 
 { #category : 'samples' }
+LmStressLayout class >> sampleNestedBoxes [
+	<layoutSample>
+	^ self nestedSample
+]
+
+{ #category : 'samples' }
+LmStressLayout class >> samplePackages [
+
+	<layoutSample>
+	^ self packagesSample
+]
+
+{ #category : 'samples' }
+LmStressLayout class >> sampleRing [
+
+	<layoutSample>
+	^ self ringSample
+]
+
+{ #category : 'samples' }
 LmStressLayout class >> sampleSmall [
 	"Answer a ring of twelve numbers with two chords."
 
 	^ self sampleOn: self ringOfTwelve
+]
+
+{ #category : 'samples' }
+LmStressLayout class >> sampleTwoClusters [
+
+	<layoutSample>
+	^ self twoClustersSample
 ]
 
 { #category : 'accessing' }

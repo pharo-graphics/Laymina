@@ -137,6 +137,48 @@ LmForestLayout class >> parametersOn: aBuilder [
 			'Forward builds the tree from source to target: roots are the nodes without incoming edge. Backward builds it from target to source: roots are the nodes without outgoing edge, and a node hangs under one of its targets.'
 ]
 
+{ #category : 'samples' }
+LmForestLayout class >> sampleLargeTree [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Large tree';
+		  description: 'Sixty classes of the Collection hierarchy, each linked to its subclasses: wide levels and long names.';
+		  edges: self largeHierarchyEdges;
+		  yourself
+]
+
+{ #category : 'samples' }
+LmForestLayout class >> sampleNestedBoxes [
+	<layoutSample>
+	^ self nestedSample
+]
+
+{ #category : 'samples' }
+LmForestLayout class >> sampleNotATree [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Not a tree';
+		  description:
+			  'Two roots, a node with two parents, a cycle and a loop: the layout draws a spanning forest, each node under its first parent.';
+		  edges: #( #( #a #b ) #( #a #c ) #( #b #d ) #( #c #d ) #( #b #e ) #( #e #b ) #( #c #c ) #( #x #y ) );
+		  extents: #( #( #c 80 20 ) );
+		  parameters: { (#parents -> #first) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmForestLayout class >> sampleSmallTree [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Small tree';
+		  description: 'Ten classes of the Collection hierarchy, each linked to its subclasses.';
+		  edges: self smallHierarchyEdges;
+		  yourself
+]
+
 { #category : 'private - demo' }
 LmForestLayout class >> shortcutsGraph [
 	"Answer a chain #a #b #c #d with shortcuts from #a to every node, the shortcuts coming first: the first parent of #c and #d is #a, their deepest parent is the node before them in the chain."

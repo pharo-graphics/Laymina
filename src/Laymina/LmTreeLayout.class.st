@@ -140,6 +140,20 @@ LmTreeLayout class >> parametersOn: aBuilder [
 		help: 'Where the roots are, and toward which side the tree grows.'
 ]
 
+{ #category : 'samples' }
+LmTreeLayout class >> sampleLeftRightTree [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Large tree, left to right';
+		  description: 'The sixty classes of the large tree with levels as columns: long names stack better than they spread.';
+		  edges: self largeHierarchyEdges;
+		  parameters: {
+			  (#orientation -> #leftRight).
+			  (#verticalGap -> 8) };
+		  yourself
+]
+
 { #category : 'orientation' }
 LmTreeLayout >> breadthOf: anExtent [
 	"Answer the size of anExtent along a level of the tree."

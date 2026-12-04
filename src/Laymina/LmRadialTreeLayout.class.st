@@ -140,6 +140,18 @@ LmRadialTreeLayout class >> parametersOn: aBuilder [
 		help: 'Put every leaf on the outer ring (a radial dendrogram) instead of one ring below its parent.'
 ]
 
+{ #category : 'samples' }
+LmRadialTreeLayout class >> sampleAlignedLeaves [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Large tree, leaves aligned';
+		  description: 'The sixty classes of the large tree with all leaves on the outer ring.';
+		  edges: self largeHierarchyEdges;
+		  parameters: { (#alignLeaves -> true) };
+		  yourself
+]
+
 { #category : 'accessing' }
 LmRadialTreeLayout >> alignLeaves [
 
