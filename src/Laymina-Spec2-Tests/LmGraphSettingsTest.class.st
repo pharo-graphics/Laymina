@@ -57,6 +57,14 @@ LmGraphSettingsTest >> testEveryDefaultIsThatOfANewGraph [
 ]
 
 { #category : 'tests' }
+LmGraphSettingsTest >> testLoopStyle [
+
+	settings loopStyle: #side.
+	self assert: graph router loopStyle equals: #side.
+	self assert: settings loopStyle equals: #side
+]
+
+{ #category : 'tests' }
 LmGraphSettingsTest >> testPaddingIsThePaddingOfTheGraph [
 
 	settings padding: 25.

@@ -110,6 +110,12 @@ LmGraphSettings class >> parametersOn: aBuilder [
 		choices: #( #clipped #shared #spread );
 		help:
 			'Where edges joining the same two nodes meet their nodes: clipped (each bends through its own middle point, its ends close to the others), shared (all start at one point and end at one point, spread only in the middle) or spread (straight and side by side, each with its own ends).'.
+	(aBuilder choice: #loopStyle)
+		label: 'Loop style';
+		default: #corner;
+		choices: #( #corner #side );
+		help:
+			'How an edge from a node to itself is drawn: corner (as dot, leaving one border and coming back on the next one around a corner, so the arrowhead stands apart from the start) or side (leaving and reaching the same border).'.
 	(aBuilder number: #padding)
 		label: 'Padding';
 		default: 0;
@@ -179,6 +185,19 @@ LmGraphSettings >> edgeWeight: anInteger [
 LmGraphSettings >> graph [
 
 	^ graph
+]
+
+{ #category : 'accessing' }
+LmGraphSettings >> loopStyle [
+	"Answer how loops are drawn (see LmRouter>>loopStyle:)."
+
+	^ graph router loopStyle
+]
+
+{ #category : 'accessing' }
+LmGraphSettings >> loopStyle: aSymbol [
+
+	graph router loopStyle: aSymbol
 ]
 
 { #category : 'accessing' }

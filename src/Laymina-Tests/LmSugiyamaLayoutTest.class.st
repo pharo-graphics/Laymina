@@ -977,13 +977,14 @@ LmSugiyamaLayoutTest >> testWithLayersAsColumnsALoopMakesRoomBelowItsNode [
 { #category : 'tests - loops' }
 LmSugiyamaLayoutTest >> testWithLayersAsColumnsTheLoopGoesBelowItsNode [
 
-	| result a loop |
+	| result a loop points |
 	result := self columnsLoopResult.
 	a := result boundsOfModel: #a.
 	loop := result graph edges detect: [ :each | each isLoop ].
-	(result absolutePointsOf: loop) do: [ :each |
-		self assert: each y >= a bottom.
-		self assert: (each x between: a left and: a right) ]
+	points := result absolutePointsOf: loop.
+	self assert: points last y equals: a bottom.
+	self assert: (points inject: points first y into: [ :max :each | max max: each y ]) > a bottom.
+	points do: [ :each | self assert: each y >= a top ]
 ]
 
 { #category : 'tests - groups' }

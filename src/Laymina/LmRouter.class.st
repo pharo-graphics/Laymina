@@ -1,11 +1,14 @@
 "
-I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node (below it when the layers of a layered layout are columns, so it stays in its layer), growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
+I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop goes around the top right corner of its node (the bottom right one when the layers of a layered layout are columns, so it stays in its layer), or on its right side (below it with columns) with `loopStyle: #side`, growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
 
 ```
-   loop (rank 1, 2):   +---+          parallel edges a -> b, fanned
-                [a]-+   |               ___
-                 +------+          [a] /___\ [b]   parallelSpacing apart
-   a subclass routes a single edge (pointsOf:in:)
+   #corner loop (default)   #side loop (rank 1, 2)   parallel edges a -> b, fanned
+         +--+                       +---+                ___
+     +---|-+|                  [a]-+  |            [a] /___\ [b]
+     | a   |<+                     +-----+         parallelSpacing apart
+     +-----+
+   leaves the top, comes back on the right (as dot): the arrowhead stands apart
+   from the start; a subclass routes a single edge (pointsOf:in:)
 ```
 
 Edges a -> b in the three styles of `parallelEnds:`:
@@ -40,13 +43,14 @@ LmRouter exampleCompoundEdge
 - Routing is a separate, pluggable step: layouts only give hints (waypoints), so any router can follow any layout.
 - Routes are clipped to node rectangles so lines stop at node borders. An edge with a head or tail container (`LmEdge>>headContainer:`, dot's lhead and ltail) stops at the border of that container instead, on the line aimed at its node inside (`sourcePointOf:toward:in:`, `targetPointOf:toward:in:`, `clip:from:toward:`); a container holding both ends is ignored, as in dot.
 - I work on absolute bounds so edges across levels are routed like the others.
+- A corner loop is five points, a polyline; a router drawing Bezier curves (`drawsBezierCurves`) gets the same loop as one cubic curve, its control points pulled out along the two borders it leaves and reaches. Its ends stay on the node, at most half its width or height from the corner, so loops on small nodes do not leave them.
 
 ## Usage
 
 1. Users give a router to a graph with `LmGraph>>router:` (an `LmStraightRouter` by default).
 2. `LmLayoutEngine>>routeEdges` sends `routeEdges:in:` once per computation.
 
-Routers hold only their two settings and can be shared.
+Routers hold only their settings (loop size and style, parallel spacing and ends) and can be shared.
 "
 Class {
 	#name : 'LmRouter',
@@ -54,7 +58,8 @@ Class {
 	#instVars : [
 		'loopSize',
 		'parallelSpacing',
-		'parallelEnds'
+		'parallelEnds',
+		'loopStyle'
 	],
 	#category : 'Laymina-Routing',
 	#package : 'Laymina',
@@ -155,13 +160,39 @@ LmRouter >> clip: aRectangle toward: aPoint [
 	^ self clip: aRectangle from: aRectangle floatCenter toward: aPoint
 ]
 
-{ #category : 'copying' }
+{ #category : 'accessing' }
 LmRouter >> copySettingsFrom: aRouter [
 	"Draw loops and parallel edges as aRouter does."
 
 	loopSize := aRouter loopSize.
+	loopStyle := aRouter loopStyle.
 	parallelSpacing := aRouter parallelSpacing.
 	parallelEnds := aRouter parallelEnds
+]
+
+{ #category : 'private' }
+LmRouter >> cornerLoopOf: aRectangle size: aNumber below: aBoolean [
+	"Answer a loop of aNumber around a corner of aRectangle: leaving its top side and reaching its right side around the top right corner, or, when aBoolean, leaving its right side and reaching its bottom side around the bottom right corner. It reaches aNumber / 2 beyond the node on both sides; its ends stay on the node, at most half its width or height from the corner."
+
+	| out inX inY |
+	out := aNumber / 2.
+	inX := out min: aRectangle width / 2.
+	inY := out min: aRectangle height / 2.
+	^ aBoolean
+		  ifTrue: [
+			  {
+				  (aRectangle right @ (aRectangle bottom - inY)).
+				  (aRectangle right + out @ (aRectangle bottom - inY)).
+				  (aRectangle right + out @ (aRectangle bottom + out)).
+				  (aRectangle right - inX @ (aRectangle bottom + out)).
+				  (aRectangle right - inX @ aRectangle bottom) } ]
+		  ifFalse: [
+			  {
+				  (aRectangle right - inX @ aRectangle top).
+				  (aRectangle right - inX @ (aRectangle top - out)).
+				  (aRectangle right + out @ (aRectangle top - out)).
+				  (aRectangle right + out @ (aRectangle top + inY)).
+				  (aRectangle right @ (aRectangle top + inY)) } ]
 ]
 
 { #category : 'testing' }
@@ -183,6 +214,7 @@ LmRouter >> initialize [
 
 	super initialize.
 	loopSize := 20.
+	loopStyle := #corner.
 	parallelSpacing := 12.
 	parallelEnds := #clipped
 ]
@@ -203,32 +235,20 @@ LmRouter >> is: aPoint within: aRectangle [
 
 { #category : 'private' }
 LmRouter >> loopPointsOf: anEdge rank: anInteger in: aResult [
-	"Answer a rectangular loop beside the node of anEdge, inside its layer for layered layouts: on its right, or below it when the layers of the layout are columns (LmLayout>>layerAxis); loops of the same node get bigger with their rank."
+	"Answer a loop beside the node of anEdge, inside its layer for layered layouts: on its right, or below it when the layers of the layout are columns (LmLayout>>layerAxis); around a corner or on one side as loopStyle says. Loops of the same node get bigger with their rank. A router drawing Bezier curves gets one cubic curve: its two ends and two control points."
 
-	| bounds size |
+	| bounds size below points |
 	bounds := aResult absoluteBoundsOf: anEdge source.
 	size := loopSize * anInteger.
-	^ (self loopsGoBelowIn: aResult)
-		  ifTrue: [
-			  | left right bottom |
-			  left := bounds floatCenter x - (size / 2).
-			  right := bounds floatCenter x + (size / 2).
-			  bottom := bounds bottom + size.
-			  {
-				  (left @ bounds bottom).
-				  (left @ bottom).
-				  (right @ bottom).
-				  (right @ bounds bottom) } ]
-		  ifFalse: [
-			  | top bottom right |
-			  top := bounds floatCenter y - (size / 2).
-			  bottom := bounds floatCenter y + (size / 2).
-			  right := bounds right + size.
-			  {
-				  (bounds right @ top).
-				  (right @ top).
-				  (right @ bottom).
-				  (bounds right @ bottom) } ]
+	below := self loopsGoBelowIn: aResult.
+	loopStyle = #side ifTrue: [ ^ self sideLoopOf: bounds size: size below: below ].
+	points := self cornerLoopOf: bounds size: size below: below.
+	self drawsBezierCurves ifFalse: [ ^ points ].
+	^ {
+		  points first.
+		  (points first + (points second - points first * 2)).
+		  (points last + (points fourth - points last * 2)).
+		  points last }
 ]
 
 { #category : 'accessing' }
@@ -241,6 +261,19 @@ LmRouter >> loopSize [
 LmRouter >> loopSize: aNumber [
 
 	loopSize := aNumber
+]
+
+{ #category : 'accessing' }
+LmRouter >> loopStyle [
+
+	^ loopStyle
+]
+
+{ #category : 'accessing' }
+LmRouter >> loopStyle: aSymbol [
+	"Set how loops are drawn: #corner (the default, as dot: leaving one border of the node and coming back on the next one around a corner, so that the arrowhead is apart from the start) or #side (leaving and reaching the same border)."
+
+	loopStyle := aSymbol
 ]
 
 { #category : 'private' }
@@ -342,6 +375,28 @@ LmRouter >> routeEdges: aCollection in: aResult [
 			ifTrue: [ bundle doWithIndex: [ :each :index | points at: each put: (self loopPointsOf: each rank: index in: aResult) ] ]
 			ifFalse: [ self route: bundle into: points in: aResult ] ].
 	^ points
+]
+
+{ #category : 'private' }
+LmRouter >> sideLoopOf: aRectangle size: aNumber below: aBoolean [
+	"Answer a loop of aNumber leaving and reaching the right side of aRectangle around its middle, or its bottom side when aBoolean."
+
+	| center half |
+	center := aRectangle floatCenter.
+	half := aNumber / 2.
+	^ aBoolean
+		  ifTrue: [
+			  {
+				  (center x - half @ aRectangle bottom).
+				  (center x - half @ (aRectangle bottom + aNumber)).
+				  (center x + half @ (aRectangle bottom + aNumber)).
+				  (center x + half @ aRectangle bottom) } ]
+		  ifFalse: [
+			  {
+				  (aRectangle right @ (center y - half)).
+				  (aRectangle right + aNumber @ (center y - half)).
+				  (aRectangle right + aNumber @ (center y + half)).
+				  (aRectangle right @ (center y + half)) } ]
 ]
 
 { #category : 'private' }

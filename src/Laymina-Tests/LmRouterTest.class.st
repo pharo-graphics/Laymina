@@ -86,6 +86,44 @@ LmRouterTest >> testClipLeavesTheRectangleTowardThePoint [
 	self assert: (router clip: (0 @ 0 extent: 20 @ 10) toward: 10 @ 105) equals: 10 @ 10
 ]
 
+{ #category : 'tests - loops' }
+LmRouterTest >> testCornerLoopEndsStayOnTheirNode [
+
+	| graph loop result bounds points |
+	graph := self graphWithTwoNodes.
+	graph router loopSize: 200.
+	loop := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	bounds := result absoluteBoundsOf: loop source.
+	points := result absolutePointsOf: loop.
+	self assert: (points first x between: bounds left and: bounds right).
+	self assert: (points last y between: bounds top and: bounds bottom)
+]
+
+{ #category : 'tests - loops' }
+LmRouterTest >> testCornerLoopLeavesTheTopAndReachesTheRightSide [
+
+	| graph loop result bounds points |
+	graph := self graphWithTwoNodes.
+	loop := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	bounds := result absoluteBoundsOf: loop source.
+	points := result absolutePointsOf: loop.
+	self assert: points first y equals: bounds top.
+	self assert: points last x equals: bounds right
+]
+
+{ #category : 'tests - loops' }
+LmRouterTest >> testCornerLoopsGrowWithTheirRank [
+
+	| graph first second result |
+	graph := self graphWithTwoNodes.
+	first := graph addEdgeFromModel: #a toModel: #a.
+	second := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	self assert: (result routeOf: second) bounds width > (result routeOf: first) bounds width
+]
+
 { #category : 'tests - compound edges' }
 LmRouterTest >> testEdgeIntoAContainerStopsAtItsNodeByDefault [
 
@@ -222,16 +260,15 @@ LmRouterTest >> testLinkRoutesOfParallelEdgesAreApart [
 	self deny: (result routeOf: first) points first equals: (result routeOf: second) points first
 ]
 
-{ #category : 'tests' }
-LmRouterTest >> testLoopsGoAroundTheRightSideAndGrow [
+{ #category : 'tests - loops' }
+LmRouterTest >> testLoopStyleIsKeptWhenTheRoutingChanges [
 
-	| graph first second result |
-	graph := self graphWithTwoNodes.
-	first := graph addEdgeFromModel: #a toModel: #a.
-	second := graph addEdgeFromModel: #a toModel: #a.
-	result := graph computeLayout.
-	self assert: (result routeOf: first) points first x equals: 10.
-	self assert: (result routeOf: second) bounds width equals: 2 * (result routeOf: first) bounds width
+	| router |
+	router := LmPolylineRouter new.
+	router copySettingsFrom: (LmRouter new
+		 loopStyle: #side;
+		 yourself).
+	self assert: router loopStyle equals: #side
 ]
 
 { #category : 'tests' }
@@ -458,6 +495,19 @@ LmRouterTest >> testRoutesOfASplineRouterAreCurved [
 	result := graph computeLayout.
 	graph edges do: [ :each | self assert: (result routeOf: each) isCurved ].
 	self assert: (result routeOf: graph edges last) drawnPoints size > (result routeOf: graph edges last) points size
+]
+
+{ #category : 'tests - loops' }
+LmRouterTest >> testSideLoopsGoAroundTheRightSideAndGrow [
+
+	| graph first second result |
+	graph := self graphWithTwoNodes.
+	graph router loopStyle: #side.
+	first := graph addEdgeFromModel: #a toModel: #a.
+	second := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	self assert: (result routeOf: first) points first x equals: 10.
+	self assert: (result routeOf: second) bounds width equals: 2 * (result routeOf: first) bounds width
 ]
 
 { #category : 'tests - spline' }
