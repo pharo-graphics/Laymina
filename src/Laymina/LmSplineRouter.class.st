@@ -84,7 +84,7 @@ LmSplineRouter >> pointsOf: anEdge in: aResult [
 	^ self bezierThrough: (super pointsOf: anEdge in: aResult) in: aResult
 ]
 
-{ #category : 'routing' }
+{ #category : 'private' }
 LmSplineRouter >> pointsOf: anEdge offset: aVector in: aResult [
 	"Answer the control points of a smooth curve through the route of anEdge in a bundle of parallel edges, moved sideways by aVector."
 
