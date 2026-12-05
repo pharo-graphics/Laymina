@@ -62,3 +62,49 @@ LmPolylineRouter >> pointsOf: anEdge in: aResult [
 		  add: (self targetPointOf: anEdge toward: hints last in: aResult);
 		  asArray
 ]
+
+{ #category : 'private' }
+LmPolylineRouter >> pointsOf: anEdge offset: aVector in: aResult [
+	"Answer the route of anEdge in a bundle of parallel edges, moved sideways by aVector. When the layout gave it bends, every bend is moved along its layer (see shiftOf:in:) and the ends are clipped toward the moved bends (from its node centers, or from the centers moved alike with #spread; with #shared, the ends of the unmoved route), so the edges of the bundle run side by side in lanes, through the same layers, without a step. Without bends, see LmRouter."
+
+	| hints shift moved start end |
+	hints := self waypointsOf: anEdge outsideItsContainersIn: aResult.
+	(hints isEmpty or: [ aVector isZero ]) ifTrue: [ ^ super pointsOf: anEdge offset: aVector in: aResult ].
+	shift := self shiftOf: aVector in: aResult.
+	moved := hints collect: [ :each | each + shift ].
+	parallelEnds = #shared
+		ifTrue: [
+			start := self sourcePointOf: anEdge toward: hints first in: aResult.
+			end := self targetPointOf: anEdge toward: hints last in: aResult ]
+		ifFalse: [
+			| centerShift |
+			centerShift := parallelEnds = #spread
+				               ifTrue: [ shift ]
+				               ifFalse: [ 0 @ 0 ].
+			start := self
+				         clip: (aResult absoluteBoundsOf: anEdge clippingSource)
+				         from: (aResult absoluteBoundsOf: anEdge source) floatCenter + centerShift
+				         toward: moved first.
+			end := self
+				       clip: (aResult absoluteBoundsOf: anEdge clippingTarget)
+				       from: (aResult absoluteBoundsOf: anEdge target) floatCenter + centerShift
+				       toward: moved last ].
+	^ (OrderedCollection with: start)
+		  addAll: moved;
+		  add: end;
+		  asArray
+]
+
+{ #category : 'private' }
+LmPolylineRouter >> shiftOf: aVector in: aResult [
+	"Answer how far the bends of an edge in a bundle move for the sideways offset aVector: as far, along the layers of a layered layout (horizontally when layers are rows), on the side aVector points to, so that bends stay in their layer; aVector itself otherwise."
+
+	| axis across sign |
+	axis := aResult graph layout layerAxis.
+	axis ifNil: [ ^ aVector ].
+	across := axis y @ axis x.
+	sign := (aVector dotProduct: across) < 0
+		        ifTrue: [ -1 ]
+		        ifFalse: [ 1 ].
+	^ across * aVector r * sign
+]

@@ -60,6 +60,19 @@ LmRouterTest >> lineGraphRoutedBy: aRouter [
 	^ graph
 ]
 
+{ #category : 'tests - parallel' }
+LmRouterTest >> stateMachineBundleWith: aRouter [
+	"Answer the result of the state machine routed by aRouter and the routes, in absolute points, of its bundle of long edges between failed and connecting."
+
+	| graph result |
+	graph := LmSugiyamaLayout sampleStateMachine graph.
+	graph router: aRouter.
+	result := graph computeLayout.
+	^ result -> ((graph edges select: [ :each |
+		    (#( #failed #connecting ) includes: each source model) and: [ #( #failed #connecting ) includes: each target model ] ])
+		   collect: [ :each | each -> (result absolutePointsOf: each) ])
+]
+
 { #category : 'tests' }
 LmRouterTest >> testClipFromAPointLeavesTheRectangleOnItsLine [
 
@@ -480,6 +493,28 @@ LmRouterTest >> testParallelEdgesSpreadWithinASmallNode [
 	self assert: (starts collect: [ :each | each y ] as: Set) size equals: 3
 ]
 
+{ #category : 'tests - parallel' }
+LmRouterTest >> testParallelLongEdgesDoNotCrossEachOther [
+
+	{
+		LmPolylineRouter new.
+		LmSplineRouter new } do: [ :router |
+			| bundle routes |
+			bundle := self stateMachineBundleWith: router.
+			routes := bundle value collect: [ :each | (bundle key routeOf: each key) drawnPoints ].
+			self assert: (LmLayoutMetrics new crossingsOf: routes) equals: 0 ]
+]
+
+{ #category : 'tests - parallel' }
+LmRouterTest >> testParallelLongEdgesKeepTheirBends [
+	"Every edge of the bundle goes through as many bends as the layout gave it, moved sideways: none is cut short through a middle point."
+
+	| bundle |
+	bundle := self stateMachineBundleWith: LmPolylineRouter new.
+	self assert: bundle value size equals: 3.
+	bundle value do: [ :each | self assert: each value size equals: (bundle key absoluteWaypointsOf: each key) size + 2 ]
+]
+
 { #category : 'tests' }
 LmRouterTest >> testPolylineFollowsTheWaypointsOfTheLayout [
 	"The ends are clipped toward the waypoint, on the bottom side of each node."
@@ -582,6 +617,21 @@ LmRouterTest >> testSplineParallelEdgesAreDrawn [
 		route points size > 2 ifTrue: [
 			self assert: route points size - 1 \\ 3 equals: 0.
 			self assert: route curves isNotEmpty ] ]
+]
+
+{ #category : 'tests - spline' }
+LmRouterTest >> testSplineRoutesAreOneCurvePerPolylineSegment [
+	"Each spline route is the polyline route of its edge made smooth once: one cubic curve per segment, for edges alone and in bundles."
+
+	| graph polylines result |
+	graph := LmSugiyamaLayout sampleStateMachine graph.
+	graph router: LmPolylineRouter new.
+	result := graph computeLayout.
+	polylines := graph edges reject: [ :each | each isLoop ] thenCollect: [ :each | each -> (result routeOf: each) points size ].
+	graph router: LmSplineRouter new.
+	result := graph computeLayout.
+	polylines do: [ :each |
+		each value > 2 ifTrue: [ self assert: (result routeOf: each key) points size equals: each value - 1 * 3 + 1 ] ]
 ]
 
 { #category : 'tests' }
