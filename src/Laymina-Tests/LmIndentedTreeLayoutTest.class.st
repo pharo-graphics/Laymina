@@ -22,6 +22,31 @@ LmIndentedTreeLayoutTest >> resultWith: aLayout [
 ]
 
 { #category : 'tests' }
+LmIndentedTreeLayoutTest >> testBothSidesPutsTheFirstHalfOfTheChildrenOnTheRight [
+
+	| result root |
+	result := self resultWith: (LmIndentedTreeLayout new
+		           indent: 30;
+		           direction: #bothSides;
+		           yourself).
+	root := result boundsOfModel: #r.
+	self assert: (result boundsOfModel: #a) left equals: root center x + 30.
+	self assert: (result boundsOfModel: #b) right equals: root center x - 30.
+	self assert: (result boundsOfModel: #a1) left equals: root center x + 60
+]
+
+{ #category : 'tests' }
+LmIndentedTreeLayoutTest >> testBothSidesStartTheirRowsUnderTheRoot [
+
+	| result |
+	result := self resultWith: (LmIndentedTreeLayout new
+		           direction: #bothSides;
+		           yourself).
+	self assert: (result boundsOfModel: #a) top equals: (result boundsOfModel: #b) top.
+	self assert: (result boundsOfModel: #a) top equals: (result boundsOfModel: #r) bottom + 8
+]
+
+{ #category : 'tests' }
 LmIndentedTreeLayoutTest >> testChildIsOneIndentRightOfItsParent [
 
 	| result |
@@ -31,6 +56,45 @@ LmIndentedTreeLayoutTest >> testChildIsOneIndentRightOfItsParent [
 	self assert: (result boundsOfModel: #a) left - (result boundsOfModel: #r) left equals: 30.
 	self assert: (result boundsOfModel: #a1) left - (result boundsOfModel: #a) left equals: 30.
 	self assert: (result boundsOfModel: #b) left equals: (result boundsOfModel: #a) left
+]
+
+{ #category : 'tests' }
+LmIndentedTreeLayoutTest >> testEdgesHaveNoElbowsByDefault [
+
+	| result |
+	result := self resultWith: LmIndentedTreeLayout new.
+	self assert: (self waypointsFrom: #r to: #a in: result) isEmpty
+]
+
+{ #category : 'tests' }
+LmIndentedTreeLayoutTest >> testElbowGoesDownTheTrunkThenSideways [
+
+	| result root child |
+	result := self resultWith: (LmIndentedTreeLayout new
+		           indent: 30;
+		           elbows: true;
+		           yourself).
+	root := result boundsOfModel: #r.
+	child := result boundsOfModel: #a.
+	self assert: (self waypointsFrom: #r to: #a in: result) asArray equals: {
+		(root left + 15 @ root bottom).
+		(root left + 15 @ child center y) }
+]
+
+{ #category : 'tests' }
+LmIndentedTreeLayoutTest >> testElbowOfTheLeftSideOfARootLeavesItsMiddle [
+
+	| result root child |
+	result := self resultWith: (LmIndentedTreeLayout new
+		           indent: 30;
+		           direction: #bothSides;
+		           elbows: true;
+		           yourself).
+	root := result boundsOfModel: #r.
+	child := result boundsOfModel: #b.
+	self assert: (self waypointsFrom: #r to: #b in: result) asArray equals: {
+		(root center x - 15 @ root bottom).
+		(root center x - 15 @ child center y) }
 ]
 
 { #category : 'tests' }
@@ -77,4 +141,11 @@ LmIndentedTreeLayoutTest >> testSeveralRootsFollowEachOther [
 	result := graph computeLayout.
 	self assert: (result boundsOfModel: #s) left equals: (result boundsOfModel: #r) left.
 	self assert: (result boundsOfModel: #s) top > (result boundsOfModel: #x) top
+]
+
+{ #category : 'private' }
+LmIndentedTreeLayoutTest >> waypointsFrom: aSymbol to: anotherSymbol in: aResult [
+
+	^ aResult absoluteWaypointsOf:
+		  (aResult graph edges detect: [ :each | each source model = aSymbol and: [ each target model = anotherSymbol ] ])
 ]
