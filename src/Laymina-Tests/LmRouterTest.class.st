@@ -460,6 +460,35 @@ LmRouterTest >> testRoutesOfASplineRouterAreCurved [
 	self assert: (result routeOf: graph edges last) drawnPoints size > (result routeOf: graph edges last) points size
 ]
 
+{ #category : 'tests - spline' }
+LmRouterTest >> testSplineCurvesLeaveTheirPointsAcrossTheLayers [
+
+	| graph result |
+	graph := LmSugiyamaLayout samplePackages graph.
+	graph router: LmSplineRouter new.
+	result := graph computeLayout.
+	graph edges do: [ :each |
+		(result routeOf: each) curves do: [ :curve |
+			self assert: curve second x equals: curve first x.
+			self assert: curve third x equals: curve fourth x ] ]
+]
+
+{ #category : 'tests - spline' }
+LmRouterTest >> testSplineCurvesStayInTheBoxOfTheirPolylineSegments [
+
+	| graph result |
+	graph := LmSugiyamaLayout samplePackages graph.
+	graph router: LmSplineRouter new.
+	result := graph computeLayout.
+	graph edges do: [ :each |
+		| route |
+		route := result routeOf: each.
+		route curves do: [ :curve |
+			| box |
+			box := (curve first corner: curve last) expandBy: 0.001.
+			1 to: 10 do: [ :step | self assert: (box containsPoint: (route pointOf: curve at: step / 10)) ] ] ]
+]
+
 { #category : 'tests' }
 LmRouterTest >> testStraightRouteJoinsTheBordersOfBothNodes [
 

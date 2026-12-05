@@ -1,5 +1,5 @@
 "
-I route an edge as `LmPolylineRouter` does, through the waypoints its layout gave, and mark its route curved: the route is drawn as a smooth curve through those points instead of straight segments (dot's splines=true). See `LmRouter`.
+I route an edge as `LmPolylineRouter` does, through the waypoints its layout gave, then answer the control points of a smooth curve through them: the route is drawn as that curve instead of straight segments (dot's splines=true). See `LmRouter`.
 
 ```
    polyline router            spline router
@@ -20,14 +20,15 @@ LmSplineRouter exampleLongEdge
 
 ## Design Rationale
 
-- I compute the same points as `LmPolylineRouter`; only `LmEdgeRoute>>isCurved` differs. The route keeps its points, so clipping, arrowheads, bounds and `LmLayoutMetrics` (bends count the points a curve goes through) work unchanged, and an adapter draws `LmEdgeRoute>>drawnPoints`, the curve flattened into a polyline.
-- The curve is a chain of cubic Bezier segments, one between two consecutive points, with Catmull-Rom tangents (`LmEdgeRoute>>curves`): it goes through every bend, smooth at each, so a long edge of a layered layout stays close to its straight bends, between the layers. Unlike dot, which fits splines inside boxes free of nodes, it may bulge slightly around a bend.
+- I start from the points of `LmPolylineRouter` and answer a Bezier route (`drawsBezierCurves`): between two consecutive points, a cubic curve whose control points leave and reach them along the layer axis of the layout (`LmLayout>>layerAxis`; the longer side of the segment for layouts without layers). Its control points lie in the box of the polyline segment, so the curve does too: it does not swing toward the neighbors of a bend, and it crosses each layer gap as the polyline does.
+- Catmull-Rom tangents (`LmEdgeRoute>>curves` for routes merely curved), used before, bulged sideways between bends: on the package sample they left those boxes, entered more nodes and crossed more (88 crossings against 67 for polylines, now 86; concentrated 82, now 61). dot goes further, fitting curves in corridors free of nodes; edges leaving the side of a node can still cross a neighbor, as polylines do.
+- An adapter draws `LmEdgeRoute>>drawnPoints`, the curve flattened into a polyline; `LmLayoutMetrics` measures the curve on its points through the bends.
 - Loops and parallel edges come out round, as their points are curved too.
 
 ## Usage
 
 1. Users give me to a graph (`LmGraph>>router:`) or choose `spline` as the edge routing in the studio.
-2. `LmLayoutEngine>>routeEdges` asks me for the points of the edges and marks their routes curved, as `drawsCurves` answers true.
+2. `LmLayoutEngine>>routeEdges` asks me for the points of the edges and marks their routes curved and Bezier, as `drawsCurves` and `drawsBezierCurves` answer true.
 "
 Class {
 	#name : 'LmSplineRouter',
@@ -37,8 +38,42 @@ Class {
 	#tag : 'Routing'
 }
 
+{ #category : 'private' }
+LmSplineRouter >> axisFrom: aStart to: anEnd in: aResult [
+	"Answer 0 @ 1 when the curve from aStart to anEnd should leave and arrive vertically, 1 @ 0 horizontally: across the layers of a layered layout, otherwise along the longer side of the segment."
+
+	^ aResult graph layout layerAxis ifNil: [
+		  (anEnd - aStart) y abs >= (anEnd - aStart) x abs
+			  ifTrue: [ 0 @ 1 ]
+			  ifFalse: [ 1 @ 0 ] ]
+]
+
+{ #category : 'testing' }
+LmSplineRouter >> drawsBezierCurves [
+
+	^ true
+]
+
 { #category : 'testing' }
 LmSplineRouter >> drawsCurves [
 
 	^ true
+]
+
+{ #category : 'routing' }
+LmSplineRouter >> pointsOf: anEdge in: aResult [
+	"Answer the control points of a smooth curve through the points of the polyline route of anEdge: between two consecutive points, a cubic Bezier curve leaving and reaching them along the layer direction of the layout (see axisOf:in:), so the curve stays in the box of that polyline segment, crosses the layers as the polyline does and does not swing toward the neighbors of the bends."
+
+	| polyline curve |
+	polyline := super pointsOf: anEdge in: aResult.
+	polyline size < 3 ifTrue: [ ^ polyline ].
+	curve := OrderedCollection with: polyline first.
+	polyline overlappingPairsDo: [ :start :end |
+		| half |
+		half := (self axisFrom: start to: end in: aResult) * (end - start) / 2.
+		curve
+			add: start + half;
+			add: end - half;
+			add: end ].
+	^ curve asArray
 ]

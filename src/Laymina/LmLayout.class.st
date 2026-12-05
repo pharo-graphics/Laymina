@@ -530,6 +530,13 @@ LmLayout >> isRadial [
 	^ false
 ]
 
+{ #category : 'testing' }
+LmLayout >> layerAxis [
+	"Answer the unit vector across my layers (0 @ 1 when layers are rows, 1 @ 0 when they are columns), along which curved edges should leave and reach their bends, or nil when I do not lay nodes out in layers."
+
+	^ nil
+]
+
 { #category : 'private' }
 LmLayout >> offsetOf: aSize in: aRoom aligned: aSymbol [
 	"Answer where something of aSize starts in aRoom when aligned at its #start, #center or #end."

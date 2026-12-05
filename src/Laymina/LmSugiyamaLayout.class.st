@@ -1016,6 +1016,14 @@ LmSugiyamaLayout >> keepLoopRoomIn: aLayering level: aLevel [
 		aLayering loopRoom: self loopSize * count of: node ]
 ]
 
+{ #category : 'testing' }
+LmSugiyamaLayout >> layerAxis [
+
+	^ self isVertical
+		  ifTrue: [ 0 @ 1 ]
+		  ifFalse: [ 1 @ 0 ]
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> layerGap [
 
