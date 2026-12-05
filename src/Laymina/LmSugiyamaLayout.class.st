@@ -53,7 +53,7 @@ LmSugiyamaLayout exampleCompactLayers
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
 	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
-	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Experimental: the layers keep within it, but coordinate assignment spreads them again, and a node with many children cannot fit, since the edges passing through a layer take room too; the drawing gets narrower, not as narrow as asked.
+	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Once coordinates are assigned, `LmLayerFitting` moves the vertices of each layer into the width, keeping their order: the drawing keeps within it (Packages and Monticello at half, a third or a fifth of their width), long edges get bends. Limit: a node with many children cannot fit, since the edges passing through the layers below it take room too; a layer wider than the limit is packed and the drawing is as wide as it (the large graph sample at a third of its width stays at 2830 instead of 2045, ten times taller).
 	- `clusters` (false): lay out the nested containers that use a layered layout with clusters on as clusters of mine (see Design Rationale); experimental.
 	- `compactsLayers` (false): move each node up toward the layer before, until it is `layerGap` below the nodes above it, instead of below the tallest node of that layer (`LmLayerCompaction`); edges get shorter where node heights differ, the layers are no longer straight rows, and every order and straight long edge is kept. Not with clusters.
 
@@ -478,7 +478,7 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		default: 0;
 		minimum: 0;
 		help:
-			'Width a layer may not exceed (its height when layers are columns), for wide and flat graphs; 0 for no limit. When set, it replaces the layering phase, and with rows of layers it also wraps the components. Experimental: a node with many children cannot fit, as its edges pass through every layer below it, and coordinates may spread a layer wider.'.
+			'Width the drawing may not exceed (its height when layers are columns), for wide and flat graphs; 0 for no limit. When set, it replaces the layering phase, wraps the components with rows of layers, and moves the nodes of each layer into the width once placed (long edges get bends). Limit: a node with many children cannot fit, as its edges pass through every layer below it; a layer wider than the limit makes the drawing as wide.'.
 	(aBuilder boolean: #clusters)
 		label: 'Clusters';
 		default: false;
@@ -897,6 +897,18 @@ LmSugiyamaLayout >> effectiveLayerer [
 		  ifFalse: [ layerer ]
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> fitLayersOf: aLayering centers: aDictionary [
+	"Move the vertices in aDictionary (vertex -> center) into maximumLayerWidth when it is positive and the drawing is wider: see LmLayerFitting."
+
+	maximumLayerWidth > 0 ifTrue: [
+		(LmLayerFitting
+			 layering: aLayering
+			 centers: aDictionary
+			 width: maximumLayerWidth
+			 nodeGap: nodeGap) run ]
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> groupBlock: aBlock [
 	"Put the nodes in groups with aBlock, which answers the group of a model, nil for none: an edge whose ends are in one group weighs a hundred times more in crossing reduction and is kept straight (dot's group)."
@@ -1148,7 +1160,9 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 	coordinateAssigner alignment: self alignment.
 	centers := coordinateAssigner centersOf: layering nodeGap: nodeGap layerGap: layerGap.
 	layering separateClustersIn: centers gap: nodeGap.
-	aClusteredLevel ifNil: [ self compactLayersOf: layering centers: centers ].
+	aClusteredLevel ifNil: [
+		self fitLayersOf: layering centers: centers.
+		self compactLayersOf: layering centers: centers ].
 	^ self
 		  placementOf: aLevel
 		  centers: centers

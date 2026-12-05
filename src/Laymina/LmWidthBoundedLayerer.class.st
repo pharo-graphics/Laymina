@@ -20,7 +20,7 @@ LmWidthBoundedLayerer instanceNarrow
 - **List scheduling, as Coffman-Graham.** Layers are filled from the top; a node may go in a layer once all its predecessors are above it by their minimum length; the nodes with the longest path below them go first (`priorityOrderOf:predecessors:successors:`), so that the layering stays short.
 - **Edges passing through take room.** The width of a layer counts its nodes, the gaps between them, and one gap for each edge passing through it, which gets a bend point there (`widthOf:nodes:passing:`); a node ends the edges coming to it. Counting nodes only would let the bends overflow the layer.
 - **A layer always gets one ready node**, even too wide, so that every node gets a layer.
-- **Known limit.** A node with many children cannot fit in a narrow width: all its edges pass through the layers below it, wherever its children go. Once a layer is too wide, I put one node in it, which builds a staircase on such graphs. Coordinate assignment may also spread a layer wider than I count. Bundling edges (concentrate, E18 of the backlog) and a layout advisor are planned to make a width goal reachable.
+- **Known limit.** A node with many children cannot fit in a narrow width: all its edges pass through the layers below it, wherever its children go. Once a layer is too wide, I put one node in it, which builds a staircase on such graphs. Coordinate assignment spreads the drawing wider than I count; `LmLayerFitting` brings it back into the width afterwards. Bundling edges (concentrate, E18 of the backlog) and a layout advisor are planned to make a width goal reachable.
 
 ## Usage
 
