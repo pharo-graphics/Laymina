@@ -76,7 +76,7 @@ LmSugiyamaLayout exampleCompactLayers
 4. Each edge says how it wants to be laid out: `LmEdge>>weight:` (how hard I try to keep it short and straight) and `LmEdge>>minimumLength:` (how many layers it crosses at least).
 5. `LmLayoutEngine` sends me `place:` once per container using me; I keep no state between two calls, so one instance can serve many containers.
 
-	- `concentrates` (false): long edges with a common end share their bends, one dummy vertex per layer (`LmLayering>>concentrate`, dot's concentrate): a trunk that splits near the other ends. Drawings get narrower; `LmLayoutMetrics` counts a crossing once per pair of edges, so a trunk of 3 edges crossing another edge counts 3. Not with clusters.
+	- `concentrates` (false): long edges with a common end share their bends, one dummy vertex per layer (`LmLayering>>concentrate`, dot's concentrate): a trunk that splits near the other ends. Drawings get narrower, with the same crossing points (`LmLayoutMetrics` counts each point once). Not with clusters.
 
 ```
    concentrates off               concentrates on

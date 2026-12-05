@@ -50,6 +50,20 @@ LmLayoutMetricsTest >> testBendsAreTheTurnsOfTheRoutes [
 ]
 
 { #category : 'tests' }
+LmLayoutMetricsTest >> testConcentratedEdgesCrossAsOneTrunk [
+
+	| graph plain concentrated |
+	graph := [ :aBoolean |
+		         | g |
+		         g := LmSugiyamaLayout sampleMonticello graph.
+		         g layout concentrates: aBoolean.
+		         g ].
+	plain := (graph value: false) computeLayout metrics crossings.
+	concentrated := (graph value: true) computeLayout metrics crossings.
+	self assert: concentrated <= plain
+]
+
+{ #category : 'tests' }
 LmLayoutMetricsTest >> testCrossingRoutesCountOneCrossing [
 
 	self
@@ -61,6 +75,23 @@ LmLayoutMetricsTest >> testCrossingRoutesCountOneCrossing [
 				 (0 @ 10).
 				 (10 @ 0) } }) crossings
 		equals: 1
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testCrossingsAtDifferentPointsCountEach [
+
+	self
+		assert: (LmLayoutMetrics new crossingsOf: {
+			 {
+				 (0 @ 0).
+				 (10 @ 0) }.
+			 {
+				 (0 @ 10).
+				 (10 @ 10) }.
+			 {
+				 (5 @ -5).
+				 (5 @ 15) } })
+		equals: 2
 ]
 
 { #category : 'tests' }
@@ -173,6 +204,23 @@ LmLayoutMetricsTest >> testRoutesInANodeAreMeasuredInGraphCoordinates [
 			 (110 @ 0) }
 		 container: graph).
 	self assert: result metrics crossings equals: 1
+]
+
+{ #category : 'tests' }
+LmLayoutMetricsTest >> testRoutesOnOneLineCrossAnotherRouteOnce [
+
+	self
+		assert: (LmLayoutMetrics new crossingsOf: {
+			 {
+				 (0 @ 0).
+				 (10 @ 10) }.
+			 {
+				 (0 @ 0).
+				 (10 @ 10) }.
+			 {
+				 (0 @ 10).
+				 (10 @ 0) } })
+		equals: 1
 ]
 
 { #category : 'tests' }

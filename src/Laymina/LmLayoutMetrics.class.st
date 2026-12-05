@@ -20,7 +20,7 @@ LmLayoutMetrics exampleSugiyama
 
 - **I read only the result.** Routes are taken in graph coordinates (`LmLayoutResult>>absolutePointsOf:`), so a route inside a compound node is measured where it is drawn. I need no toolkit, and the measures of a result do not depend on how it is shown.
 - **What the drawing shows is measured, not what the layout planned.** A route is measured as the router drew it: the bends of long edges in a layered drawing count only with a router that follows them (`LmPolylineRouter`). Edges hidden by a layout (`LmTreeMapLayout`) have no route and are not measured.
-- **A crossing is a point inside two segments of two different edges.** Routes touching at an end, which edges sharing a node often do, and overlapping collinear segments are not crossings; each crossing of two routes counts, so two routes may cross several times.
+- **A crossing is a point inside two segments of two different edges.** Routes touching at an end, which edges sharing a node often do, and overlapping collinear segments are not crossings. **Each crossing point counts once**: routes sharing a trunk (concentrated edges) or lying on one line, crossed by another route, give one crossing, as the eye sees it; so do three routes through one point. Two routes crossing at several points count each point.
 - **A bend is a turn.** An inner point of a route on the straight line through its neighbors, or within about a thousandth of a radian of it, is not a bend.
 - Node overlaps and symmetry are not measured yet.
 
@@ -95,6 +95,18 @@ LmLayoutMetrics >> bendsOf: aRoute [
 	^ count
 ]
 
+{ #category : 'private - measuring' }
+LmLayoutMetrics >> crossingOf: aSegment and: anotherSegment [
+	"Answer the point where two crossing segments (route index, start, end) meet."
+
+	| start direction otherStart otherDirection |
+	start := aSegment second.
+	direction := aSegment third - start.
+	otherStart := anotherSegment second.
+	otherDirection := anotherSegment third - otherStart.
+	^ start + (direction * ((otherStart - start crossProduct: otherDirection) / (direction crossProduct: otherDirection)))
+]
+
 { #category : 'accessing' }
 LmLayoutMetrics >> crossings [
 
@@ -103,18 +115,19 @@ LmLayoutMetrics >> crossings [
 
 { #category : 'private - measuring' }
 LmLayoutMetrics >> crossingsOf: aCollectionOfRoutes [
-	"Count the crossings between segments of different routes. Segments are sorted by their left end, so each one is only compared with those starting before its right end."
+	"Count the points where segments of different routes cross, each point once: routes sharing a trunk or running side by side on one line cross another route at one point, as the eye sees it. Segments are sorted by their left end, so each one is only compared with those starting before its right end."
 
-	| segments count |
+	| segments points |
 	segments := self segmentsOf: aCollectionOfRoutes.
-	count := 0.
+	points := Set new.
 	segments doWithIndex: [ :segment :index |
 		| next |
 		next := index + 1.
 		[ next <= segments size and: [ (self leftOf: (segments at: next)) <= (self rightOf: segment) ] ] whileTrue: [
-			(self does: segment cross: (segments at: next)) ifTrue: [ count := count + 1 ].
+			(self does: segment cross: (segments at: next)) ifTrue: [
+				points add: ((self crossingOf: segment and: (segments at: next)) roundTo: 0.01) ].
 			next := next + 1 ] ].
-	^ count
+	^ points size
 ]
 
 { #category : 'private - measuring' }
