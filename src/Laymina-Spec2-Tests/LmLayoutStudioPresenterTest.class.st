@@ -307,14 +307,36 @@ LmLayoutStudioPresenterTest >> testPreviewIsShownInTheWindow [
 ]
 
 { #category : 'tests' }
-LmLayoutStudioPresenterTest >> testPreviewZoomsWithTheMouseWheel [
+LmLayoutStudioPresenterTest >> testPreviewScrollsWithTheMouseWheel [
+
+	| preview offset |
+	studio selectLayoutClass: LmGridLayout.
+	preview := studio previewPresenter blocElement.
+	BlSpace simulate: preview during: [ ].
+	offset := preview offset.
+	BlSpace simulate: preview during: [ preview eventSimulator mouseWheelBy: 0 @ -1 ].
+	self assert: preview offset y < offset y
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testPreviewZoomsWithTheMouseWheelAndControl [
 
 	| preview scale |
 	studio selectLayoutClass: LmGridLayout.
 	preview := studio previewPresenter blocElement.
-	BlSpace simulate: preview during: [  ].
+	BlSpace simulate: preview during: [ ].
 	scale := preview scale.
-	BlSpace simulate: preview during: [ preview eventSimulator mouseWheelBy: 0 @ 1 ].
+	BlSpace simulate: preview during: [
+		preview eventSimulator event: (BlMouseWheelEvent new
+			 isTouch: false;
+			 vector: (0 @ 1) asBlocVector;
+			 position: preview extent / 2;
+			 modifiers: (BlKeyModifiers
+				  shift: false
+				  ctrl: true
+				  alt: false
+				  cmd: false);
+			 yourself) ].
 	self assert: preview scale > scale
 ]
 

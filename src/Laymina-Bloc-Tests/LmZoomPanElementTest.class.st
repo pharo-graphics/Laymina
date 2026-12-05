@@ -167,6 +167,20 @@ LmZoomPanElementTest >> testPlusButtonZoomsInAroundTheCenter [
 ]
 
 { #category : 'tests' }
+LmZoomPanElementTest >> testShiftWheelScrollsSideways [
+
+	| offset |
+	self simulate: [ :simulator |  ].
+	offset := zoomPan offset.
+	self
+		wheelBy: 0 @ -1
+		at: 100 @ 100
+		shift: true
+		ctrl: false.
+	self assert: zoomPan offset equals: offset + (zoomPan scrollStep negated @ 0)
+]
+
+{ #category : 'tests' }
 LmZoomPanElementTest >> testSmallContentIsNotEnlarged [
 
 	content extent: 50 @ 50.
@@ -179,8 +193,28 @@ LmZoomPanElementTest >> testSmallContentIsNotEnlarged [
 LmZoomPanElementTest >> testWheelDownZoomsOut [
 
 	self simulate: [ :simulator |  ].
-	self simulate: [ :simulator | simulator mouseWheelBy: 0 @ -1 at: 100 @ 100 ].
+	self
+		wheelBy: 0 @ -1
+		at: 100 @ 100
+		shift: false
+		ctrl: true.
 	self assert: zoomPan scale < (1 / 2)
+]
+
+{ #category : 'tests' }
+LmZoomPanElementTest >> testWheelScrollsTheContent [
+
+	| scale offset |
+	self simulate: [ :simulator |  ].
+	scale := zoomPan scale.
+	offset := zoomPan offset.
+	self
+		wheelBy: 0 @ -1
+		at: 100 @ 100
+		shift: false
+		ctrl: false.
+	self assert: zoomPan scale equals: scale.
+	self assert: zoomPan offset equals: offset + (0 @ zoomPan scrollStep negated)
 ]
 
 { #category : 'tests' }
@@ -189,9 +223,30 @@ LmZoomPanElementTest >> testWheelUpZoomsInAroundThePointer [
 	| before after |
 	self simulate: [ :simulator |  ].
 	before := self contentPointUnder: 100 @ 100.
-	self simulate: [ :simulator | simulator mouseWheelBy: 0 @ 1 at: 100 @ 100 ].
+	self
+		wheelBy: 0 @ 1
+		at: 100 @ 100
+		shift: false
+		ctrl: true.
 	after := self contentPointUnder: 100 @ 100.
 	self assert: zoomPan scale > (1 / 2).
 	self assert: (after x closeTo: before x).
 	self assert: (after y closeTo: before y)
+]
+
+{ #category : 'helpers' }
+LmZoomPanElementTest >> wheelBy: aPoint at: aPosition shift: shiftBoolean ctrl: ctrlBoolean [
+	"Simulate a wheel event of aPoint at aPosition with the shift and control keys held as given."
+
+	self simulate: [ :simulator |
+		simulator event: (BlMouseWheelEvent new
+			 isTouch: false;
+			 vector: aPoint asBlocVector;
+			 position: aPosition;
+			 modifiers: (BlKeyModifiers
+				  shift: shiftBoolean
+				  ctrl: ctrlBoolean
+				  alt: false
+				  cmd: false);
+			 yourself) ]
 ]

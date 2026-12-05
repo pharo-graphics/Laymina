@@ -1,5 +1,5 @@
 "
-I show a content element, usually the element of a graph built by `LmBlocGraphBuilder`, that the user can zoom and pan: the mouse wheel zooms around the pointer, dragging pans, a double click shows the whole content again, and two buttons floating at my top right corner, + and -, zoom in and out around my center.
+I show a content element, usually the element of a graph built by `LmBlocGraphBuilder`, that the user can zoom and pan: the mouse wheel or a two-finger move on a trackpad scrolls (shift: sideways), with command or control held it zooms around the pointer, dragging pans, a double click shows the whole content again, and two buttons floating at my top right corner, + and -, zoom in and out around my center.
 
 ```
    +--------------------------------+
@@ -21,7 +21,7 @@ LmZoomPanElement instanceOnClassBoxes
 
 - **A transformation, not a relayout.** Zooming and panning only change the transformation of the content (`scale`, then `offset`, around its top-left corner): the graph is neither laid out nor drawn again, so it stays fast on large graphs and keeps its elements, their hover handlers included.
 - **Fitted until the user moves it.** While `isFitted`, I fit the content again whenever it or I change size (a relayout, a resized window); once the user zooms or pans, I keep the view chosen. `fit` (a double click) goes back to fitting.
-- **Zoom around the pointer.** The content point under the pointer stays under it, as in map viewers; one wheel notch zooms by `wheelStep`, between `minimumScale` and `maximumScale`.
+- **Zoom around the pointer.** The content point under the pointer stays under it, as in map viewers; one wheel notch with command or control zooms by `wheelStep`, without them it scrolls by `scrollStep` pixels (`wheelWith:`, as in drawing tools: a plain wheel is a scroll), between `minimumScale` and `maximumScale`.
 - **Pan from anywhere.** A drag pans whether it starts on the background or on a node: the nodes of a graph view are not dragged.
 - **Floating buttons, for users without a wheel.** They are my children, in front of the content (a new content goes in at index 1), and outside its transformation, so they never move with it; `placeButtons` keeps them at the top right corner when I am resized. They eat the drags and double clicks on them, so that pressing them neither pans nor fits.
 - **Why not `BlScalableElement`.** It scales its content to its own size with a strategy, but offers no pan nor zoom around a point.
@@ -170,7 +170,7 @@ LmZoomPanElement >> initializeEventHandlers [
 	self addEventHandlerOn: BlElementExtentChangedEvent do: [ :event |
 		self placeButtons.
 		self refit ].
-	self addEventHandlerOn: BlMouseWheelEvent do: [ :event | self zoomWith: event ].
+	self addEventHandlerOn: BlMouseWheelEvent do: [ :event | self wheelWith: event ].
 	self addEventHandlerOn: BlDragStartEvent do: [ :event | self startDragWith: event ].
 	self addEventHandlerOn: BlDragEvent do: [ :event | self dragWith: event ].
 	self addEventHandlerOn: BlDragEndEvent do: [ :event | self endDrag ].
@@ -271,6 +271,13 @@ LmZoomPanElement >> scale [
 	^ scale
 ]
 
+{ #category : 'accessing' }
+LmZoomPanElement >> scrollStep [
+	"Answer how many pixels one notch of the wheel scrolls my content."
+
+	^ 20
+]
+
 { #category : 'event handling' }
 LmZoomPanElement >> startDragWith: aDragStartEvent [
 	"Remember where the drag started and where my content was, so that the drag pans it."
@@ -284,6 +291,19 @@ LmZoomPanElement >> wheelStep [
 	"Answer the zoom factor of one notch of the mouse wheel. Small, since a two-finger move on a trackpad sends many notches."
 
 	^ 1.03
+]
+
+{ #category : 'event handling' }
+LmZoomPanElement >> wheelWith: aWheelEvent [
+	"Scroll my content with the wheel or a two-finger move on a trackpad, both ways (shift turns a vertical wheel into a horizontal scroll); zoom around the pointer instead when the primary modifier (command on macOS, control elsewhere) or control is held, as a trackpad pinch does."
+
+	| modifiers vector |
+	modifiers := aWheelEvent modifiers.
+	(modifiers isPrimaryModifier or: [ modifiers isCtrl ]) ifTrue: [ ^ self zoomWith: aWheelEvent ].
+	aWheelEvent consume.
+	vector := aWheelEvent vector.
+	(modifiers isShift and: [ vector x isZero ]) ifTrue: [ vector := vector y @ 0 ].
+	self panBy: vector * self scrollStep
 ]
 
 { #category : 'zooming' }

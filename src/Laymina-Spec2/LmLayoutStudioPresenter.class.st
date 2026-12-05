@@ -238,7 +238,7 @@ LmLayoutStudioPresenter >> elementOf: aBuilder [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> fittingElementOn: anElement [
-	"Answer an element showing anElement on white, scaled down to fit the preview, never enlarged; the user can then zoom with the mouse wheel, pan by dragging, and fit it again with a double click."
+	"Answer an element showing anElement on white, scaled down to fit the preview, never enlarged; the user can then scroll with the mouse wheel or trackpad, zoom with command or control held, pan by dragging, and fit it again with a double click."
 
 	^ LmZoomPanElement new
 		  constraintsDo: [ :c |
