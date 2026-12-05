@@ -53,7 +53,7 @@ LmSugiyamaLayout exampleCompactLayers
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
 	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
-	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Once coordinates are assigned, `LmLayerFitting` moves the vertices of each layer into the width, keeping their order: the drawing keeps within it (Packages and Monticello at half, a third or a fifth of their width), long edges get bends. Limit: a node with many children cannot fit, since the edges passing through the layers below it take room too; a layer wider than the limit is packed and the drawing is as wide as it (the large graph sample at a third of its width stays at 2830 instead of 2045, ten times taller).
+	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Once coordinates are assigned, `LmLayerFitting` moves the vertices of each layer into the width, keeping their order: the drawing keeps within it (Packages and Monticello at half, a third or a fifth of their width), long edges get bends. Limit: a node with many children cannot fit, since the edges passing through the layers below it take room too; a layer wider than the limit is packed and the drawing is as wide as it (the large graph sample at a third of its width stays at 2830 instead of 2045, ten times taller). `narrowestWidthOf:` answers the narrowest width I reach for a level (one layout at width 1), the upper bound matching `LmGraphProfile>>minimumLayerWidthGap:concentrating:`: see `LmSugiyamaLayout exampleWidthBounds`.
 	- `clusters` (false): lay out the nested containers that use a layered layout with clusters on as clusters of mine (see Design Rationale); experimental.
 	- `compactsLayers` (false): move each node up toward the layer before, until it is `layerGap` below the nodes above it, instead of below the tallest node of that layer (`LmLayerCompaction`); edges get shorter where node heights differ, the layers are no longer straight rows, and every order and straight long edge is kept. Not with clusters.
 
@@ -296,6 +296,26 @@ LmSugiyamaLayout class >> exampleLeftRight [
 	graph := self compilerPipelineGraph.
 	graph layout: self instanceLeftRight.
 	^ graph computeLayout inspect
+]
+
+{ #category : 'examples' }
+LmSugiyamaLayout class >> exampleWidthBounds [
+	"Inspect what width a layered drawing of the package dependencies can keep: no less than the lower bound of its profile (460), down to the narrowest drawing reached (731, or 312 with concentrated edges), and the drawing kept within 1000 by maximumLayerWidth, next to its natural width (3091)."
+
+	<example>
+	| level plain |
+	level := LmLevel childrenOf: self samplePackages graph.
+	plain := self new.
+	^ {
+		  (#lowerBound -> ((LmGraphProfile on: level) minimumLayerWidthGap: 20 concentrating: false)).
+		  (#narrowest -> (plain narrowestWidthOf: level)).
+		  (#narrowestConcentrated -> ((self new
+			     concentrates: true;
+			     yourself) narrowestWidthOf: level)).
+		  (#natural -> (plain place: level) bounds width).
+		  (#keptWithin1000 -> ((self new
+			     maximumLayerWidth: 1000;
+			     yourself) place: level) bounds width) } inspect
 ]
 
 { #category : 'instances' }
@@ -1065,6 +1085,19 @@ LmSugiyamaLayout >> nameOf: aPhase among: aCollectionOfAssociations [
 	"Answer the name of aPhase among aCollectionOfAssociations (name -> phase class), nil for a phase that is not among them."
 
 	^ (aCollectionOfAssociations detect: [ :each | aPhase class == each value ] ifNone: [ ^ nil ]) key
+]
+
+{ #category : 'measuring' }
+LmSugiyamaLayout >> narrowestWidthOf: aLevel [
+	"Answer the width of the narrowest drawing I reach for aLevel, as asked for with an impossible maximum layer width (1): a width goal below it is out of my reach. It is the height when layers are columns. It lays aLevel out once, with my other settings."
+
+	| bounds |
+	bounds := (self copy
+		           maximumLayerWidth: 1;
+		           place: aLevel) bounds.
+	^ self isVertical
+		  ifTrue: [ bounds width ]
+		  ifFalse: [ bounds height ]
 ]
 
 { #category : 'accessing' }

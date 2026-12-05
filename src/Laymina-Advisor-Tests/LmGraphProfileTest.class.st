@@ -62,6 +62,14 @@ LmGraphProfileTest >> testBackEdgeRatioCountsTheEdgesClosingACycle [
 ]
 
 { #category : 'tests' }
+LmGraphProfileTest >> testConcentratedMinimumLayerWidthIsTheWidestNode [
+
+	| profile |
+	profile := self profileOf: #( #( #r #a ) #( #r #b ) #( #r #c ) #( #r #d ) #( #r #e ) ).
+	self assert: (profile minimumLayerWidthGap: 20 concentrating: true) equals: 10
+]
+
+{ #category : 'tests' }
 LmGraphProfileTest >> testEmptyLevel [
 
 	| profile |
@@ -94,6 +102,22 @@ LmGraphProfileTest >> testForestHasOneComponentPerTree [
 	self assert: profile componentCount equals: 2.
 	self assert: profile leafRatio equals: 4 / 5.
 	self deny: profile hasHub
+]
+
+{ #category : 'tests' }
+LmGraphProfileTest >> testMinimumLayerWidthCountsTheNeighborsOfTheBusiestNode [
+
+	| profile |
+	profile := self profileOf: #( #( #r #a ) #( #r #b ) #( #r #c ) #( #r #d ) #( #r #e ) ).
+	self assert: (profile minimumLayerWidthGap: 20 concentrating: false) equals: 80
+]
+
+{ #category : 'tests' }
+LmGraphProfileTest >> testMinimumLayerWidthIsAtLeastTheWidestNode [
+
+	| profile |
+	profile := self profileOf: #( #( #r #a ) ).
+	self assert: (profile minimumLayerWidthGap: 20 concentrating: false) equals: 10
 ]
 
 { #category : 'tests' }

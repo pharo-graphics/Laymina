@@ -12,6 +12,7 @@ LmGraphProfile instanceCollectionHierarchy
 - **Facts, not decisions.** I say what a graph is like; layout selectors (see the plan of the layout advisor) decide what fits it. Knowledge such as ""a width limit on a layered layout fails when a node has many children"" reads my facts (`largestFanOut`) instead of walking the graph again.
 - **The definitions of `LmAutomaticLayout`.** Degrees count distinct neighbors with edges taken both ways; a forest has one edge less than nodes per component; a hub is joined to nine tenths of the other nodes at least; back edges are those `LmDepthFirstCycleRemover` reverses. Its rules can therefore read me without changing a choice.
 - **Layers as a layered layout sees them.** `depth` and `widestLayerSize` come from `LmLongestPathLayerer` on the connections with cycles broken: they tell how tall and how crowded a layered drawing would be at least. `sharedLongEdgeCount` counts on the same layers the long edges sharing an end, those a layered layout can concentrate.
+- **A lower bound of the width** (`minimumLayerWidthGap:concentrating:`): no layered drawing is narrower than its widest node, nor, without concentrated edges, than the k - 1 gaps the k neighbors (or bends) of the busiest node take in the next layer. It costs one walk and needs no layout; `LmSugiyamaLayout>>narrowestWidthOf:` gives the matching upper bound by laying out once. See `LmGraphProfile exampleMinimumLayerWidth`.
 
 ## Usage
 
@@ -42,6 +43,18 @@ Class {
 	#package : 'Laymina-Advisor',
 	#tag : 'Advisor'
 }
+
+{ #category : 'examples' }
+LmGraphProfile class >> exampleMinimumLayerWidth [
+	"Inspect the lower bounds of the width of a layered drawing of the package dependencies, nodes 20 apart: 460 (the busiest package has 24 neighbors on one side, whose bends fill the next layer) and 180 with concentrated edges (the widest package)."
+
+	<example>
+	| profile |
+	profile := self on: (LmLevel childrenOf: LmSugiyamaLayout samplePackages graph).
+	^ {
+		  (#plain -> (profile minimumLayerWidthGap: 20 concentrating: false)).
+		  (#concentrated -> (profile minimumLayerWidthGap: 20 concentrating: true)) } inspect
+]
 
 { #category : 'instances' }
 LmGraphProfile class >> instanceCollectionHierarchy [
@@ -211,6 +224,18 @@ LmGraphProfile >> measureLayers [
 	layerSizes := (1 to: (counts keys inject: 0 into: [ :max :each | max max: each ])) collect: [ :each |
 		              counts at: each ifAbsent: [ 0 ] ].
 	sharedLongEdgeCount := self sharedCountOf: (acyclic select: [ :each | (layers at: each value) - (layers at: each key) > 1 ])
+]
+
+{ #category : 'measuring' }
+LmGraphProfile >> minimumLayerWidthGap: aGap concentrating: aBoolean [
+	"Answer a width no layered drawing of my level can go below, nodes and bends of a layer being at least aGap apart: the widest node, and, unless edges are concentrated, the room of the neighbors of the busiest node, since each of its k children (or parents) is in the next layer or passes through it as a bend, k items taking (k - 1) gaps. Concentrated edges share one bend per layer, so only the widest node counts."
+
+	| widest |
+	widest := level nodes inject: 0 into: [ :max :each | max max: (level extentOf: each) x ].
+	aBoolean ifTrue: [ ^ widest ].
+	^ level nodes
+		  inject: widest
+		  into: [ :max :each | max max: (((level successorsOf: each) size max: (level predecessorsOf: each) size) - 1 max: 0) * aGap ]
 ]
 
 { #category : 'initialization' }

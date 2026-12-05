@@ -205,6 +205,17 @@ LmLayoutAdvisorTest >> testMostlyAcyclicGraphGoesInLayers [
 		is: #layered
 ]
 
+{ #category : 'tests - width' }
+LmLayoutAdvisorTest >> testNoWidthBidWithoutATargetWidth [
+
+	| basket |
+	basket := LmLayoutBasket
+		          on: (LmGraphProfile on: (LmLevel childrenOf: LmSugiyamaLayout samplePackages graph))
+		          ranking: LmBidRanking byFit.
+	LmLayeredLayoutSelector new bidOn: basket.
+	self assert: (basket bids noneSatisfy: [ :each | each layout maximumLayerWidth > 0 ])
+]
+
 { #category : 'tests - choices' }
 LmLayoutAdvisorTest >> testNodesWithoutEdgesGoInAGrid [
 
@@ -282,4 +293,42 @@ LmLayoutAdvisorTest >> testTreeWithHubsDoesNotGoOnConcentricRings [
 LmLayoutAdvisorTest >> testTwoNodesGoInAGrid [
 
 	self assertBestFor: (self levelOf: 2 edges: #( #( 1 2 ) )) is: #grid
+]
+
+{ #category : 'tests - width' }
+LmLayoutAdvisorTest >> testWidthBelowEveryNodeIsOutOfReach [
+
+	self assert: (self widthBidFor: 100) fit equals: 0.1
+]
+
+{ #category : 'tests - width' }
+LmLayoutAdvisorTest >> testWidthReachedOnlyWithConcentratedEdges [
+
+	| bid |
+	bid := self widthBidFor: 400.
+	self assert: bid layout concentrates.
+	self assert: bid layout maximumLayerWidth equals: 400.
+	self assert: bid fit equals: 0.72
+]
+
+{ #category : 'tests - width' }
+LmLayoutAdvisorTest >> testWidthReachedPlainly [
+
+	| bid |
+	bid := self widthBidFor: 1000.
+	self deny: bid layout concentrates.
+	self assert: bid fit equals: 0.75
+]
+
+{ #category : 'private' }
+LmLayoutAdvisorTest >> widthBidFor: aWidth [
+	"Answer the layered bid keeping within aWidth for the package dependencies."
+
+	| basket |
+	basket := LmLayoutBasket
+		          on: (LmGraphProfile on: (LmLevel childrenOf: LmSugiyamaLayout samplePackages graph))
+		          ranking: LmBidRanking byFit.
+	basket targetWidth: aWidth.
+	LmLayeredLayoutSelector new bidOn: basket.
+	^ basket bids detect: [ :each | each layout maximumLayerWidth > 0 ]
 ]

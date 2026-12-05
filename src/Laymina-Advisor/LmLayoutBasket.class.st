@@ -28,6 +28,8 @@ The ranking is computed when first asked and kept until a bid is added.
 ## Invariants and Assumptions
 
 - `best`, `current`, `next` and `previous` need one bid at least.
+
+A basket may carry a goal: `targetWidth:`, the width the drawing should keep within (step 5 of the layout advisor plan); selectors that know widths bid layouts configured for it, see `LmLayeredLayoutSelector>>bidWithin:on:`.
 "
 Class {
 	#name : 'LmLayoutBasket',
@@ -37,7 +39,8 @@ Class {
 		'ranking',
 		'bids',
 		'ranked',
-		'position'
+		'position',
+		'targetWidth'
 	],
 	#category : 'Laymina-Advisor-Advisor',
 	#package : 'Laymina-Advisor',
@@ -145,6 +148,20 @@ LmLayoutBasket >> setProfile: aProfile ranking: aRanking [
 	ranking := aRanking.
 	bids := OrderedCollection new.
 	position := 1
+]
+
+{ #category : 'accessing' }
+LmLayoutBasket >> targetWidth [
+	"Answer the width the drawing should keep within, or nil when there is no width goal."
+
+	^ targetWidth
+]
+
+{ #category : 'accessing' }
+LmLayoutBasket >> targetWidth: aNumber [
+	"Set the width the drawing should keep within: selectors that can reach it bid layouts configured for it, the others say why they cannot."
+
+	targetWidth := aNumber
 ]
 
 { #category : 'accessing' }

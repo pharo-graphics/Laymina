@@ -21,6 +21,8 @@ LmLayoutAdvisor exampleCollectionHierarchy
 ## Invariants and Assumptions
 
 - With the default selectors, every basket holds one bid at least (`LmGridLayoutSelector` always bids), so `bestBidFor:` always answers.
+
+`basketFor:width:` asks for bids keeping within a width: see `LmLayoutAdvisor exampleTargetWidth`, which shows a width out of reach, one reached only with concentrated edges, and one reached plainly.
 "
 Class {
 	#name : 'LmLayoutAdvisor',
@@ -42,6 +44,19 @@ LmLayoutAdvisor class >> exampleCollectionHierarchy [
 	^ (self instanceDefault basketFor: LmLevel instanceCollectionHierarchy) inspect
 ]
 
+{ #category : 'examples' }
+LmLayoutAdvisor class >> exampleTargetWidth [
+	"Inspect the layered bids for the package dependencies at three target widths: 100 cannot be reached (a package alone is wider), 400 only with concentrated edges, 1000 plainly. Each bid says why."
+
+	<example>
+	| level |
+	level := LmLevel childrenOf: LmSugiyamaLayout samplePackages graph.
+	^ (#( 100 400 1000 ) collect: [ :width |
+		   width -> ((self instanceDefault basketFor: level width: width) bids
+			    select: [ :each | each layout class = LmSugiyamaLayout and: [ each layout maximumLayerWidth > 0 ] ]
+			    thenCollect: [ :each | each fit -> each reasons first ]) ]) inspect
+]
+
 { #category : 'instances' }
 LmLayoutAdvisor class >> instanceDefault [
 	"An advisor asking every layout selector."
@@ -55,6 +70,17 @@ LmLayoutAdvisor >> basketFor: aLevel [
 	"Answer a basket holding the bids of all my selectors for aLevel, ranked by my ranking."
 
 	^ self basketForProfile: (LmGraphProfile on: aLevel)
+]
+
+{ #category : 'bidding' }
+LmLayoutAdvisor >> basketFor: aLevel width: aNumber [
+	"Answer a basket holding the bids of all my selectors for aLevel when the drawing should keep within the width aNumber, ranked by my ranking."
+
+	| basket |
+	basket := LmLayoutBasket on: (LmGraphProfile on: aLevel) ranking: ranking.
+	basket targetWidth: aNumber.
+	selectors do: [ :each | each bidOn: basket ].
+	^ basket
 ]
 
 { #category : 'advising' }

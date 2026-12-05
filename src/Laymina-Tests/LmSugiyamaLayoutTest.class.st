@@ -710,6 +710,26 @@ LmSugiyamaLayoutTest >> testMaximumLayerWidthNarrowsAWideGraph [
 		  yourself)) < (self widthOf: (self binaryTreeOf: 30 @ 20) with: LmSugiyamaLayout new)
 ]
 
+{ #category : 'tests - width' }
+LmSugiyamaLayoutTest >> testNarrowestWidthLeavesTheLayoutUnchanged [
+
+	| layout |
+	layout := LmSugiyamaLayout new.
+	layout narrowestWidthOf: (LmLevel childrenOf: LmSugiyamaLayout samplePackages graph).
+	self assert: layout maximumLayerWidth equals: 0
+]
+
+{ #category : 'tests - width' }
+LmSugiyamaLayoutTest >> testNarrowestWidthLiesBetweenTheLowerBoundAndTheNaturalWidth [
+
+	| level layout narrowest |
+	level := LmLevel childrenOf: LmSugiyamaLayout samplePackages graph.
+	layout := LmSugiyamaLayout new.
+	narrowest := layout narrowestWidthOf: level.
+	self assert: narrowest >= ((LmGraphProfile on: level) minimumLayerWidthGap: 20 concentrating: false).
+	self assert: narrowest < (layout place: level) bounds width
+]
+
 { #category : 'tests - loops' }
 LmSugiyamaLayoutTest >> testNoLoopRoomWithLoopSizeZero [
 
