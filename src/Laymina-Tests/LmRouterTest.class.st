@@ -87,6 +87,21 @@ LmRouterTest >> testClipLeavesTheRectangleTowardThePoint [
 ]
 
 { #category : 'tests - loops' }
+LmRouterTest >> testCornerLoopAvoidsTheSideWhereEdgesLeave [
+	"b is on the right of a: the edge a -> b leaves the right side of a, so the loop of a goes around its top left corner."
+
+	| graph loop result bounds points |
+	graph := self graphWithTwoNodes.
+	graph addEdgeFromModel: #a toModel: #b.
+	loop := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	bounds := result absoluteBoundsOf: loop source.
+	points := result absolutePointsOf: loop.
+	self assert: points first y equals: bounds top.
+	self assert: points last x equals: bounds left
+]
+
+{ #category : 'tests - loops' }
 LmRouterTest >> testCornerLoopEndsStayOnTheirNode [
 
 	| graph loop result bounds points |
@@ -122,6 +137,20 @@ LmRouterTest >> testCornerLoopsGrowWithTheirRank [
 	second := graph addEdgeFromModel: #a toModel: #a.
 	result := graph computeLayout.
 	self assert: (result routeOf: second) bounds width > (result routeOf: first) bounds width
+]
+
+{ #category : 'tests - loops' }
+LmRouterTest >> testCornerLoopsOfANodeShareTheirCorner [
+
+	| graph first second result bounds |
+	graph := self graphWithTwoNodes.
+	graph addEdgeFromModel: #a toModel: #b.
+	first := graph addEdgeFromModel: #a toModel: #a.
+	second := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	bounds := result absoluteBoundsOf: first source.
+	self assert: (result absolutePointsOf: first) last x equals: bounds left.
+	self assert: (result absolutePointsOf: second) last x equals: bounds left
 ]
 
 { #category : 'tests - compound edges' }

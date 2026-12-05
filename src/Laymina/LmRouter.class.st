@@ -1,5 +1,5 @@
 "
-I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop goes around the top right corner of its node (the bottom right one when the layers of a layered layout are columns, so it stays in its layer), or on its right side (below it with columns) with `loopStyle: #side`, growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
+I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop goes around a corner of its node, routed after the other edges: the corner whose quarter of the node the fewest of their ends touch, the top right one on a tie (the bottom right one when the layers of a layered layout are columns, so it stays in its layer); all the loops of a node share its corner, or on its right side (below it with columns) with `loopStyle: #side`, growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
 
 ```
    #corner loop (default)   #side loop (rank 1, 2)   parallel edges a -> b, fanned
@@ -171,28 +171,44 @@ LmRouter >> copySettingsFrom: aRouter [
 ]
 
 { #category : 'private' }
-LmRouter >> cornerLoopOf: aRectangle size: aNumber below: aBoolean [
-	"Answer a loop of aNumber around a corner of aRectangle: leaving its top side and reaching its right side around the top right corner, or, when aBoolean, leaving its right side and reaching its bottom side around the bottom right corner. It reaches aNumber / 2 beyond the node on both sides; its ends stay on the node, at most half its width or height from the corner."
+LmRouter >> cornerLoopOf: aRectangle size: aNumber corner: aPoint startingAcross: aBoolean [
+	"Answer a loop of aNumber around the corner aPoint of aRectangle (signs of its offset from the center: 1 @ -1 is the top right corner). It leaves the top or bottom side and reaches the left or right one, or, when aBoolean, leaves the left or right side and reaches the top or bottom one. It reaches aNumber / 2 beyond the node on both sides; its ends stay on the node, at most half its width or height from the corner."
 
-	| out inX inY |
+	| out inX inY corner sx sy |
 	out := aNumber / 2.
 	inX := out min: aRectangle width / 2.
 	inY := out min: aRectangle height / 2.
+	sx := aPoint x.
+	sy := aPoint y.
+	corner := (sx > 0
+		           ifTrue: [ aRectangle right ]
+		           ifFalse: [ aRectangle left ]) @ (sy > 0
+		           ifTrue: [ aRectangle bottom ]
+		           ifFalse: [ aRectangle top ]).
 	^ aBoolean
 		  ifTrue: [
 			  {
-				  (aRectangle right @ (aRectangle bottom - inY)).
-				  (aRectangle right + out @ (aRectangle bottom - inY)).
-				  (aRectangle right + out @ (aRectangle bottom + out)).
-				  (aRectangle right - inX @ (aRectangle bottom + out)).
-				  (aRectangle right - inX @ aRectangle bottom) } ]
+				  (corner x @ (corner y - (sy * inY))).
+				  (corner x + (sx * out) @ (corner y - (sy * inY))).
+				  (corner x + (sx * out) @ (corner y + (sy * out))).
+				  (corner x - (sx * inX) @ (corner y + (sy * out))).
+				  (corner x - (sx * inX) @ corner y) } ]
 		  ifFalse: [
 			  {
-				  (aRectangle right - inX @ aRectangle top).
-				  (aRectangle right - inX @ (aRectangle top - out)).
-				  (aRectangle right + out @ (aRectangle top - out)).
-				  (aRectangle right + out @ (aRectangle top + inY)).
-				  (aRectangle right @ (aRectangle top + inY)) } ]
+				  (corner x - (sx * inX) @ corner y).
+				  (corner x - (sx * inX) @ (corner y + (sy * out))).
+				  (corner x + (sx * out) @ (corner y + (sy * out))).
+				  (corner x + (sx * out) @ (corner y - (sy * inY))).
+				  (corner x @ (corner y - (sy * inY))) } ]
+]
+
+{ #category : 'private' }
+LmRouter >> count: aPoint from: aCenter in: aDictionary [
+	"Count aPoint in the corners of aDictionary (signs -> count) whose quarter, seen from aCenter, it lies in; a point on a middle line counts for both quarters it touches."
+
+	aDictionary keysDo: [ :corner |
+		(aPoint x - aCenter x * corner x >= 0 and: [ aPoint y - aCenter y * corner y >= 0 ]) ifTrue: [
+			aDictionary at: corner put: (aDictionary at: corner) + 1 ] ]
 ]
 
 { #category : 'testing' }
@@ -234,15 +250,49 @@ LmRouter >> is: aPoint within: aRectangle [
 ]
 
 { #category : 'private' }
-LmRouter >> loopPointsOf: anEdge rank: anInteger in: aResult [
-	"Answer a loop beside the node of anEdge, inside its layer for layered layouts: on its right, or below it when the layers of the layout are columns (LmLayout>>layerAxis); around a corner or on one side as loopStyle says. Loops of the same node get bigger with their rank. A router drawing Bezier curves gets one cubic curve: its two ends and two control points."
+LmRouter >> loopCornerOf: aNode among: aDictionary in: aResult [
+	"Answer the corner of aNode its loops go around, as the signs of its offset from the center (1 @ -1 for the top right one): the one whose quarter of the node holds the fewest ends of the routes in aDictionary (edge -> points), the default corner on a tie: top right, or bottom right when the layers of the layout are columns."
+
+	| center counts corners |
+	center := (aResult absoluteBoundsOf: aNode) floatCenter.
+	counts := Dictionary new.
+	corners := (self loopsGoBelowIn: aResult)
+		           ifTrue: [
+			           {
+				           (1 @ 1).
+				           (-1 @ 1).
+				           (1 @ -1).
+				           (-1 @ -1) } ]
+		           ifFalse: [
+			           {
+				           (1 @ -1).
+				           (-1 @ -1).
+				           (1 @ 1).
+				           (-1 @ 1) } ].
+	corners do: [ :each | counts at: each put: 0 ].
+	aDictionary keysAndValuesDo: [ :edge :route |
+		edge source == aNode ifTrue: [ self count: route first from: center in: counts ].
+		edge target == aNode ifTrue: [ self count: route last from: center in: counts ] ].
+	^ corners inject: corners first into: [ :best :each |
+		  (counts at: each) < (counts at: best)
+			  ifTrue: [ each ]
+			  ifFalse: [ best ] ]
+]
+
+{ #category : 'private' }
+LmRouter >> loopPointsOf: anEdge rank: anInteger corner: aPoint in: aResult [
+	"Answer a loop beside the node of anEdge: around its corner aPoint (signs of its offset from the center), or on one side as loopStyle says (its right, below it when the layers of the layout are columns, LmLayout>>layerAxis). Loops of the same node get bigger with their rank. A router drawing Bezier curves gets one cubic curve: its two ends and two control points."
 
 	| bounds size below points |
 	bounds := aResult absoluteBoundsOf: anEdge source.
 	size := loopSize * anInteger.
 	below := self loopsGoBelowIn: aResult.
 	loopStyle = #side ifTrue: [ ^ self sideLoopOf: bounds size: size below: below ].
-	points := self cornerLoopOf: bounds size: size below: below.
+	points := self
+		          cornerLoopOf: bounds
+		          size: size
+		          corner: aPoint
+		          startingAcross: below.
 	self drawsBezierCurves ifFalse: [ ^ points ].
 	^ {
 		  points first.
@@ -366,14 +416,22 @@ LmRouter >> route: aBundle into: aDictionary in: aResult [
 
 { #category : 'routing' }
 LmRouter >> routeEdges: aCollection in: aResult [
-	"Answer an IdentityDictionary mapping each edge of aCollection to the points of its route, in graph coordinates. Loops get a loop on the right of their node; edges joining the same two nodes are fanned apart."
+	"Answer an IdentityDictionary mapping each edge of aCollection to the points of its route, in graph coordinates. Edges joining the same two nodes are fanned apart. Loops are routed last, around the corner of their node where the other edges leave or reach it the least."
 
-	| points |
+	| points bundles |
 	points := IdentityDictionary new.
-	(self bundlesOf: aCollection) do: [ :bundle |
-		bundle first isLoop
-			ifTrue: [ bundle doWithIndex: [ :each :index | points at: each put: (self loopPointsOf: each rank: index in: aResult) ] ]
-			ifFalse: [ self route: bundle into: points in: aResult ] ].
+	bundles := self bundlesOf: aCollection.
+	bundles do: [ :bundle | bundle first isLoop ifFalse: [ self route: bundle into: points in: aResult ] ].
+	bundles do: [ :bundle |
+		bundle first isLoop ifTrue: [
+			| corner |
+			corner := self loopCornerOf: bundle first source among: points in: aResult.
+			bundle doWithIndex: [ :each :index |
+				points at: each put: (self
+					 loopPointsOf: each
+					 rank: index
+					 corner: corner
+					 in: aResult) ] ] ].
 	^ points
 ]
 
