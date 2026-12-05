@@ -44,6 +44,18 @@ LmSugiyamaLayoutTest >> childrenOrderOf: aLayout [
 	^ #( #c #a #b ) asSortedCollection: [ :x :y | (result boundsOfModel: x) left <= (result boundsOfModel: y) left ]
 ]
 
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> columnsLoopResult [
+	"Answer the loop graph laid out with layers as columns: a and c in the first column, a with a loop."
+
+	| graph |
+	graph := self loopGraph.
+	graph layout: (LmSugiyamaLayout new
+		 orientation: #leftRight;
+		 yourself).
+	^ graph computeLayout
+]
+
 { #category : 'private' }
 LmSugiyamaLayoutTest >> crossedGraph [
 	"In insertion order, a1-b2 and a2-b1 cross."
@@ -950,6 +962,28 @@ LmSugiyamaLayoutTest >> testTheLoopDoesNotCrossItsNeighbor [
 	c := result boundsOfModel: #c.
 	loop := graph edges detect: [ :each | each isLoop ].
 	(result absoluteWaypointsOf: loop) do: [ :each | self deny: (c containsPoint: each) ]
+]
+
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> testWithLayersAsColumnsALoopMakesRoomBelowItsNode [
+
+	| result a c |
+	result := self columnsLoopResult.
+	a := result boundsOfModel: #a.
+	c := result boundsOfModel: #c.
+	self assert: (c top - a bottom max: a top - c bottom) >= (LmSugiyamaLayout new nodeGap + LmSugiyamaLayout new loopSize)
+]
+
+{ #category : 'tests - loops' }
+LmSugiyamaLayoutTest >> testWithLayersAsColumnsTheLoopGoesBelowItsNode [
+
+	| result a loop |
+	result := self columnsLoopResult.
+	a := result boundsOfModel: #a.
+	loop := result graph edges detect: [ :each | each isLoop ].
+	(result absolutePointsOf: loop) do: [ :each |
+		self assert: each y >= a bottom.
+		self assert: (each x between: a left and: a right) ]
 ]
 
 { #category : 'tests - groups' }

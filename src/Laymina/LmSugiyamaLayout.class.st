@@ -16,7 +16,7 @@ LmSugiyamaLayout exampleCompactLayers
 
 ## Design Rationale
 
-- **Every kind of edge is accepted.** An edge closing a cycle is laid out reversed, but its waypoints still go from its real source to its real target. A loop or a parallel edge does not change the layers; the router draws loops beside their node and fans parallel edges. Unconnected parts are laid out one by one and put side by side by an `LmComponentPacker`.
+- **Every kind of edge is accepted.** An edge closing a cycle is laid out reversed, but its waypoints still go from its real source to its real target. A loop or a parallel edge does not change the layers; the router draws loops beside their node, inside its layer (right of it with layers as rows, below it with layers as columns), where `loopSize` keeps room, and fans parallel edges. Unconnected parts are laid out one by one and put side by side by an `LmComponentPacker`.
 - **Long edges bend.** An edge crossing several layers goes through a dummy vertex in each one. Dummies take part in crossing reduction and get coordinates like nodes, so long edges avoid nodes; their centers become the waypoints of the edge. Use `LmPolylineRouter` to follow them; `LmStraightRouter` ignores them.
 - **Phases are objects** so that better algorithms can replace the v1 ones without touching me, and so that each phase can be tested alone.
 - **One direction of work.** The phases always lay out top-down. For `#leftRight` and `#rightLeft`, they get a level whose node extents are transposed, and the centers and bends are then mapped back; `#bottomUp` and `#rightLeft` mirror the result. Left to right suits graphs with many nodes on one layer and wide labels.
@@ -492,7 +492,7 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		default: 20;
 		minimum: 0;
 		help:
-			'Room kept beside a node for each of its loops, so that loops do not cross a neighbor (layers as rows only); 0 keeps none.'.
+			'Room kept beside a node for each of its loops, inside its layer (right of the node when layers are rows, below it when they are columns), so that loops do not cross a neighbor; 0 keeps none.'.
 	(aBuilder number: #maximumLayerWidth)
 		label: 'Maximum layer width';
 		default: 0;
@@ -688,6 +688,18 @@ LmSugiyamaLayout class >> sampleStateMachine [
 			     #( #sending #connected ) #( #sending #sending ) #( #connected #closing ) #( #closing #idle ) #( #failed #idle )
 			     #( #failed #connecting ) #( #failed #connecting ) #( #connected #failed ) );
 		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleStateMachineLeftRight [
+
+	<layoutSample>
+	^ self sampleStateMachine
+		  name: 'State machine, left to right';
+		  description:
+			  'The states of a network connection with layers as columns: the loop of sending goes below its state, inside its column, where room is kept for it.';
+		  parameters: { (#orientation -> #leftRight) };
 		  yourself
 ]
 
@@ -1009,9 +1021,9 @@ LmSugiyamaLayout >> keepLabelRoomIn: aLayering level: aLevel mapping: aMapping [
 
 { #category : 'private' }
 LmSugiyamaLayout >> keepLoopRoomIn: aLayering level: aLevel [
-	"Keep room beside each node with loops, loopSize per loop, when layers are rows: the router draws loops on the right of their node, inside the layer (dagre makes room for self-loops the same way). With layers as columns, loops go into the gap between layers."
+	"Keep room beside each node with loops, loopSize per loop, along its layer: the router draws loops inside the layer, on the right of their node when layers are rows, below it when they are columns (see LmRouter>>loopPointsOf:rank:in:; dagre makes room for self-loops the same way). The layering is transposed when layers are columns, so the room is along its rows in both cases."
 
-	(self isVertical and: [ self loopSize > 0 ]) ifFalse: [ ^ self ].
+	self loopSize > 0 ifFalse: [ ^ self ].
 	(aLevel edges select: [ :each | each isLoop ] thenCollect: [ :each | each source ]) asBag doWithOccurrences: [ :node :count |
 		aLayering loopRoom: self loopSize * count of: node ]
 ]

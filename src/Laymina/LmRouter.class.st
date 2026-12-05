@@ -1,5 +1,5 @@
 "
-I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node, growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
+I am the root of edge routers: once every node of a graph is placed, I compute the points of every edge in graph coordinates. I handle what all routers share: a loop becomes a rectangle on the right of its node (below it when the layers of a layered layout are columns, so it stays in its layer), growing with its rank (`loopSize`), and edges joining the same two nodes are drawn apart, `parallelSpacing` from each other, in one of three styles (`parallelEnds:`). A subclass routes a single edge in `pointsOf:in:`.
 
 ```
    loop (rank 1, 2):   +---+          parallel edges a -> b, fanned
@@ -203,19 +203,32 @@ LmRouter >> is: aPoint within: aRectangle [
 
 { #category : 'private' }
 LmRouter >> loopPointsOf: anEdge rank: anInteger in: aResult [
-	"Answer a rectangular loop on the right side of the node of anEdge; loops of the same node get bigger with their rank."
+	"Answer a rectangular loop beside the node of anEdge, inside its layer for layered layouts: on its right, or below it when the layers of the layout are columns (LmLayout>>layerAxis); loops of the same node get bigger with their rank."
 
-	| bounds size top bottom right |
+	| bounds size |
 	bounds := aResult absoluteBoundsOf: anEdge source.
 	size := loopSize * anInteger.
-	top := bounds floatCenter y - (size / 2).
-	bottom := bounds floatCenter y + (size / 2).
-	right := bounds right + size.
-	^ {
-		  (bounds right @ top).
-		  (right @ top).
-		  (right @ bottom).
-		  (bounds right @ bottom) }
+	^ (self loopsGoBelowIn: aResult)
+		  ifTrue: [
+			  | left right bottom |
+			  left := bounds floatCenter x - (size / 2).
+			  right := bounds floatCenter x + (size / 2).
+			  bottom := bounds bottom + size.
+			  {
+				  (left @ bounds bottom).
+				  (left @ bottom).
+				  (right @ bottom).
+				  (right @ bounds bottom) } ]
+		  ifFalse: [
+			  | top bottom right |
+			  top := bounds floatCenter y - (size / 2).
+			  bottom := bounds floatCenter y + (size / 2).
+			  right := bounds right + size.
+			  {
+				  (bounds right @ top).
+				  (right @ top).
+				  (right @ bottom).
+				  (bounds right @ bottom) } ]
 ]
 
 { #category : 'accessing' }
@@ -228,6 +241,13 @@ LmRouter >> loopSize [
 LmRouter >> loopSize: aNumber [
 
 	loopSize := aNumber
+]
+
+{ #category : 'private' }
+LmRouter >> loopsGoBelowIn: aResult [
+	"Answer whether loops go below their node rather than on its right: when the layers of the layout are columns, so that loops stay in their layer, out of the gaps the edges cross."
+
+	^ aResult graph layout layerAxis = (1 @ 0)
 ]
 
 { #category : 'accessing' }
