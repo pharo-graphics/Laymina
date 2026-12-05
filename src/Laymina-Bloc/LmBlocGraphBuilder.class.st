@@ -202,6 +202,18 @@ LmBlocGraphBuilder class >> exampleFocus [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleFocusBeforeAndAfter [
+	"The large class tree around its first class twice, with the measures of each drawing: on the left each ring in breadth-first order, on the right after angle relaxation (LmFocusLayout>>sweeps:), where children face their parents and edges no longer cross."
+
+	<example>
+	^ self
+		  openPanelsSideBySide: {
+			  (self panelOf: self instanceFocusUnrelaxed titled: 'Before: rings in breadth-first order (sweeps 0)' extent: 820 @ 860).
+			  (self panelOf: self instanceFocus titled: 'After: angles relaxed (sweeps 4, the default)' extent: 820 @ 860) }
+		  titled: 'Laymina: focus layout before and after angle relaxation'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleForce [
 	"Force layout: a ring of twelve numbers with two chords."
 
@@ -718,6 +730,17 @@ LmBlocGraphBuilder class >> instanceFocus [
 
 	<sampleInstance>
 	^ self on: LmFocusLayout largeTreeSample graph
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceFocusUnrelaxed [
+	"A builder on the large tree laid out around its first class, rings in breadth-first order (no angle relaxation)."
+
+	<sampleInstance>
+	| graph |
+	graph := LmFocusLayout largeTreeSample graph.
+	graph layout sweeps: 0.
+	^ self on: graph
 ]
 
 { #category : 'instances' }
@@ -1300,6 +1323,28 @@ LmBlocGraphBuilder class >> openPanels: aCollectionOfPanels titled: aString [
 			 yourself).
 		top := top + each extent y + 10 ].
 	root extent: (aCollectionOfPanels inject: 0 into: [ :max :each | max max: each extent x ]) @ (top - 10).
+	space := BlSpace new.
+	space title: aString.
+	space extent: root extent.
+	space root addChild: root.
+	^ space show
+]
+
+{ #category : 'private - demo' }
+LmBlocGraphBuilder class >> openPanelsSideBySide: aCollectionOfPanels titled: aString [
+	"Open a space titled aString showing the panels from left to right, 10 apart."
+
+	| root left space |
+	root := BlElement new
+		        background: Color veryVeryLightGray;
+		        yourself.
+	left := 0.
+	aCollectionOfPanels do: [ :each |
+		root addChild: (each
+			 position: left @ 0;
+			 yourself).
+		left := left + each extent x + 10 ].
+	root extent: left - 10 @ (aCollectionOfPanels inject: 0 into: [ :max :each | max max: each extent y ]).
 	space := BlSpace new.
 	space title: aString.
 	space extent: root extent.
