@@ -14,6 +14,17 @@ LmFocusLayoutTest >> distanceOf: aModel from: anotherModel in: aResult [
 	^ (aResult boundsOfModel: aModel) floatCenter distanceTo: (aResult boundsOfModel: anotherModel) floatCenter
 ]
 
+{ #category : 'tests - relaxation' }
+LmFocusLayoutTest >> metricsOfLargeTreeWithSweeps: anInteger [
+
+	| graph |
+	graph := LmFocusLayout largeTreeSample graph.
+	graph layout: (LmFocusLayout new
+		 sweeps: anInteger;
+		 yourself).
+	^ graph computeLayout metrics
+]
+
 { #category : 'private' }
 LmFocusLayoutTest >> resultWith: aLayout [
 	"f joined to a, b and c; a to x; x to y; u alone."
@@ -55,6 +66,35 @@ LmFocusLayoutTest >> testFocusIsInTheMiddleOfItsNeighbors [
 		           yourself).
 	self assert: (self distanceOf: #a from: #f in: result) closeTo: (self distanceOf: #b from: #f in: result).
 	self assert: (self distanceOf: #a from: #f in: result) closeTo: (self distanceOf: #c from: #f in: result)
+]
+
+{ #category : 'tests - relaxation' }
+LmFocusLayoutTest >> testRelaxationKeepsTheRings [
+	"Nodes only turn around the focus: their distance from it stays, to within the rounding of the positions of both nodes."
+
+	| graph before after distance |
+	graph := LmFocusLayout largeTreeSample graph.
+	graph layout: (LmFocusLayout new
+		 sweeps: 0;
+		 yourself).
+	before := graph computeLayout.
+	graph layout sweeps: 4.
+	after := graph computeLayout.
+	distance := [ :result :node | ((result boundsOf: node) center - (result boundsOf: graph nodes first) center) r ].
+	graph nodes do: [ :each | self assert: ((distance value: after value: each) - (distance value: before value: each)) abs < 2 ]
+]
+
+{ #category : 'tests - relaxation' }
+LmFocusLayoutTest >> testRelaxationRemovesTheCrossingsOfATree [
+
+	self assert: (self metricsOfLargeTreeWithSweeps: 0) crossings > 0.
+	self assert: (self metricsOfLargeTreeWithSweeps: 4) crossings equals: 0
+]
+
+{ #category : 'tests - relaxation' }
+LmFocusLayoutTest >> testRelaxationShortensTheEdges [
+
+	self assert: (self metricsOfLargeTreeWithSweeps: 4) edgeLength < (self metricsOfLargeTreeWithSweeps: 0) edgeLength
 ]
 
 { #category : 'tests' }
