@@ -62,7 +62,7 @@ LmLayoutEngine class >> instanceDefault [
 
 { #category : 'computing' }
 LmLayoutEngine >> computeLayoutOf: aGraph [
-	"Lay out aGraph bottom-up, route its edges and answer an LmLayoutResult."
+	"Lay out aGraph bottom-up, route its edges, make the extent hold the routes too (loops reach beyond their node) and answer an LmLayoutResult."
 
 	graph := aGraph.
 	result := LmLayoutResult on: aGraph.
@@ -70,6 +70,7 @@ LmLayoutEngine >> computeLayoutOf: aGraph [
 	self groupSiblingEdges.
 	result setExtent: (self layOut: aGraph).
 	self routeEdges.
+	result encloseRoutes.
 	^ result
 ]
 

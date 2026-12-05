@@ -135,6 +135,31 @@ LmLayoutEngineTest >> testExtentEnclosesTheTopLevelNodes [
 ]
 
 { #category : 'tests' }
+LmLayoutEngineTest >> testExtentHoldsTheLoops [
+	"A loop around the top right corner of a node reaches above and right of it: the drawing is moved down and made larger so that it holds the loop."
+
+	| graph loop result |
+	graph := LmGraph new.
+	graph nodes: #( #a ) extent: [ :each | 30 @ 20 ].
+	loop := graph addEdgeFromModel: #a toModel: #a.
+	result := graph computeLayout.
+	self assert: ((0 @ 0 extent: result extent) containsRect: (result routeOf: loop) bounds).
+	self assert: (result absoluteBoundsOfModel: #a) top > 0
+]
+
+{ #category : 'tests' }
+LmLayoutEngineTest >> testExtentIsUnchangedWithoutLoops [
+
+	| graph result |
+	graph := LmGraph new.
+	graph nodes: #( #a #b ) extent: [ :each | 30 @ 20 ].
+	graph addEdgeFromModel: #a toModel: #b.
+	graph layout: LmSugiyamaLayout new.
+	result := graph computeLayout.
+	self assert: (result absoluteBoundsOfModel: #a) top equals: 0
+]
+
+{ #category : 'tests' }
 LmLayoutEngineTest >> testLayoutPlacesWithAllEdgesByDefault [
 
 	| result |

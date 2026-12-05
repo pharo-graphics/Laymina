@@ -120,6 +120,23 @@ LmLayoutResult >> boundsOfModel: aModel [
 	^ self boundsOf: (graph nodeFor: aModel)
 ]
 
+{ #category : 'private' }
+LmLayoutResult >> encloseRoutes [
+	"Grow my extent to hold the drawing of the routes of the graph itself (loops reach beyond their node, and may go above or left of the top-level nodes), moving the top-level nodes, those routes and the waypoints between top-level nodes when the drawing starts above or left of 0 @ 0, so that everything drawn lies between 0 @ 0 and my extent."
+
+	| box shift |
+	box := 0 @ 0 extent: extent.
+	routes do: [ :each | each container isGraph ifTrue: [ box := box merge: each bounds ] ].
+	shift := box origin negated max: 0 @ 0.
+	extent := box extent.
+	shift isZero ifTrue: [ ^ self ].
+	relativeBounds keysAndValuesDo: [ :node :bounds |
+		node parent isGraph ifTrue: [ relativeBounds at: node put: (bounds translateBy: shift) ] ].
+	routes keysAndValuesDo: [ :edge :route | route container isGraph ifTrue: [ routes at: edge put: (route translatedBy: shift) ] ].
+	waypoints keysAndValuesDo: [ :edge :points |
+		edge source parent isGraph ifTrue: [ waypoints at: edge put: (points collect: [ :each | each + shift ]) ] ]
+]
+
 { #category : 'accessing' }
 LmLayoutResult >> extent [
 

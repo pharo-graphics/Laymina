@@ -48,6 +48,23 @@ LmSplineRouter >> axisFrom: aStart to: anEnd in: aResult [
 			  ifFalse: [ 1 @ 0 ] ]
 ]
 
+{ #category : 'private' }
+LmSplineRouter >> bezierThrough: aPolyline in: aResult [
+	"Answer the control points of a smooth curve through the points of aPolyline: between two consecutive points, a cubic Bezier curve leaving and reaching them along the layer direction of the layout (see axisFrom:to:in:), so the curve stays in the box of that polyline segment, crosses the layers as the polyline does and does not swing toward the neighbors of the bends. A straight segment stays two points."
+
+	| curve |
+	aPolyline size < 3 ifTrue: [ ^ aPolyline ].
+	curve := OrderedCollection with: aPolyline first.
+	aPolyline overlappingPairsDo: [ :start :end |
+		| half |
+		half := (self axisFrom: start to: end in: aResult) * (end - start) / 2.
+		curve
+			add: start + half;
+			add: end - half;
+			add: end ].
+	^ curve asArray
+]
+
 { #category : 'testing' }
 LmSplineRouter >> drawsBezierCurves [
 
@@ -62,18 +79,14 @@ LmSplineRouter >> drawsCurves [
 
 { #category : 'routing' }
 LmSplineRouter >> pointsOf: anEdge in: aResult [
-	"Answer the control points of a smooth curve through the points of the polyline route of anEdge: between two consecutive points, a cubic Bezier curve leaving and reaching them along the layer direction of the layout (see axisOf:in:), so the curve stays in the box of that polyline segment, crosses the layers as the polyline does and does not swing toward the neighbors of the bends."
+	"Answer the control points of a smooth curve through the points of the polyline route of anEdge (see bezierThrough:in:)."
 
-	| polyline curve |
-	polyline := super pointsOf: anEdge in: aResult.
-	polyline size < 3 ifTrue: [ ^ polyline ].
-	curve := OrderedCollection with: polyline first.
-	polyline overlappingPairsDo: [ :start :end |
-		| half |
-		half := (self axisFrom: start to: end in: aResult) * (end - start) / 2.
-		curve
-			add: start + half;
-			add: end - half;
-			add: end ].
-	^ curve asArray
+	^ self bezierThrough: (super pointsOf: anEdge in: aResult) in: aResult
+]
+
+{ #category : 'routing' }
+LmSplineRouter >> pointsOf: anEdge offset: aVector in: aResult [
+	"Answer the control points of a smooth curve through the route of anEdge in a bundle of parallel edges, moved sideways by aVector."
+
+	^ self bezierThrough: (super pointsOf: anEdge offset: aVector in: aResult) in: aResult
 ]

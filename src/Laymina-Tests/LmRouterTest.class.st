@@ -568,6 +568,22 @@ LmRouterTest >> testSplineCurvesStayInTheBoxOfTheirPolylineSegments [
 			1 to: 10 do: [ :step | self assert: (box containsPoint: (route pointOf: curve at: step / 10)) ] ] ]
 ]
 
+{ #category : 'tests - spline' }
+LmRouterTest >> testSplineParallelEdgesAreDrawn [
+	"Two edges between the same states, one each way: each route is a whole number of cubic curves, so it is drawn."
+
+	| graph result |
+	graph := LmSugiyamaLayout sampleStateMachine graph.
+	graph router: LmSplineRouter new.
+	result := graph computeLayout.
+	graph edges do: [ :each |
+		| route |
+		route := result routeOf: each.
+		route points size > 2 ifTrue: [
+			self assert: route points size - 1 \\ 3 equals: 0.
+			self assert: route curves isNotEmpty ] ]
+]
+
 { #category : 'tests' }
 LmRouterTest >> testStraightRouteJoinsTheBordersOfBothNodes [
 

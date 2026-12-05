@@ -218,3 +218,13 @@ LmEdgeRoute >> startPoint [
 
 	^ points first
 ]
+
+{ #category : 'converting' }
+LmEdgeRoute >> translatedBy: aPoint [
+	"Answer a copy of me with my points moved by aPoint."
+
+	^ (self class edge: edge points: (points collect: [ :each | each + aPoint ]) container: container)
+		  curved: self isCurved;
+		  bezier: self isBezier;
+		  yourself
+]
