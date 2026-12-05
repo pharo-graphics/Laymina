@@ -110,6 +110,16 @@ LmFocusLayout class >> parametersOn: aBuilder [
 			'Number of passes turning each ring toward its neighbors on the inner ring, then on the outer one (angle relaxation, as G6 does): edges get shorter and cross less. 0 keeps the breadth-first order of each ring.'
 ]
 
+{ #category : 'samples' }
+LmFocusLayout class >> sampleClassTree [
+
+	<layoutSample>
+	^ self largeTreeSample
+		  description:
+			  'Sixty classes of the Collection hierarchy around the first one. Set Sweeps to 0 to see the rings in breadth-first order (123 crossings), back to 4 to see their angles relaxed (none).';
+		  yourself
+]
+
 { #category : 'describing' }
 LmFocusLayout class >> valueParametersOn: aBuilder [
 	"Rings are distances from the focus: no value makes them."
