@@ -79,6 +79,29 @@ LmComponentPacker >> initialize [
 	maximumWidth := 0
 ]
 
+{ #category : 'packing' }
+LmComponentPacker >> keep: aCollectionOfPlacements of: aCollectionOfLevels in: aLevel [
+	"Answer one placement for aLevel where the placement of each component holding kept nodes is moved so that the mean center of these nodes is their mean previous center; the components of new nodes only are packed to the right of the others, top aligned."
+
+	| result fresh |
+	result := LmPlacement on: aLevel.
+	fresh := OrderedCollection new.
+	aCollectionOfLevels with: aCollectionOfPlacements do: [ :component :placement |
+		| kept |
+		kept := component nodes select: [ :each | (aLevel previousCenterOf: each) isNotNil ].
+		kept ifEmpty: [ fresh add: placement ] ifNotEmpty: [
+			placement translateBy:
+				(kept inject: 0 @ 0 into: [ :sum :each | sum + (aLevel previousCenterOf: each) - (placement centerOf: each) ]) / kept size.
+			result addAll: placement ] ].
+	fresh ifNotEmpty: [
+		| packed bounds |
+		bounds := result bounds.
+		packed := self pack: fresh in: aLevel.
+		packed translateBy: bounds right + gap @ bounds top - packed bounds origin.
+		result addAll: packed ].
+	^ result
+]
+
 { #category : 'accessing' }
 LmComponentPacker >> maximumWidth [
 	"Answer the width a row of components may not exceed, unless it holds a single component, or 0 to put all of them in one row."
@@ -117,7 +140,12 @@ LmComponentPacker >> pack: aCollectionOfPlacements in: aLevel [
 
 { #category : 'packing' }
 LmComponentPacker >> place: aLevel componentsWith: aBlock [
-	"Place each connected component of aLevel with aBlock (component level -> placement) and pack the results."
+	"Place each connected component of aLevel with aBlock (component level -> placement) and pack the results; when aLevel has previous centers, components holding kept nodes stay where they were instead."
 
-	^ self pack: (aLevel components collect: aBlock) in: aLevel
+	| components placements |
+	components := aLevel components.
+	placements := components collect: aBlock.
+	^ aLevel hasPrevious
+		  ifTrue: [ self keep: placements of: components in: aLevel ]
+		  ifFalse: [ self pack: placements in: aLevel ]
 ]

@@ -239,6 +239,13 @@ LmGraph >> computeLayout [
 	^ LmLayoutEngine new computeLayoutOf: self
 ]
 
+{ #category : 'computing' }
+LmGraph >> computeLayoutFrom: aResult [
+	"Lay out my nodes and route my edges as computeLayout does, keeping the nodes I share with the graph of aResult (same model, same parent model) close to where aResult put them, as far as each layout can; answer a new LmLayoutResult. aResult nil lays out from scratch."
+
+	^ LmLayoutEngine new computeLayoutOf: self from: aResult
+]
+
 { #category : 'accessing' }
 LmGraph >> edges [
 

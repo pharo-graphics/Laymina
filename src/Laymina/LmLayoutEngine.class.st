@@ -38,7 +38,8 @@ Class {
 		'graph',
 		'result',
 		'edgesByContainer',
-		'hiddenEdges'
+		'hiddenEdges',
+		'previous'
 	],
 	#category : 'Laymina-Engine',
 	#package : 'Laymina',
@@ -72,6 +73,14 @@ LmLayoutEngine >> computeLayoutOf: aGraph [
 	self routeEdges.
 	result encloseRoutes.
 	^ result
+]
+
+{ #category : 'computing' }
+LmLayoutEngine >> computeLayoutOf: aGraph from: aResult [
+	"Lay out aGraph as computeLayoutOf: does, keeping the nodes it shares with the graph of aResult (same model, same parent model) close to where aResult put them, as far as each layout can; aResult nil lays out from scratch."
+
+	previous := aResult.
+	^ self computeLayoutOf: aGraph
 ]
 
 { #category : 'private' }
@@ -110,6 +119,14 @@ LmLayoutEngine >> hideEdgesBelow: aContainer [
 ]
 
 { #category : 'private' }
+LmLayoutEngine >> isSameParent: anOldContainer as: aContainer [
+	"Answer whether anOldContainer, of the previous graph, stands for aContainer: both graphs, or nodes of the same model."
+
+	aContainer isGraph ifTrue: [ ^ anOldContainer isGraph ].
+	^ anOldContainer isGraph not and: [ anOldContainer model = aContainer model ]
+]
+
+{ #category : 'private' }
 LmLayoutEngine >> layOut: aContainer [
 	"Lay out what aContainer holds and answer its extent: bottom-up, or top-down when its layout sizes the nodes it places, or as one drawing with the nested containers its layout takes as clusters. When its layout does not show edges, the edges below aContainer get no route."
 
@@ -125,7 +142,7 @@ LmLayoutEngine >> layOut: aContainer [
 
 { #category : 'private' }
 LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
-	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer. aLayout sees only the edges it uses; the others get no waypoints and are routed directly."
+	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer. aLayout sees only the edges it uses; the others get no waypoints and are routed directly. The level carries the centers of the previous result, if any."
 
 	| extents level placement bounds padding |
 	extents := IdentityDictionary new.
@@ -137,6 +154,7 @@ LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
 		         nodes: aContainer children
 		         extents: extents
 		         edges: (aLayout usedEdgesOf: (edgesByContainer at: aContainer ifAbsent: [ #(  ) ])).
+	level setPreviousCenters: (self previousCentersOf: aContainer).
 	placement := level isEmpty
 		             ifTrue: [ LmPlacement on: level ]
 		             ifFalse: [ aLayout place: level ].
@@ -202,6 +220,20 @@ LmLayoutEngine >> originOf: aNode in: aPlacement container: aContainer [
 	^ aNode == aContainer
 		  ifTrue: [ 0 @ 0 ]
 		  ifFalse: [ (aPlacement boundsOf: aNode) origin ]
+]
+
+{ #category : 'private' }
+LmLayoutEngine >> previousCentersOf: aContainer [
+	"Answer the centers the previous result gave to the children of aContainer it shares with it (node -> Point, relative to aContainer): those whose model was a node of the same parent model there."
+
+	| centers |
+	centers := IdentityDictionary new.
+	previous ifNil: [ ^ centers ].
+	aContainer children do: [ :each |
+		each model ifNotNil: [ :model |
+			(previous graph nodeFor: model ifAbsent: [ nil ]) ifNotNil: [ :old |
+				(self isSameParent: old parent as: aContainer) ifTrue: [ centers at: each put: (previous boundsOf: old) center ] ] ] ].
+	^ centers
 ]
 
 { #category : 'private' }

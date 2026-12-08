@@ -21,6 +21,7 @@ LmLevel exampleComponents
 - Layouts work on one level at a time, so each algorithm only deals with siblings; nesting is handled once, by `LmLayoutEngine`.
 - Extents are given apart from the nodes because the extent of a compound node is computed by the engine, not stored in the node.
 - Edges between the same two nodes, in either direction, count as one for placement: their weights add up and the largest minimum length counts. Both directions answer the same, since a layout may reverse a connection to break a cycle.
+- When the graph is laid out from a previous result (`LmGraph>>computeLayoutFrom:`), the engine gives me the centers my kept nodes had there (`previousCenters`, `previousCenterOf:`); the levels made from me keep them (transposed with me). Force, stress, Sugiyama and the component packer read them; other layouts ignore them.
 - Adjacency is built once, at creation, in edge order; loops and parallel edges are kept in `edges` (the router needs them) but dropped from the adjacency and from `connections`, which is what placement uses.
 
 ## Usage
@@ -44,7 +45,8 @@ Class {
 		'successors',
 		'predecessors',
 		'weights',
-		'minimumLengths'
+		'minimumLengths',
+		'previousCenters'
 	],
 	#category : 'Laymina-Engine',
 	#package : 'Laymina',
@@ -176,6 +178,13 @@ LmLevel >> extentOf: aNode [
 	^ extents at: aNode
 ]
 
+{ #category : 'previous layout' }
+LmLevel >> hasPrevious [
+	"Answer whether some of my nodes had a center in a previous layout."
+
+	^ nodes anySatisfy: [ :each | self previousCenters includesKey: each ]
+]
+
 { #category : 'accessing' }
 LmLevel >> isEmpty [
 
@@ -212,30 +221,51 @@ LmLevel >> predecessorsOf: aNode [
 	^ predecessors at: aNode
 ]
 
+{ #category : 'previous layout' }
+LmLevel >> previousCenterOf: aNode [
+	"Answer the center aNode had in the previous layout, or nil when it is new or I am laid out from scratch."
+
+	^ self previousCenters at: aNode ifAbsent: [ nil ]
+]
+
+{ #category : 'previous layout' }
+LmLevel >> previousCenters [
+	"Answer the centers my nodes had in a previous layout (node -> Point, in the coordinates of their container), for the nodes kept since; empty when laid out from scratch."
+
+	^ previousCenters ifNil: [ IdentityDictionary new ]
+]
+
 { #category : 'converting' }
 LmLevel >> reorderedAs: aSequence [
-	"Answer a level with my nodes in the order of aSequence, which holds each of them once, and my extents and edges."
+	"Answer a level with my nodes in the order of aSequence, which holds each of them once, and my extents, edges and previous centers."
 
-	^ self class nodes: aSequence extents: extents edges: edges
+	^ (self class nodes: aSequence extents: extents edges: edges)
+		  setPreviousCenters: previousCenters;
+		  yourself
 ]
 
 { #category : 'components' }
 LmLevel >> restrictedTo: aCollectionOfNodes [
-	"Answer the level of those of my nodes in aCollectionOfNodes, in my order, with the edges joining two of them."
+	"Answer the level of those of my nodes in aCollectionOfNodes, in my order, with the edges joining two of them and my previous centers."
 
 	| members |
 	members := IdentitySet withAll: aCollectionOfNodes.
-	^ self class
-		  nodes: (nodes select: [ :each | members includes: each ])
-		  extents: extents
-		  edges: (edges select: [ :each | (members includes: each source) and: [ members includes: each target ] ])
+	^ (self class
+		   nodes: (nodes select: [ :each | members includes: each ])
+		   extents: extents
+		   edges: (edges select: [ :each | (members includes: each source) and: [ members includes: each target ] ]))
+		  setPreviousCenters: previousCenters;
+		  yourself
 ]
 
 { #category : 'converting' }
 LmLevel >> reversed [
-	"Answer a level with my nodes, extents and edges where every edge is followed from its target to its source: successors and predecessors are swapped, so that a layout written for one direction of the edges can follow the other one. The edges themselves are kept as they are."
+	"Answer a level with my nodes, extents, edges and previous centers where every edge is followed from its target to its source: successors and predecessors are swapped, so that a layout written for one direction of the edges can follow the other one. The edges themselves are kept as they are."
 
-	^ (self class nodes: nodes extents: extents edges: edges) swapDirections
+	^ (self class nodes: nodes extents: extents edges: edges)
+		  swapDirections;
+		  setPreviousCenters: previousCenters;
+		  yourself
 ]
 
 { #category : 'initialization' }
@@ -247,10 +277,40 @@ LmLevel >> setNodes: aSequence extents: aDictionary edges: anEdgeSequence [
 	self buildAdjacency
 ]
 
+{ #category : 'previous layout' }
+LmLevel >> setPreviousCenters: aDictionary [
+	"Private: set by the engine, and passed on to the levels made from me."
+
+	previousCenters := aDictionary
+]
+
 { #category : 'accessing' }
 LmLevel >> size [
 
 	^ nodes size
+]
+
+{ #category : 'previous layout' }
+LmLevel >> startCentersFrom: aPlacement [
+	"Answer the centers a layout that moves nodes step by step starts from (node -> Point): a kept node starts at its previous center; a new node at the mean center of its neighbors already placed, a little apart so that two new nodes do not start at the same point; a new node with no such neighbor where aPlacement puts it."
+
+	| centers todo random progress |
+	centers := IdentityDictionary new.
+	nodes do: [ :each | (self previousCenterOf: each) ifNotNil: [ :center | centers at: each put: center ] ].
+	todo := nodes reject: [ :each | centers includesKey: each ].
+	random := Random seed: 42.
+	progress := true.
+	[ todo isNotEmpty and: [ progress ] ] whileTrue: [
+		progress := false.
+		todo := todo reject: [ :each |
+			        | placed |
+			        placed := (self neighborsOf: each) select: [ :neighbor | centers includesKey: neighbor ].
+			        placed isNotEmpty and: [
+				        centers at: each put: (placed inject: 0 @ 0 into: [ :sum :neighbor | sum + (centers at: neighbor) ]) / placed size
+					        + (random next - 0.5 @ (random next - 0.5) * 20).
+				        progress := true ] ] ].
+	todo do: [ :each | centers at: each put: (aPlacement centerOf: each) ].
+	^ centers
 ]
 
 { #category : 'accessing' }
@@ -272,12 +332,16 @@ LmLevel >> swapDirections [
 
 { #category : 'converting' }
 LmLevel >> transposed [
-	"Answer a level with my nodes and edges whose extents are transposed (width and height swapped), so that a layout written for one direction can place me in the other one."
+	"Answer a level with my nodes and edges whose extents and previous centers are transposed (x and y swapped), so that a layout written for one direction can place me in the other one."
 
-	| transposed |
+	| transposed centers |
 	transposed := IdentityDictionary new.
 	nodes do: [ :each | transposed at: each put: (self extentOf: each) transposed ].
-	^ self class nodes: nodes extents: transposed edges: edges
+	centers := IdentityDictionary new.
+	self previousCenters keysAndValuesDo: [ :node :center | centers at: node put: center transposed ].
+	^ (self class nodes: nodes extents: transposed edges: edges)
+		  setPreviousCenters: centers;
+		  yourself
 ]
 
 { #category : 'accessing' }

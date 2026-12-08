@@ -199,22 +199,25 @@ LmForceLayoutStepper >> run [
 { #category : 'initialization' }
 LmForceLayoutStepper >> setLayout: aForceLayout level: aLevel [
 
-	| start |
+	| start centers |
 	layout := aForceLayout.
 	level := aLevel.
 	start := layout initialLayout place: aLevel.
+	centers := aLevel hasPrevious
+		           ifTrue: [ aLevel startCentersFrom: start ]
+		           ifFalse: [ nil ].
 	positions := IdentityDictionary new.
 	velocities := IdentityDictionary new.
 	degrees := IdentityDictionary new.
 	aLevel nodes do: [ :each |
-		positions at: each put: (start centerOf: each).
+		positions at: each put: (centers ifNil: [ start centerOf: each ] ifNotNil: [ centers at: each ]).
 		velocities at: each put: 0 @ 0.
 		degrees at: each put: 0 ].
 	layout constrainCenters: positions in: aLevel.
 	aLevel connections do: [ :each |
 		degrees at: each key put: (degrees at: each key) + 1.
 		degrees at: each value put: (degrees at: each value) + 1 ].
-	alpha := layout alpha.
+	alpha := centers ifNil: [ layout alpha ] ifNotNil: [ layout previousAlpha ].
 	decay := layout iterations isZero
 		         ifTrue: [ 1 ]
 		         ifFalse: [ 1 - (0.001 raisedTo: 1 / layout iterations) ].

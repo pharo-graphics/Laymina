@@ -158,14 +158,22 @@ LmStressRun >> run [
 
 { #category : 'initialization' }
 LmStressRun >> setLayout: aStressLayout level: aLevel [
+	"Start from the positions of the initial layout, or, when aLevel has previous centers, from those (new nodes near their neighbors)."
 
-	| start |
+	| start centers |
 	layout := aStressLayout.
 	level := aLevel.
 	nodes := aLevel nodes asArray.
 	start := layout initialLayout place: aLevel.
-	xs := nodes collect: [ :each | (start centerOf: each) x asFloat ].
-	ys := nodes collect: [ :each | (start centerOf: each) y asFloat ].
+	centers := aLevel hasPrevious
+		           ifTrue: [ aLevel startCentersFrom: start ]
+		           ifFalse: [
+			           | dictionary |
+			           dictionary := IdentityDictionary new.
+			           nodes do: [ :each | dictionary at: each put: (start centerOf: each) ].
+			           dictionary ].
+	xs := nodes collect: [ :each | (centers at: each) x asFloat ].
+	ys := nodes collect: [ :each | (centers at: each) y asFloat ].
 	self computeIdealsAndWeights.
 	iterationCount := 0
 ]

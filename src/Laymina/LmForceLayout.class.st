@@ -78,7 +78,8 @@ Class {
 		'initialLayout',
 		'alpha',
 		'collisionStrength',
-		'collisionPadding'
+		'collisionPadding',
+		'previousAlpha'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -194,7 +195,12 @@ LmForceLayout class >> parametersOn: aBuilder [
 		label: 'Collision padding';
 		default: 0;
 		minimum: 0;
-		help: 'Smallest space kept between two nodes when collision is on.'
+		help: 'Smallest space kept between two nodes when collision is on.'.
+	(aBuilder number: #previousAlpha)
+		label: 'Alpha from a previous result';
+		default: 0.3;
+		minimum: 0;
+		help: 'Starting temperature when laying out from a previous result (computeLayoutFrom:): lower keeps the kept nodes closer to where they were.'
 ]
 
 { #category : 'samples' }
@@ -395,6 +401,19 @@ LmForceLayout >> place: aLevel [
 		  (self stepperOn: each)
 			  run;
 			  placement ]
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> previousAlpha [
+
+	^ previousAlpha ifNil: [ 0.3 ]
+]
+
+{ #category : 'accessing' }
+LmForceLayout >> previousAlpha: aNumber [
+	"Start the simulation at this temperature instead of alpha when laying out from a previous result (default 0.3), so that kept nodes move little while new ones still settle."
+
+	previousAlpha := aNumber
 ]
 
 { #category : 'deprecated' }

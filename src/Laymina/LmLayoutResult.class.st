@@ -120,6 +120,19 @@ LmLayoutResult >> boundsOfModel: aModel [
 	^ self boundsOf: (graph nodeFor: aModel)
 ]
 
+{ #category : 'stability' }
+LmLayoutResult >> displacementFrom: aResult [
+	"Answer the mean distance between the centers of the nodes kept since aResult, there and here, in absolute coordinates; 0 when no node is kept. Measures how stable a layout from aResult is."
+
+	| models |
+	models := self keptModelsFrom: aResult.
+	models ifEmpty: [ ^ 0 ].
+	^ (models
+		   inject: 0
+		   into: [ :sum :each |
+		   sum + ((self absoluteBoundsOfModel: each) center distanceTo: (aResult absoluteBoundsOfModel: each) center) ]) / models size
+]
+
 { #category : 'private' }
 LmLayoutResult >> encloseRoutes [
 	"Grow my extent to hold the drawing of the routes of the graph itself (loops reach beyond their node, and may go above or left of the top-level nodes), moving the top-level nodes, those routes and the waypoints between top-level nodes when the drawing starts above or left of 0 @ 0, so that everything drawn lies between 0 @ 0 and my extent."
@@ -149,11 +162,46 @@ LmLayoutResult >> graph [
 	^ graph
 ]
 
+{ #category : 'stability' }
+LmLayoutResult >> keptModelsFrom: aResult [
+	"Answer the models of the nodes of my graph that aResult also has, in depth-first order of my graph."
+
+	| models todo |
+	models := OrderedCollection new.
+	todo := OrderedCollection withAll: graph children.
+	[ todo isEmpty ] whileFalse: [
+		| node |
+		node := todo removeFirst.
+		(node model isNotNil and: [ aResult graph includesModel: node model ]) ifTrue: [ models add: node model ].
+		todo addAll: node children ].
+	^ models
+]
+
 { #category : 'measuring' }
 LmLayoutResult >> metrics [
 	"Answer the measures of the drawing I describe (crossings, bends, edge length, area), to compare layouts and their parameters."
 
 	^ LmLayoutMetrics of: self
+]
+
+{ #category : 'stability' }
+LmLayoutResult >> orderChangesFrom: aResult [
+	"Answer how many pairs of nodes kept since aResult and sharing a parent changed their left-right or top-down order (centers more than 1 apart counting as an order). Measures how stable a layout from aResult is."
+
+	| models count |
+	models := self keptModelsFrom: aResult.
+	count := 0.
+	models doWithIndex: [ :a :i |
+		i + 1 to: models size do: [ :j |
+			| b |
+			b := models at: j.
+			(graph nodeFor: a) parent == (graph nodeFor: b) parent ifTrue: [
+				| old new |
+				old := (aResult absoluteBoundsOfModel: b) center - (aResult absoluteBoundsOfModel: a) center.
+				new := (self absoluteBoundsOfModel: b) center - (self absoluteBoundsOfModel: a) center.
+				((self sign: old x) * (self sign: new x) < 0 or: [ (self sign: old y) * (self sign: new y) < 0 ]) ifTrue: [
+					count := count + 1 ] ] ] ].
+	^ count
 ]
 
 { #category : 'accessing' }
@@ -217,4 +265,13 @@ LmLayoutResult >> showsEdge: anEdge [
 	"Answer whether anEdge is drawn: it has a route unless the layout of a container holding both its ends does not show edges (LmLayout>>showsEdges)."
 
 	^ routes includesKey: anEdge
+]
+
+{ #category : 'stability' }
+LmLayoutResult >> sign: aNumber [
+	"Answer -1, 0 or 1; differences up to 1 count as 0."
+
+	aNumber > 1 ifTrue: [ ^ 1 ].
+	aNumber < -1 ifTrue: [ ^ -1 ].
+	^ 0
 ]

@@ -1133,6 +1133,29 @@ LmSugiyamaLayout >> nodeGap: aNumber [
 ]
 
 { #category : 'private' }
+LmSugiyamaLayout >> orderLayersOf: aLayering likePreviousOf: aLevel [
+	"When aLevel has previous centers, order the nodes of each layer of aLayering by their previous coordinate along the layer (previousKeysOf:), so that crossing reduction starts from the previous drawing; dummies and merged vertices keep their places (giving dummies the coordinate between the ends of their chain was tried and made drawings less stable). Layers themselves are left as the layerer made them."
+
+	| keys |
+	aLevel hasPrevious ifFalse: [ ^ self ].
+	keys := self previousKeysOf: aLevel.
+	aLayering layers doWithIndex: [ :layer :index |
+		| slots nodes arranged |
+		slots := (1 to: layer size) select: [ :i | keys includesKey: (layer at: i) ].
+		nodes := slots collect: [ :i | layer at: i ] as: Array.
+		nodes := (nodes withIndexCollect: [ :each :rank |
+			          {
+				          (keys at: each).
+				          rank.
+				          each } ])
+			         sort: [ :a :b | a first < b first or: [ a first = b first and: [ a second <= b second ] ] ];
+			         collect: [ :each | each third ].
+		arranged := layer asArray copy.
+		slots with: nodes do: [ :slot :node | arranged at: slot put: node ].
+		aLayering layerAt: index put: arranged ]
+]
+
+{ #category : 'private' }
 LmSugiyamaLayout >> orient: aPoint [
 	"Answer where aPoint, computed for a top-down layout, goes in my orientation."
 
@@ -1208,6 +1231,7 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 	self keepLabelRoomIn: layering level: aLevel mapping: mapping.
 	aClusteredLevel ifNotNil: [ layering clusters: aClusteredLevel ].
 	self constrain: layering level: aLevel mapping: mapping.
+	self orderLayersOf: layering likePreviousOf: aLevel.
 	crossingReducer reduce: layering sweeps: sweeps.
 	layering settleClusterOrder.
 	coordinateAssigner alignment: self alignment.
@@ -1236,6 +1260,27 @@ LmSugiyamaLayout >> placementOf: aLevel centers: aDictionary layering: aLayering
 			points := (self bendsOf: each in: aLayering mapping: aMapping) collect: [ :vertex | self orient: (aDictionary at: vertex) ].
 			points ifNotEmpty: [ placement waypointsAt: each put: points ] ] ].
 	^ placement
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> previousKeysOf: aLevel [
+	"Answer, for each node of aLevel, its previous coordinate along the layers (x when layers are rows); a new node takes the mean coordinate of its kept neighbors, or infinity when it has none."
+
+	| keys along |
+	along := self isVertical
+		         ifTrue: [ [ :point | point x ] ]
+		         ifFalse: [ [ :point | point y ] ].
+	keys := IdentityDictionary new.
+	aLevel nodes do: [ :each | (aLevel previousCenterOf: each) ifNotNil: [ :center | keys at: each put: (along value: center) ] ].
+	aLevel nodes do: [ :each |
+		(keys includesKey: each) ifFalse: [
+			| kept |
+			kept := (aLevel neighborsOf: each) select: [ :neighbor | (aLevel previousCenterOf: neighbor) isNotNil ].
+			keys at: each put: (kept
+				 ifEmpty: [ Float infinity ]
+				 ifNotEmpty: [
+				 (kept inject: 0 into: [ :sum :neighbor | sum + (along value: (aLevel previousCenterOf: neighbor)) ]) / kept size ]) ] ].
+	^ keys
 ]
 
 { #category : 'accessing' }
