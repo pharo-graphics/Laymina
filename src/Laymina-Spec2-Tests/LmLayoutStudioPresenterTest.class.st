@@ -50,6 +50,18 @@ LmLayoutStudioPresenterTest >> setUp [
 ]
 
 { #category : 'tests - preview' }
+LmLayoutStudioPresenterTest >> testAddingANodeLaysOutFromTheDrawingBefore [
+
+	| count |
+	count := studio sampleGraph nodes size.
+	studio addNodeButton click.
+	self assert: studio sampleGraph nodes size equals: count + 1.
+	self assert: (studio sampleGraph includesModel: #new1).
+	self assert:
+		(studio drawingTimeText matchesRegex: 'Laid out from the drawing before in \d+ ms; .*kept nodes moved .* pairs swapped')
+]
+
+{ #category : 'tests - preview' }
 LmLayoutStudioPresenterTest >> testArrowheadsAreShownByDefault [
 
 	studio selectLayoutClass: LmCircleLayout.
@@ -357,6 +369,21 @@ LmLayoutStudioPresenterTest >> testRelayoutShowsItsTime [
 
 	studio relayoutButton click.
 	self assert: (studio drawingTimeText matchesRegex: 'Laid out again in \d+ ms; .*')
+]
+
+{ #category : 'tests - preview' }
+LmLayoutStudioPresenterTest >> testRemovingANodeTakesOutTheNodeAddedLast [
+
+	| count |
+	count := studio sampleGraph nodes size.
+	studio addNodeButton click.
+	studio addNodeButton click.
+	studio removeNodeButton click.
+	self assert: studio sampleGraph nodes size equals: count + 1.
+	self deny: (studio sampleGraph includesModel: #new2).
+	studio removeNodeButton click.
+	studio removeNodeButton click.
+	self assert: studio sampleGraph nodes size equals: count
 ]
 
 { #category : 'as yet unclassified' }

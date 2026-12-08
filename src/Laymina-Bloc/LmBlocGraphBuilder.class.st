@@ -67,7 +67,8 @@ Class {
 		'highlightsOnHover',
 		'highlightedNode',
 		'edgeLabelBlock',
-		'labelElements'
+		'labelElements',
+		'previousResult'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1770,13 +1771,20 @@ LmBlocGraphBuilder >> placeArrowhead: anArrowheadElement of: anEdgeElement along
 		extent: box extent
 ]
 
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> previousResult: anLmLayoutResult [
+	"Lay the graph out from anLmLayoutResult, a result of an earlier graph, so that the nodes kept since stay close to where they were (LmGraph>>computeLayoutFrom:); nil, the default, lays it out from scratch."
+
+	previousResult := anLmLayoutResult
+]
+
 { #category : 'building' }
 LmBlocGraphBuilder >> relayout [
-	"Measure the leaf elements and the edge labels again, lay the graph out and move the elements; the element of an edge the result does not show is taken out, with its label. Nothing is animated; positions show after the next Bloc layout pass."
+	"Measure the leaf elements and the edge labels again, lay the graph out (from the previous result, if given) and move the elements; the element of an edge the result does not show is taken out, with its label. Nothing is animated; positions show after the next Bloc layout pass."
 
 	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
 	labelElements keysAndValuesDo: [ :edge :label | edge labelExtent: (self measure: label) ].
-	result := graph computeLayout.
+	result := graph computeLayoutFrom: previousResult.
 	container extent: result extent.
 	graph nodes do: [ :each | self place: each ].
 	graph edges do: [ :each |

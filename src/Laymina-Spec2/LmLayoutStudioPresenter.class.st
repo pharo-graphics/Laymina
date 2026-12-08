@@ -55,7 +55,10 @@ Class {
 		'layoutClass',
 		'rows',
 		'sampleList',
-		'keepSettingsCheckBox'
+		'keepSettingsCheckBox',
+		'addNodeButton',
+		'removeNodeButton',
+		'addedNodeCount'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -118,6 +121,12 @@ LmLayoutStudioPresenter >> addEditors: aCollection to: aStream [
 		self addEditors: each nestedEditors to: aStream ]
 ]
 
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> addNodeButton [
+
+	^ addNodeButton
+]
+
 { #category : 'private' }
 LmLayoutStudioPresenter >> allEditors [
 	"Answer the rows of my parameters table and, depth first, the editors nested in them."
@@ -149,6 +158,29 @@ LmLayoutStudioPresenter >> boxEditorsOn: aNode [
 	^ builder editorsOn: aNode instantiatedBy: [ :each | self instantiate: each ]
 ]
 
+{ #category : 'private' }
+LmLayoutStudioPresenter >> changeAddedNodeCountBy: anInteger [
+	"Add or remove nodes to the sample (never fewer than none added) and draw it laid out from the drawing on show; tell how far the nodes kept moved."
+
+	| previous milliseconds |
+	addedNodeCount + anInteger < 0 ifTrue: [ ^ self ].
+	addedNodeCount := addedNodeCount + anInteger.
+	previous := previewBuilder result.
+	sampleGraph := self sampleGraphWithAddedNodes.
+	previewBuilder := (LmBlocGraphBuilder on: sampleGraph)
+		                  highlightsOnHover: highlightCheckBox state;
+		                  arrowheads: arrowheadsCheckBox state;
+		                  previousResult: previous;
+		                  yourself.
+	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: previewBuilder ].
+	previewPresenter blocElement: (self fittingElementOn: previewElement).
+	self showTime: milliseconds taken: 'Laid out from the drawing before'.
+	drawingTimeLabel label: ('{1}; kept nodes moved {2} on average, {3} pairs swapped' format: {
+		 drawingTimeLabel label.
+		 ((previewBuilder result displacementFrom: previous) roundTo: 0.1).
+		 (previewBuilder result orderChangesFrom: previous) })
+]
+
 { #category : 'layout' }
 LmLayoutStudioPresenter >> defaultLayout [
 	"The sample choice has a row of its own, with the choice to keep the settings on its right; the metrics of the drawing take the full width below it."
@@ -172,6 +204,8 @@ LmLayoutStudioPresenter >> defaultLayout [
 				    add: highlightCheckBox;
 				    add: arrowheadsCheckBox;
 				    add: relayoutButton;
+				    add: addNodeButton;
+				    add: removeNodeButton;
 				    yourself)
 			   expand: false;
 			   add: parametersTable;
@@ -292,7 +326,19 @@ LmLayoutStudioPresenter >> initializeDrawingOptions [
 	relayoutButton
 		label: 'Lay out again';
 		help: 'Run the layout again on the drawn elements; a layout that depends on chance draws another graph.';
-		action: [ self relayoutPreview ]
+		action: [ self relayoutPreview ].
+	addedNodeCount := 0.
+	addNodeButton := self newButton.
+	addNodeButton
+		label: 'Add a node';
+		help:
+			'Add a node joined to one of the sample, and lay the graph out from the drawing on show: the nodes kept stay close to where they were.';
+		action: [ self changeAddedNodeCountBy: 1 ].
+	removeNodeButton := self newButton.
+	removeNodeButton
+		label: 'Remove a node';
+		help: 'Remove the node added last, and lay the graph out from the drawing on show.';
+		action: [ self changeAddedNodeCountBy: -1 ]
 ]
 
 { #category : 'initialization' }
@@ -453,10 +499,33 @@ LmLayoutStudioPresenter >> relayoutPreview [
 ]
 
 { #category : 'accessing' }
+LmLayoutStudioPresenter >> removeNodeButton [
+
+	^ removeNodeButton
+]
+
+{ #category : 'accessing' }
 LmLayoutStudioPresenter >> sampleGraph [
 	"Answer the graph drawn, a sample of the chosen layout class, whose layout I edit."
 
 	^ sampleGraph
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> sampleGraphWithAddedNodes [
+	"Answer a new graph of the chosen sample, with my layout and router, and as many added nodes as asked, #new1, #new2…, each joined from a node of the sample picked in turn."
+
+	| graph sources |
+	graph := sampleList selectedItem graph.
+	graph layout: editedLayout.
+	graph router: sampleGraph router.
+	sources := graph children copy.
+	1 to: addedNodeCount do: [ :index |
+		| model |
+		model := ('new' , index printString) asSymbol.
+		graph addNode: model extent: 50 @ 22.
+		sources ifNotEmpty: [ graph addEdgeFromModel: (sources at: index * 7 \\ sources size + 1) model toModel: model ] ].
+	^ graph
 ]
 
 { #category : 'accessing' }
@@ -504,10 +573,11 @@ LmLayoutStudioPresenter >> showParametersTable [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> showSample [
-	"Build the graph of the chosen sample, edit its layout, or keep editing the layout shown when a user asked to keep the settings and it is of the same class, and draw it."
+	"Build the graph of the chosen sample, edit its layout, or keep editing the layout shown when a user asked to keep the settings and it is of the same class, and draw it. Nodes added to the previous sample are dropped."
 
 	| sample |
 	sample := sampleList selectedItem.
+	addedNodeCount := 0.
 	sampleGraph := sample graph.
 	(keepSettingsCheckBox state and: [ editedLayout class == sampleGraph layout class ])
 		ifTrue: [ sampleGraph layout: editedLayout ]
