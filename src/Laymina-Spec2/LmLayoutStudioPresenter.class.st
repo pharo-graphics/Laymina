@@ -170,6 +170,7 @@ LmLayoutStudioPresenter >> changeAddedNodeCountBy: anInteger [
 	previewBuilder := (LmBlocGraphBuilder on: sampleGraph)
 		                  highlightsOnHover: highlightCheckBox state;
 		                  arrowheads: arrowheadsCheckBox state;
+		                  draggableNodes: true;
 		                  previousResult: previous;
 		                  yourself.
 	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: previewBuilder ].
@@ -235,6 +236,7 @@ LmLayoutStudioPresenter >> drawPreview [
 	previewBuilder := (LmBlocGraphBuilder on: sampleGraph)
 		                  highlightsOnHover: highlightCheckBox state;
 		                  arrowheads: arrowheadsCheckBox state;
+		                  draggableNodes: true;
 		                  yourself.
 	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: previewBuilder ].
 	previewPresenter blocElement: (self fittingElementOn: previewElement).
@@ -491,9 +493,11 @@ LmLayoutStudioPresenter >> relayoutButton [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> relayoutPreview [
-	"Lay the elements on show out again, without building them anew, and tell how long it took and what the drawing measures. A layout that depends on chance (force) draws another graph."
+	"Lay the elements on show out again from scratch, without building them anew, with another seed so that a layout depending on chance (force, stress, random) draws another graph; tell how long it took and what the drawing measures."
 
 	| milliseconds |
+	editedLayout reseed.
+	previewBuilder previousResult: nil.
 	milliseconds := Time millisecondsToRun: [ previewBuilder relayout ].
 	self showTime: milliseconds taken: 'Laid out again'
 ]

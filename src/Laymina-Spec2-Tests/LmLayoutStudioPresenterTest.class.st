@@ -125,6 +125,25 @@ LmLayoutStudioPresenterTest >> testChoosingAnotherLayoutKeepsTheSampleOfTheSameN
 	self assert: studio sampleList selectedItem name equals: 'Grid'
 ]
 
+{ #category : 'tests - preview' }
+LmLayoutStudioPresenterTest >> testDraggingANodeMovesItAloneWithoutPanning [
+
+	| preview node element other position otherPosition offset |
+	studio selectLayoutClass: LmGridLayout.
+	preview := studio previewPresenter blocElement.
+	BlSpace simulate: preview during: [ ].
+	node := studio sampleGraph nodes first.
+	element := studio previewBuilder elementFor: node model.
+	other := studio previewBuilder elementFor: studio sampleGraph nodes last model.
+	position := element position.
+	otherPosition := other position.
+	offset := preview offset.
+	BlSpace simulate: preview during: [ element eventSimulator dragBy: 30 @ 20 ].
+	self assert: element position equals: position + (30 @ 20).
+	self assert: other position equals: otherPosition.
+	self assert: preview offset equals: offset
+]
+
 { #category : 'tests' }
 LmLayoutStudioPresenterTest >> testDrawingShowsItsTime [
 
@@ -353,6 +372,16 @@ LmLayoutStudioPresenterTest >> testPreviewZoomsWithTheMouseWheelAndControl [
 ]
 
 { #category : 'tests - preview' }
+LmLayoutStudioPresenterTest >> testRelayoutDrawsAnotherForceGraph [
+
+	| centers |
+	studio selectLayoutClass: LmForceLayout.
+	centers := studio sampleGraph nodes collect: [ :each | (studio previewBuilder result boundsOf: each) center ].
+	studio relayoutButton click.
+	self deny: (studio sampleGraph nodes collect: [ :each | (studio previewBuilder result boundsOf: each) center ]) equals: centers
+]
+
+{ #category : 'tests - preview' }
 LmLayoutStudioPresenterTest >> testRelayoutKeepsTheElementsAndLaysThemOutAgain [
 
 	| element result |
@@ -362,6 +391,20 @@ LmLayoutStudioPresenterTest >> testRelayoutKeepsTheElementsAndLaysThemOutAgain [
 	studio relayoutButton click.
 	self assert: studio previewElement identicalTo: element.
 	self deny: studio previewBuilder result identicalTo: result
+]
+
+{ #category : 'tests - preview' }
+LmLayoutStudioPresenterTest >> testRelayoutPutsDraggedNodesBack [
+
+	| preview element position |
+	studio selectLayoutClass: LmGridLayout.
+	preview := studio previewPresenter blocElement.
+	BlSpace simulate: preview during: [ ].
+	element := studio previewBuilder elementFor: studio sampleGraph nodes first model.
+	position := element position.
+	BlSpace simulate: preview during: [ element eventSimulator dragBy: 40 @ 0 ].
+	BlSpace simulate: preview during: [ studio relayoutButton click ].
+	self assert: element position equals: position
 ]
 
 { #category : 'tests - preview' }

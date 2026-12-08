@@ -560,6 +560,13 @@ LmLayout >> placeClustered: aClusteredLevel [
 	^ LmClusteredPlacement placement: (self place: aClusteredLevel level) clusters: aClusteredLevel
 ]
 
+{ #category : 'randomness' }
+LmLayout >> reseed [
+	"Take another seed, so that a layout depending on chance draws another drawing next time; layouts not depending on chance do nothing."
+
+	
+]
+
 { #category : 'testing' }
 LmLayout >> showsEdges [
 	"Answer whether the edges joining two nodes below the container I lay out are drawn. LmLayoutEngine gives the others no route."

@@ -128,6 +128,13 @@ LmRandomLayout >> random: aRandom [
 	randomSource := [ aRandom ]
 ]
 
+{ #category : 'randomness' }
+LmRandomLayout >> reseed [
+	"Take the next seed: the next placement is another one."
+
+	seed := seed + 1
+]
+
 { #category : 'accessing' }
 LmRandomLayout >> seed [
 

@@ -427,6 +427,13 @@ LmForceLayout >> random: aRandom [
 	initialLayout random: aRandom
 ]
 
+{ #category : 'randomness' }
+LmForceLayout >> reseed [
+	"Start from another initial placement next time."
+
+	initialLayout reseed
+]
+
 { #category : 'deprecated' }
 LmForceLayout >> seed: anInteger [
 

@@ -185,6 +185,13 @@ LmStressLayout >> place: aLevel [
 			  placement ]
 ]
 
+{ #category : 'randomness' }
+LmStressLayout >> reseed [
+	"Start from another initial placement next time."
+
+	initialLayout reseed
+]
+
 { #category : 'placing' }
 LmStressLayout >> runOn: aLevel [
 	"Answer a run of the stress majorization of aLevel from the positions of the initial layout; send it run, then placement. aLevel should be connected: place: lays out each component on its own."

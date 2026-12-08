@@ -68,7 +68,9 @@ Class {
 		'highlightedNode',
 		'edgeLabelBlock',
 		'labelElements',
-		'previousResult'
+		'previousResult',
+		'draggableNodes',
+		'offsets'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1404,6 +1406,20 @@ LmBlocGraphBuilder >> arrowheads: aBoolean [
 	showsArrowheads := aBoolean
 ]
 
+{ #category : 'dragging' }
+LmBlocGraphBuilder >> borderOf: aRectangle toward: aPoint [
+	"Answer where the segment from the center of aRectangle to aPoint leaves aRectangle, or its center when aPoint is inside."
+
+	| center delta scale |
+	center := aRectangle center.
+	delta := aPoint - center.
+	delta isZero ifTrue: [ ^ center ].
+	scale := 1.
+	delta x isZero ifFalse: [ scale := scale min: aRectangle width / 2 / delta x abs ].
+	delta y isZero ifFalse: [ scale := scale min: aRectangle height / 2 / delta y abs ].
+	^ center + (delta * scale)
+]
+
 { #category : 'building' }
 LmBlocGraphBuilder >> build [
 	"Create the elements of the nodes and edges, lay them out and answer the element holding them."
@@ -1459,6 +1475,7 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 			           ifFalse: [ compoundShape value: each model ].
 		nodeElements at: each put: element.
 		anElement addChild: element.
+		draggableNodes ifTrue: [ self dragOnMove: each ].
 		each isLeaf
 			ifTrue: [ highlightsOnHover ifTrue: [ self highlightOnHover: each ] ]
 			ifFalse: [
@@ -1537,6 +1554,32 @@ LmBlocGraphBuilder >> dimmedOpacity [
 	"Answer the opacity of the elements a highlight puts in the background."
 
 	^ 0.15
+]
+
+{ #category : 'dragging' }
+LmBlocGraphBuilder >> dragOnMove: aNode [
+	"Move the element of aNode with the pointer while a user drags it; the drag goes no further, so its parents do not pan."
+
+	| element start |
+	element := nodeElements at: aNode.
+	element
+		addEventHandlerOn: BlDragStartEvent do: [ :event |
+			event consume.
+			start := (element parent globalPointToLocal: event position) -> element position ];
+		addEventHandlerOn: BlDragEvent do: [ :event |
+			start ifNotNil: [
+				event consume.
+				self move: aNode to: start value + ((element parent globalPointToLocal: event position) - start key) ] ];
+		addEventHandlerOn: BlDragEndEvent do: [ :event |
+			event consume.
+			start := nil ]
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> draggableNodes: aBoolean [
+	"Let a user drag a node element alone, its edges following as straight lines (not by default: a drag then goes to the parent, which may pan). It applies to the elements built afterwards; laying out again puts the nodes back where the layout says."
+
+	draggableNodes := aBoolean
 ]
 
 { #category : 'accessing' }
@@ -1630,12 +1673,21 @@ LmBlocGraphBuilder >> initialize [
 	edgeElements := IdentityDictionary new.
 	arrowheadElements := IdentityDictionary new.
 	labelElements := IdentityDictionary new.
+	offsets := IdentityDictionary new.
 	nodeShape := [ :model | self defaultNodeElementFor: model ].
 	compoundShape := [ :model | self defaultCompoundElementFor: model ].
 	edgeShape := [ :edge | self defaultEdgeElement ].
 	showsArrowheads := true.
 	arrowheadExtent := 8 @ 6.
-	highlightsOnHover := true
+	highlightsOnHover := true.
+	draggableNodes := false
+]
+
+{ #category : 'dragging' }
+LmBlocGraphBuilder >> is: aNode at: aMovedNode [
+	"Answer whether aNode moves with aMovedNode: it is that node or a node below it."
+
+	^ aNode includesAncestor: aMovedNode
 ]
 
 { #category : 'accessing' }
@@ -1653,10 +1705,56 @@ LmBlocGraphBuilder >> layout: aLayout [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> measure: anElement [
-	"Answer the extent anElement takes on its own. It is detached from any space, which is the case forceLayout is meant for: Bloc's measure: with an unspecified extent answers 0 @ 0 for an element sized with extent:."
+	"Answer the extent anElement takes on its own. Detached from any space (a first build), it is measured with forceLayout: Bloc's measure: with an unspecified extent answers 0 @ 0 for an element sized with extent:. In a space (laying out again a graph on show) the space has measured it already, and forceLayout is refused there."
 
-	anElement forceLayout.
+	anElement isAttachedToSceneGraph ifFalse: [ anElement forceLayout ].
 	^ anElement extent
+]
+
+{ #category : 'dragging' }
+LmBlocGraphBuilder >> move: aNode to: aPoint [
+	"Put the element of aNode at aPoint, in the coordinates of its parent, and draw the edges of aNode and of the nodes below it straight from border to border (a loop keeps its shape and moves along)."
+
+	(nodeElements at: aNode) position: aPoint.
+	offsets at: aNode put: aPoint - (result boundsOf: aNode) origin.
+	graph edges do: [ :each |
+		((result showsEdge: each) and: [ (self is: each source at: aNode) or: [ self is: each target at: aNode ] ]) ifTrue: [
+			self place: (edgeElements at: each) along: (self movedRouteOf: each) ] ]
+]
+
+{ #category : 'dragging' }
+LmBlocGraphBuilder >> movedBoundsOf: aNode [
+	"Answer the bounds of aNode in the coordinates of the graph, after the moves of aNode and of its parents."
+
+	| shift |
+	shift := 0 @ 0.
+	aNode ancestorsDo: [ :each | shift := shift + (offsets at: each ifAbsent: [ 0 @ 0 ]) ].
+	^ (result absoluteBoundsOf: aNode) translateBy: shift
+]
+
+{ #category : 'dragging' }
+LmBlocGraphBuilder >> movedRouteOf: anEdge [
+	"Answer the route of anEdge after moves: a straight line from the border of its source to the border of its target, in the coordinates of the container of its route; a loop is its route moved with its node."
+
+	| route origin source target |
+	route := result routeOf: anEdge.
+	origin := route container isGraph
+		          ifTrue: [ 0 @ 0 ]
+		          ifFalse: [ (self movedBoundsOf: route container) origin ].
+	source := self movedBoundsOf: anEdge source.
+	anEdge source == anEdge target ifTrue: [
+		| laidOutOrigin |
+		laidOutOrigin := route container isGraph
+			                 ifTrue: [ 0 @ 0 ]
+			                 ifFalse: [ (result absoluteBoundsOf: route container) origin ].
+		^ route translatedBy: source origin - origin - ((result absoluteBoundsOf: anEdge source) origin - laidOutOrigin) ].
+	target := self movedBoundsOf: anEdge target.
+	^ LmEdgeRoute
+		  edge: anEdge
+		  points: {
+			  ((self borderOf: source toward: target center) - origin).
+			  ((self borderOf: target toward: source center) - origin) }
+		  container: route container
 ]
 
 { #category : 'shapes' }
@@ -1780,11 +1878,12 @@ LmBlocGraphBuilder >> previousResult: anLmLayoutResult [
 
 { #category : 'building' }
 LmBlocGraphBuilder >> relayout [
-	"Measure the leaf elements and the edge labels again, lay the graph out (from the previous result, if given) and move the elements; the element of an edge the result does not show is taken out, with its label. Nothing is animated; positions show after the next Bloc layout pass."
+	"Measure the leaf elements and the edge labels again, lay the graph out (from the previous result, if given) and move the elements, forgetting the nodes a user dragged; the element of an edge the result does not show is taken out, with its label. Nothing is animated; positions show after the next Bloc layout pass."
 
 	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
 	labelElements keysAndValuesDo: [ :edge :label | edge labelExtent: (self measure: label) ].
 	result := graph computeLayoutFrom: previousResult.
+	offsets := IdentityDictionary new.
 	container extent: result extent.
 	graph nodes do: [ :each | self place: each ].
 	graph edges do: [ :each |
