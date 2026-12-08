@@ -58,6 +58,24 @@ LmIncrementalLayoutTest >> testFromNilIsFromScratch [
 ]
 
 { #category : 'tests' }
+LmIncrementalLayoutTest >> testLinesKeepThePreviousOrder [
+
+	| previous graph result |
+	graph := LmGraph new.
+	graph nodes: #( #a #b #c #d ) extent: [ :each | 20 @ 10 ].
+	graph layout: LmHorizontalLineLayout new.
+	previous := graph computeLayout.
+	graph := LmGraph new.
+	graph nodes: #( #d #c #new #b #a ) extent: [ :each | 20 @ 10 ].
+	graph layout: LmHorizontalLineLayout new.
+	result := graph computeLayoutFrom: previous.
+	self assert: (result orderChangesFrom: previous) equals: 0.
+	self assert: ((result absoluteBoundsOfModel: #new) center x
+		 between: (result absoluteBoundsOfModel: #c) center x
+		 and: (result absoluteBoundsOfModel: #d) center x)
+]
+
+{ #category : 'tests' }
 LmIncrementalLayoutTest >> testNewNodeStartsNearItsNeighbors [
 
 	| graph previous result |

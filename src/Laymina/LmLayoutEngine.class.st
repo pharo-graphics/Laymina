@@ -142,19 +142,20 @@ LmLayoutEngine >> layOut: aContainer [
 
 { #category : 'private' }
 LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
-	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer. aLayout sees only the edges it uses; the others get no waypoints and are routed directly. The level carries the centers of the previous result, if any."
+	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer. aLayout sees only the edges it uses; the others get no waypoints and are routed directly. From a previous result, the level carries the previous centers and holds the children in their previous order (previousOrderOf:centers:)."
 
-	| extents level placement bounds padding |
+	| extents centers level placement bounds padding |
 	extents := IdentityDictionary new.
 	aContainer children do: [ :each |
 		extents at: each put: (each isLeaf
 			 ifTrue: [ each extent ]
 			 ifFalse: [ self layOut: each ]) ].
+	centers := self previousCentersOf: aContainer.
 	level := LmLevel
-		         nodes: aContainer children
+		         nodes: (self previousOrderOf: aContainer centers: centers)
 		         extents: extents
 		         edges: (aLayout usedEdgesOf: (edgesByContainer at: aContainer ifAbsent: [ #(  ) ])).
-	level setPreviousCenters: (self previousCentersOf: aContainer).
+	level setPreviousCenters: centers.
 	placement := level isEmpty
 		             ifTrue: [ LmPlacement on: level ]
 		             ifFalse: [ aLayout place: level ].
@@ -234,6 +235,34 @@ LmLayoutEngine >> previousCentersOf: aContainer [
 			(previous graph nodeFor: model ifAbsent: [ nil ]) ifNotNil: [ :old |
 				(self isSameParent: old parent as: aContainer) ifTrue: [ centers at: each put: (previous boundsOf: old) center ] ] ] ].
 	^ centers
+]
+
+{ #category : 'private' }
+LmLayoutEngine >> previousOrderOf: aContainer centers: aDictionary [
+	"Answer the children of aContainer in the order to lay them out from the previous result: those kept (keys of aDictionary) in the order their parent had there, each new child right after the kept child that comes before it in aContainer (new children before any kept one go first). Without kept children, answer them as they are."
+
+	| ranks kept following leading anchor |
+	aDictionary ifEmpty: [ ^ aContainer children ].
+	ranks := IdentityDictionary new.
+	aContainer children do: [ :each |
+		(aDictionary includesKey: each) ifTrue: [
+			| old |
+			old := previous graph nodeFor: each model.
+			ranks at: each put: (old parent children indexOf: old) ] ].
+	kept := (aContainer children select: [ :each | ranks includesKey: each ]) asArray sort: [ :a :b | (ranks at: a) <= (ranks at: b) ].
+	following := IdentityDictionary new.
+	leading := OrderedCollection new.
+	anchor := nil.
+	aContainer children do: [ :each |
+		(ranks includesKey: each)
+			ifTrue: [ anchor := each ]
+			ifFalse: [
+			anchor ifNil: [ leading add: each ] ifNotNil: [ (following at: anchor ifAbsentPut: [ OrderedCollection new ]) add: each ] ] ].
+	^ Array streamContents: [ :stream |
+		  stream nextPutAll: leading.
+		  kept do: [ :each |
+			  stream nextPut: each.
+			  stream nextPutAll: (following at: each ifAbsent: [ #(  ) ]) ] ]
 ]
 
 { #category : 'private' }
