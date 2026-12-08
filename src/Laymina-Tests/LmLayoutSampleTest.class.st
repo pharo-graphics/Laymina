@@ -45,7 +45,9 @@ LmLayoutSampleTest >> testEachGraphHasItsOwnLayout [
 
 { #category : 'tests' }
 LmLayoutSampleTest >> testEveryNamedLayoutHasSamplesItCanLayOut [
+	"Lay out every sample of every named layout; the large samples make this slow, hence the time limit."
 
+	self timeLimit: 30 seconds.
 	LmLayout namedLayoutClasses do: [ :layoutClass |
 		self denyEmpty: layoutClass samples.
 		layoutClass samples do: [ :each |

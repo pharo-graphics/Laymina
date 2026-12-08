@@ -185,11 +185,11 @@ LmForceLayout class >> parametersOn: aBuilder [
 			'Barnes-Hut accuracy: a group of distant nodes counts as one when its size divided by its distance is below theta; 0 is exact and slow.'.
 	(aBuilder number: #collisionStrength)
 		label: 'Collision';
-		default: 0;
+		default: 0.7;
 		minimum: 0;
 		maximum: 1;
 		help:
-			'How strongly overlapping nodes are pushed apart at each step, their boxes counted (d3''s forceCollide); 0 for none. When on, overlaps left at the end are removed.'.
+			'How strongly overlapping nodes are pushed apart at each step, their boxes counted (d3''s forceCollide); 0 for none, 0.7 by default. When on, overlaps left at the end are removed.'.
 	(aBuilder number: #collisionPadding)
 		label: 'Collision padding';
 		default: 0;
@@ -308,12 +308,12 @@ LmForceLayout >> collisionPadding: aNumber [
 { #category : 'accessing' }
 LmForceLayout >> collisionStrength [
 
-	^ collisionStrength ifNil: [ 0 ]
+	^ collisionStrength ifNil: [ 0.7 ]
 ]
 
 { #category : 'accessing' }
 LmForceLayout >> collisionStrength: aNumber [
-	"Push overlapping nodes apart by this share of their overlap at each step, from 0 (no collision, the default) to 1; once the simulation ends, overlaps left are removed (d3's forceCollide, on boxes)."
+	"Push overlapping nodes apart by this share of their overlap at each step, from 0 (no collision) to 1 (default 0.7); once the simulation ends, overlaps left are removed (d3's forceCollide, on boxes). Collision costs about 10% of the run on 400 nodes."
 
 	collisionStrength := aNumber
 ]

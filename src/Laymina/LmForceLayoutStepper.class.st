@@ -116,32 +116,58 @@ LmForceLayoutStepper >> addSpringsTo: aDictionary [
 ]
 
 { #category : 'private' }
-LmForceLayoutStepper >> boxOf: aNode grownBy: aNumber [
-	"Answer the box of aNode at its current position, grown by aNumber on each side."
-
-	^ ((positions at: aNode) - ((level extentOf: aNode) / 2) extent: (level extentOf: aNode)) expandBy: aNumber
-]
-
-{ #category : 'private' }
 LmForceLayoutStepper >> collide: aStrength [
-	"Push apart, by aStrength of their overlap, the pairs of nodes whose boxes, grown by half the collision padding, overlap. Answer whether a pair overlapped. Nodes are swept by their left border, so a node is only compared with the next ones starting before its right border."
+	"Push apart, by aStrength of their overlap, the pairs of nodes whose boxes, grown by half the collision padding, overlap. Answer whether a pair overlapped. Nodes are swept by their left border, so a node is only compared with the next ones starting before its right border. Boxes are kept as flat arrays of borders (left, top, right, bottom), moved along with the nodes."
 
-	| half boxes nodes collided |
+	| half nodes size lefts tops rights bottoms collided |
 	half := layout collisionPadding / 2.
-	boxes := IdentityDictionary new.
-	level nodes do: [ :each | boxes at: each put: (self boxOf: each grownBy: half) ].
+	nodes := level nodes asArray.
+	size := nodes size.
+	lefts := Array new: size.
+	tops := Array new: size.
+	rights := Array new: size.
+	bottoms := Array new: size.
+	nodes doWithIndex: [ :each :index |
+		| center extent |
+		center := positions at: each.
+		extent := level extentOf: each.
+		lefts at: index put: center x - (extent x / 2) - half.
+		rights at: index put: center x + (extent x / 2) + half.
+		tops at: index put: center y - (extent y / 2) - half.
+		bottoms at: index put: center y + (extent y / 2) + half ].
 	collided := false.
-	nodes := level nodes asArray sort: [ :a :b | (boxes at: a) left <= (boxes at: b) left ].
-	nodes doWithIndex: [ :node :index |
-		| other |
-		other := index + 1.
-		[ other <= nodes size and: [ (boxes at: (nodes at: other)) left < (boxes at: node) right ] ] whileTrue: [
-			(self
-				 separate: node
-				 from: (nodes at: other)
-				 by: aStrength
-				 in: boxes) ifTrue: [ collided := true ].
-			other := other + 1 ] ].
+	((1 to: size) asArray sort: [ :a :b | (lefts at: a) <= (lefts at: b) ]) in: [ :order |
+		1 to: size do: [ :rank |
+			| i next |
+			i := order at: rank.
+			next := rank + 1.
+			[ next <= size and: [ (lefts at: (order at: next)) < (rights at: i) ] ] whileTrue: [
+				| j dx dy push |
+				j := order at: next.
+				dx := ((rights at: i) min: (rights at: j)) - ((lefts at: i) max: (lefts at: j)).
+				dy := ((bottoms at: i) min: (bottoms at: j)) - ((tops at: i) max: (tops at: j)).
+				(dx > 0 and: [ dy > 0 ]) ifTrue: [
+					collided := true.
+					push := dx <= dy
+						        ifTrue: [
+							        ((lefts at: i) + (rights at: i) <= ((lefts at: j) + (rights at: j))
+								         ifTrue: [ dx ]
+								         ifFalse: [ dx negated ]) * aStrength / 2 @ 0 ]
+						        ifFalse: [
+							        0 @ (((tops at: i) + (bottoms at: i) <= ((tops at: j) + (bottoms at: j))
+								          ifTrue: [ dy ]
+								          ifFalse: [ dy negated ]) * aStrength / 2) ].
+					positions at: (nodes at: i) put: (positions at: (nodes at: i)) - push.
+					positions at: (nodes at: j) put: (positions at: (nodes at: j)) + push.
+					lefts at: i put: (lefts at: i) - push x.
+					rights at: i put: (rights at: i) - push x.
+					tops at: i put: (tops at: i) - push y.
+					bottoms at: i put: (bottoms at: i) - push y.
+					lefts at: j put: (lefts at: j) + push x.
+					rights at: j put: (rights at: j) + push x.
+					tops at: j put: (tops at: j) + push y.
+					bottoms at: j put: (bottoms at: j) + push y ].
+				next := next + 1 ] ] ].
 	^ collided
 ]
 
@@ -168,33 +194,6 @@ LmForceLayoutStepper >> run [
 	[ self isDone ] whileFalse: [ self step ].
 	layout collisionStrength > 0 ifFalse: [ ^ self ].
 	1 to: 300 do: [ :each | (self collide: 1) ifFalse: [ ^ self ] ]
-]
-
-{ #category : 'private' }
-LmForceLayoutStepper >> separate: aNode from: anotherNode by: aStrength in: aDictionary [
-	"When the boxes of the two nodes in aDictionary overlap, move each one away from the other by half aStrength of the overlap, along the axis where they overlap least, updating aDictionary; answer whether they overlapped."
-
-	| box otherBox dx dy push |
-	box := aDictionary at: aNode.
-	otherBox := aDictionary at: anotherNode.
-	dx := (box right min: otherBox right) - (box left max: otherBox left).
-	dy := (box bottom min: otherBox bottom) - (box top max: otherBox top).
-	(dx > 0 and: [ dy > 0 ]) ifFalse: [ ^ false ].
-	push := dx <= dy
-		        ifTrue: [
-			        (box center x <= otherBox center x
-				         ifTrue: [ dx ]
-				         ifFalse: [ dx negated ]) @ 0 ]
-		        ifFalse: [
-			        0 @ (box center y <= otherBox center y
-				         ifTrue: [ dy ]
-				         ifFalse: [ dy negated ]) ].
-	push := push * aStrength / 2.
-	positions at: aNode put: (positions at: aNode) - push.
-	positions at: anotherNode put: (positions at: anotherNode) + push.
-	aDictionary at: aNode put: (box translateBy: push negated).
-	aDictionary at: anotherNode put: (otherBox translateBy: push).
-	^ true
 ]
 
 { #category : 'initialization' }

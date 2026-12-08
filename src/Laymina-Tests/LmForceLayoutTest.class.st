@@ -67,10 +67,11 @@ LmForceLayoutTest >> overlapsIn: aResult [
 ]
 
 { #category : 'tests - collision' }
-LmForceLayoutTest >> testCollisionIsOffByDefault [
+LmForceLayoutTest >> testCollisionIsOnByDefault [
 
-	self assert: LmForceLayout new collisionStrength equals: 0.
-	self assert: (self overlapsIn: (self crowdedStarWith: LmForceLayout new)) > 0
+	self assert: LmForceLayout new collisionStrength equals: 0.7.
+	self assert: (self overlapsIn: (self crowdedStarWith: LmForceLayout new)) equals: 0.
+	self assert: (self overlapsIn: (self crowdedStarWith: (LmForceLayout new collisionStrength: 0))) > 0
 ]
 
 { #category : 'tests - collision' }
