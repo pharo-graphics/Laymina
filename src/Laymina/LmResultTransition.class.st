@@ -82,14 +82,13 @@ LmResultTransition class >> from: aResult to: anotherResult [
 
 { #category : 'accessing' }
 LmResultTransition >> absoluteBoundsOfModel: aModel at: t [
-	"Answer the bounds of the node of aModel in graph coordinates at t: its bounds relative to its parent, moved by the origin of its parent at t (its parent in the second result when it holds the node)."
+	"Answer the bounds of the node of aModel in graph coordinates at t: its bounds relative to its parent, moved by the origin of its parent at t (its parent in the second result when it holds the node). A node in one result only, below a node in both, comes out of that node or goes into it (anchoredBoundsOfModel:at:)."
 
 	| node parent |
+	(self anchorOf: aModel) ifNotNil: [ ^ self anchoredBoundsOfModel: aModel at: t ].
 	node := (self nodeOf: aModel in: to) ifNil: [ self nodeOf: aModel in: from ].
 	parent := node parent.
-	^ (self boundsOfModel: aModel at: t) translateBy: (parent isGraph
-		   ifTrue: [ 0 @ 0 ]
-		   ifFalse: [ (self absoluteBoundsOfModel: parent model at: t) origin ])
+	^ (self boundsOfModel: aModel at: t) translateBy: (self originOf: parent at: t)
 ]
 
 { #category : 'accessing' }
@@ -110,6 +109,32 @@ LmResultTransition >> absolutePointsOf: aPair at: t [
 ]
 
 { #category : 'private' }
+LmResultTransition >> anchorOf: aModel [
+	"Answer the model of the nearest ancestor of the node of aModel, held by one result only, that the other result holds too (the node it collapses into or expands from), or nil."
+
+	| node other |
+	node := self nodeOf: aModel in: to.
+	other := from.
+	(node isNotNil and: [ (self nodeOf: aModel in: from) isNotNil ]) ifTrue: [ ^ nil ].
+	node ifNil: [
+		node := self nodeOf: aModel in: from.
+		other := to ].
+	node ancestorsDo: [ :each | (each isGraph not and: [ (self nodeOf: each model in: other) isNotNil ]) ifTrue: [ ^ each model ] ].
+	^ nil
+]
+
+{ #category : 'private' }
+LmResultTransition >> anchoredBoundsOfModel: aModel at: t [
+	"Answer the bounds, in graph coordinates, of the node of aModel held by one result only and below a node held by both (anchorOf:): it comes out of the center of that node, or goes into it."
+
+	| anchor |
+	anchor := self anchorOf: aModel.
+	(self nodeOf: aModel in: to) ifNil: [
+		^ self rectangle: (from absoluteBoundsOfModel: aModel) to: ((to absoluteBoundsOfModel: anchor) center extent: 0 @ 0) at: t ].
+	^ self rectangle: ((from absoluteBoundsOfModel: anchor) center extent: 0 @ 0) to: (to absoluteBoundsOfModel: aModel) at: t
+]
+
+{ #category : 'private' }
 LmResultTransition >> between: aNumber and: anotherNumber at: t [
 	"Answer the value t of the way from aNumber (or a Point) to anotherNumber."
 
@@ -118,11 +143,14 @@ LmResultTransition >> between: aNumber and: anotherNumber at: t [
 
 { #category : 'accessing' }
 LmResultTransition >> boundsOfModel: aModel at: t [
-	"Answer the bounds of the node of aModel relative to its parent at t: on the way from its bounds in the first result to those in the second when both hold it, else where the one holding it puts it."
+	"Answer the bounds of the node of aModel relative to its parent at t: on the way from its bounds in the first result to those in the second when both hold it; for a node in one result only, where it comes out of or goes into the node it is below (anchoredBoundsOfModel:at:), else where the result holding it puts it."
 
 	| old new |
 	old := self nodeOf: aModel in: from.
 	new := self nodeOf: aModel in: to.
+	(old isNil or: [ new isNil ]) ifTrue: [
+		(self anchorOf: aModel) ifNotNil: [
+			^ (self anchoredBoundsOfModel: aModel at: t) translateBy: (self originOf: (new ifNil: [ old ]) parent at: t) negated ] ].
 	new ifNil: [ ^ from boundsOf: old ].
 	old ifNil: [ ^ to boundsOf: new ].
 	^ self rectangle: (from boundsOf: old) to: (to boundsOf: new) at: t
@@ -213,6 +241,14 @@ LmResultTransition >> opacityOfModel: aModel at: t [
 	(self nodeOf: aModel in: to) ifNil: [ ^ 1 - t ].
 	(self nodeOf: aModel in: from) ifNil: [ ^ t ].
 	^ 1
+]
+
+{ #category : 'private' }
+LmResultTransition >> originOf: aContainer at: t [
+
+	^ aContainer isGraph
+		  ifTrue: [ 0 @ 0 ]
+		  ifFalse: [ (self absoluteBoundsOfModel: aContainer model at: t) origin ]
 ]
 
 { #category : 'private' }

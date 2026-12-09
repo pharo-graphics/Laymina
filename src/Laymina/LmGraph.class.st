@@ -232,6 +232,28 @@ LmGraph >> beIdentity [
 	nodesByModel := IdentityDictionary new
 ]
 
+{ #category : 'collapsing' }
+LmGraph >> collapsing: aCollectionOfModels [
+	"Answer a new graph showing me with the nodes of aCollectionOfModels collapsed: each is a leaf of its own extent, its descendants are left out, and the edges to or from them go to it instead, one edge per pair of ends however many they stand for (its model the Array of their models, its weight the sum of theirs); edges inside a collapsed node are left out. Edges between nodes still shown are kept as they are. I am not changed, so collapsing other models or none (expanding) starts again from me, and results stay values. A model that is not a compound node of mine is ignored; a node collapsed inside another collapsed node is hidden with it."
+
+	| copy shown |
+	copy := self class new.
+	nodesByModel class == IdentityDictionary ifTrue: [ copy beIdentity ].
+	copy
+		layout: layout;
+		padding: padding;
+		router: router.
+	shown := IdentityDictionary new.
+	self
+		copyChildrenOf: self
+		into: copy
+		in: copy
+		collapsing: aCollectionOfModels asSet
+		shown: shown.
+	self copyEdgesInto: copy shown: shown.
+	^ copy
+]
+
 { #category : 'computing' }
 LmGraph >> computeLayout [
 	"Lay out my nodes and route my edges; answer an LmLayoutResult. I am left unchanged."
@@ -244,6 +266,58 @@ LmGraph >> computeLayoutFrom: aResult [
 	"Lay out my nodes and route my edges as computeLayout does, keeping the nodes I share with the graph of aResult (same model, same parent model) close to where aResult put them, as far as each layout can; answer a new LmLayoutResult. aResult nil lays out from scratch."
 
 	^ LmLayoutEngine new computeLayoutOf: self from: aResult
+]
+
+{ #category : 'collapsing' }
+LmGraph >> copyChildrenOf: aContainer into: aGraph in: aCopiedContainer collapsing: aSet shown: aDictionary [
+	"Copy the children of aContainer into aCopiedContainer of aGraph, recursively, stopping at the nodes of collapsed models; note in aDictionary, for each of my nodes, the node of aGraph that shows it: its copy, or the copy of its collapsed ancestor."
+
+	aContainer children do: [ :each |
+		| copy |
+		copy := aGraph addNode: each model extent: each extent in: aCopiedContainer.
+		copy
+			layout: each layout;
+			padding: each padding.
+		aDictionary at: each put: copy.
+		(aSet includes: each model)
+			ifTrue: [ each allChildrenDo: [ :hidden | aDictionary at: hidden put: copy ] ]
+			ifFalse: [
+				self
+					copyChildrenOf: each
+					into: aGraph
+					in: copy
+					collapsing: aSet
+					shown: aDictionary ] ]
+]
+
+{ #category : 'collapsing' }
+LmGraph >> copyEdgesInto: aGraph shown: aDictionary [
+	"Copy my edges into aGraph, between the nodes that show their ends (aDictionary): as they are when both ends are shown themselves, otherwise merged into one edge per pair of shown ends, left out when both ends are shown by the same node."
+
+	| merged |
+	merged := OrderedDictionary new.
+	edges do: [ :each |
+		| source target |
+		source := aDictionary at: each source.
+		target := aDictionary at: each target.
+		(source model = each source model and: [ target model = each target model ])
+			ifTrue: [
+				(aGraph addEdgeFrom: source to: target model: each model)
+					weight: each weight;
+					minimumLength: each minimumLength;
+					labelExtent: each labelExtent;
+					headContainer: (each headContainer ifNotNil: [ :container | self shownContainer: container in: aGraph ]);
+					tailContainer: (each tailContainer ifNotNil: [ :container | self shownContainer: container in: aGraph ]) ]
+			ifFalse: [
+				source == target ifFalse: [
+					(merged
+						 at: {
+							 source.
+							 target }
+						 ifAbsentPut: [ OrderedCollection new ]) add: each ] ] ].
+	merged keysAndValuesDo: [ :ends :group |
+		(aGraph addEdgeFrom: ends first to: ends second model: (group collect: [ :each | each model ] as: Array)) weight:
+			(group inject: 0 into: [ :sum :each | sum + each weight ]) ]
 ]
 
 { #category : 'accessing' }
@@ -361,4 +435,12 @@ LmGraph >> router [
 LmGraph >> router: aRouter [
 
 	router := aRouter
+]
+
+{ #category : 'collapsing' }
+LmGraph >> shownContainer: aContainer in: aGraph [
+	"Answer the node of aGraph standing for aContainer, one of my nodes or me, or nil when it is hidden."
+
+	aContainer isGraph ifTrue: [ ^ aGraph ].
+	^ aGraph nodeFor: aContainer model ifAbsent: [ nil ]
 ]

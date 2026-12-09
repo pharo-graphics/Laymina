@@ -172,6 +172,7 @@ LmLayoutStudioPresenter >> changeAddedNodeCountBy: anInteger [
 		                  highlightsOnHover: highlightCheckBox state;
 		                  arrowheads: arrowheadsCheckBox state;
 		                  draggableNodes: true;
+		                  collapsible: true;
 		                  previousResult: previous;
 		                  transitionDuration: self transitionDuration;
 		                  yourself.
@@ -241,6 +242,8 @@ LmLayoutStudioPresenter >> drawPreview [
 		                  highlightsOnHover: highlightCheckBox state;
 		                  arrowheads: arrowheadsCheckBox state;
 		                  draggableNodes: true;
+		                  collapsible: true;
+		                  transitionDuration: self transitionDuration;
 		                  yourself.
 	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: previewBuilder ].
 	(previous isNotNil and: [ self transitionDuration isNotNil ]) ifTrue: [

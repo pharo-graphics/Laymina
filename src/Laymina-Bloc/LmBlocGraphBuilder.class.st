@@ -73,7 +73,10 @@ Class {
 		'offsets',
 		'transitionDuration',
 		'ghostNodes',
-		'ghostEdges'
+		'ghostEdges',
+		'fullGraph',
+		'collapsedModels',
+		'transitionAnimation'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1410,21 +1413,27 @@ LmBlocGraphBuilder >> addGhostsFor: aTransition [
 
 { #category : 'animating' }
 LmBlocGraphBuilder >> animateFrom: aResult duration: aDuration [
-	"Show my result at once as it was in aResult, then move my elements to my result over aDuration, slow at both ends (LmResultTransition from aResult to my result). Nodes and edges only in aResult get elements of their own for the time of the move, and fade out."
+	"Show my result at once as it was in aResult, then move my elements to my result over aDuration, slow at both ends (LmResultTransition from aResult to my result). Nodes and edges only in aResult get elements of their own for the time of the move, and fade out. A transition still running is stopped first (stopTransition)."
 
-	| transition |
+	| transition animation |
+	self stopTransition.
 	transition := LmResultTransition from: aResult to: result.
 	self addGhostsFor: transition.
 	self showTransition: transition at: 0.
-	container addAnimation: (BlNumberTransition new
-		 from: 0;
-		 to: 1;
-		 duration: aDuration;
-		 onStepDo: [ :t | self showTransition: transition at: (self ease: t) ];
-		 onFinishedDo: [
-			 self showTransition: transition at: 1.
-			 self removeGhosts ];
-		 yourself)
+	animation := BlNumberTransition new
+		             from: 0;
+		             to: 1;
+		             duration: aDuration;
+		             yourself.
+	animation
+		onStepDo: [ :t | transitionAnimation == animation ifTrue: [ self showTransition: transition at: (self ease: t) ] ];
+		onFinishedDo: [
+			transitionAnimation == animation ifTrue: [
+					self showTransition: transition at: 1.
+					self removeGhosts.
+					transitionAnimation := nil ] ].
+	transitionAnimation := animation.
+	container addAnimation: animation
 ]
 
 { #category : 'accessing' }
@@ -1475,6 +1484,31 @@ LmBlocGraphBuilder >> build [
 	^ container
 ]
 
+{ #category : 'collapsing' }
+LmBlocGraphBuilder >> collapseOnDoubleClick: aNode [
+	"Toggle aNode, a compound node or a collapsed one, on a double click on its element or on an element inside it."
+
+	(nodeElements at: aNode) addEventHandlerOn: BlDoubleClickEvent do: [ :event |
+		event consumed: true.
+		self toggleCollapsed: aNode model ]
+]
+
+{ #category : 'collapsing' }
+LmBlocGraphBuilder >> collapsedModels [
+	"Answer the models of the compound nodes shown collapsed (empty when none, nil when I am not collapsible)."
+
+	^ collapsedModels
+]
+
+{ #category : 'collapsing' }
+LmBlocGraphBuilder >> collapsible: aBoolean [
+	"When aBoolean is true, a double click on a compound node, or on a node inside it, collapses the innermost compound node (LmGraph>>collapsing:), and a double click on a collapsed node expands it; the graph is laid out again from the drawing on show, animated with a transition duration. Set it before build."
+
+	collapsedModels := aBoolean
+		                   ifTrue: [ Set new ]
+		                   ifFalse: [ nil ]
+]
+
 { #category : 'shapes' }
 LmBlocGraphBuilder >> compoundElementLabeled: aString [
 	"Answer the default compound element, a pale box sized by the layout, with aString in small gray letters in its top-left corner. The label lies in the padding of the node: give the node a padding of about 20 so that it does not overlap the children."
@@ -1517,6 +1551,8 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 		nodeElements at: each put: element.
 		anElement addChild: element.
 		draggableNodes ifTrue: [ self dragOnMove: each ].
+		(collapsedModels isNotNil and: [ each isLeaf not or: [ collapsedModels includes: each model ] ]) ifTrue: [
+			self collapseOnDoubleClick: each ].
 		each isLeaf
 			ifTrue: [ highlightsOnHover ifTrue: [ self highlightOnHover: each ] ]
 			ifFalse: [
@@ -1930,6 +1966,7 @@ LmBlocGraphBuilder >> relayout [
 
 	| last |
 	last := result.
+	self stopTransition.
 	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
 	labelElements keysAndValuesDo: [ :edge :label | edge labelExtent: (self measure: label) ].
 	result := graph computeLayoutFrom: previousResult.
@@ -1981,7 +2018,12 @@ LmBlocGraphBuilder >> router: aRouter [
 LmBlocGraphBuilder >> setGraph: aGraph [
 
 	graph := aGraph.
-	nodeShape := [ :model | self nodeElementLabeled: model asString extent: (graph nodeFor: model) extent ].
+	nodeShape := [ :model |
+		             | extent |
+		             extent := (graph nodeFor: model) extent.
+		             (extent x >= 1 and: [ extent y >= 1 ])
+			             ifTrue: [ self nodeElementLabeled: model asString extent: extent ]
+			             ifFalse: [ self nodeElementLabeled: model asString ] ].
 	compoundShape := [ :model | self compoundElementLabeled: model asString ]
 ]
 
@@ -2006,6 +2048,33 @@ LmBlocGraphBuilder >> showGhostsOf: aTransition at: t [
 			position: box origin;
 			extent: (box extent max: 1 @ 1);
 			opacity: (aTransition opacityOf: pair at: t) ]
+]
+
+{ #category : 'collapsing' }
+LmBlocGraphBuilder >> showGraph: aGraph [
+	"Replace the elements on show with those of aGraph, a graph with the same models as mine (another view of the same graph), laid out from my result; the nodes kept move there, with a transition duration. The new elements are created and measured apart, before they join my container: in a space, Bloc would measure them only at its next pass."
+
+	| last fresh |
+	last := result.
+	self stopTransition.
+	container removeChildren.
+	nodeElements := IdentityDictionary new.
+	edgeElements := IdentityDictionary new.
+	arrowheadElements := IdentityDictionary new.
+	labelElements := IdentityDictionary new.
+	highlightedNode := nil.
+	graph := aGraph.
+	fresh := BlElement new.
+	fresh layout: BlBasicLayout new.
+	self createElementsIn: graph parentElement: fresh.
+	graph edges do: [ :each | self createElementsOf: each ].
+	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
+	labelElements keysAndValuesDo: [ :edge :label | edge labelExtent: (self measure: label) ].
+	fresh children asArray do: [ :each |
+		each removeFromParent.
+		container addChild: each ].
+	previousResult := last.
+	self relayout
 ]
 
 { #category : 'animating' }
@@ -2037,6 +2106,29 @@ LmBlocGraphBuilder >> showTransition: aTransition at: t [
 							 points: ((aTransition absolutePointsOf: pair at: t) collect: [ :each | each - origin ])
 							 container: route container ]).
 				element opacity: (aTransition opacityOf: pair at: t) ] ] ]
+]
+
+{ #category : 'animating' }
+LmBlocGraphBuilder >> stopTransition [
+	"Stop the transition running, if any; its steps no longer move my elements."
+
+	| animation |
+	animation := transitionAnimation.
+	transitionAnimation := nil.
+	animation ifNotNil: [ animation isRunning ifTrue: [ animation stop ] ].
+	self removeGhosts
+]
+
+{ #category : 'collapsing' }
+LmBlocGraphBuilder >> toggleCollapsed: aModel [
+	"Collapse the compound node of aModel, or expand it when collapsed, and draw the graph again from the drawing on show."
+
+	fullGraph ifNil: [ fullGraph := graph ].
+	collapsedModels ifNil: [ collapsedModels := Set new ].
+	(collapsedModels includes: aModel)
+		ifTrue: [ collapsedModels remove: aModel ]
+		ifFalse: [ collapsedModels add: aModel ].
+	self showGraph: (fullGraph collapsing: collapsedModels)
 ]
 
 { #category : 'accessing' }

@@ -65,6 +65,15 @@ LmNodeContainer >> addChild: aNode [
 	children add: aNode
 ]
 
+{ #category : 'enumerating' }
+LmNodeContainer >> allChildrenDo: aBlock [
+	"Evaluate aBlock with each node below me, depth first."
+
+	children do: [ :each |
+		aBlock value: each.
+		each allChildrenDo: aBlock ]
+]
+
 { #category : 'accessing' }
 LmNodeContainer >> ancestorsDo: aBlock [
 	"Evaluate aBlock with me and then each of my ancestors up to the graph."

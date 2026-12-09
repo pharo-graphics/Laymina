@@ -37,6 +37,26 @@ LmBlocGraphBuilderTest >> builderOnLine: aLineLayout [
 	^ LmBlocGraphBuilder on: graph
 ]
 
+{ #category : 'tests - collapsing' }
+LmBlocGraphBuilderTest >> builderOnNested [
+	"Answer a built, collapsible builder on p holding p1 and p2, and x, with edges p1 -> p2 and x -> p2."
+
+	| graph builder |
+	graph := LmGraph new.
+	graph nodes: #( #p #x ) extent: [ :each | 30 @ 20 ] children: [ :each |
+		each = #p
+			ifTrue: [ #( #p1 #p2 ) ]
+			ifFalse: [ #(  ) ] ].
+	graph
+		addEdgeFromModel: #p1 toModel: #p2;
+		addEdgeFromModel: #x toModel: #p2.
+	builder := (LmBlocGraphBuilder on: graph)
+		           collapsible: true;
+		           yourself.
+	builder build.
+	^ builder
+]
+
 { #category : 'helpers' }
 LmBlocGraphBuilderTest >> builderOnPath [
 	"Answer a built builder on three boxes in a line, a, b and c, with an edge from a to b and one from b to c."
@@ -195,6 +215,18 @@ LmBlocGraphBuilderTest >> testChildElementsLiveInTheirCompoundElement [
 	self assert: parent extent equals: 40 @ 30
 ]
 
+{ #category : 'tests - collapsing' }
+LmBlocGraphBuilderTest >> testCollapsingAnimatesWithATransitionDuration [
+	"p1 and p2 are hidden once p collapses: they get elements of their own while they shrink into p, and so do the edges p1 -> p2 and x -> p2 (x -> p takes the place of the latter)."
+
+	| builder |
+	builder := self builderOnNested.
+	builder transitionDuration: 300 milliSeconds.
+	builder toggleCollapsed: #p.
+	self assert: (builder container taskQueue tasks anySatisfy: [ :each | each isKindOf: BlNumberTransition ]).
+	self assert: builder container children size equals: builder graph nodes size + builder graph edges size + 2 + 2
+]
+
 { #category : 'tests' }
 LmBlocGraphBuilderTest >> testCurvedEdgeElementFollowsTheFlattenedCurve [
 
@@ -228,6 +260,18 @@ LmBlocGraphBuilderTest >> testDefaultElementsRender [
 	builder graph addEdgeFromModel: 1 toModel: 2.
 	form := builder build asForm.
 	self assert: form extent equals: builder container extent asIntegerPoint
+]
+
+{ #category : 'tests - collapsing' }
+LmBlocGraphBuilderTest >> testDoubleClickOnACompoundNodeCollapsesIt [
+	"A double click on p1 collapses p, the compound node holding it; one on p, now collapsed, expands it."
+
+	| builder |
+	builder := self builderOnNested.
+	BlEvent fireEvent: BlDoubleClickEvent new target: (builder elementFor: #p1).
+	self assert: (builder collapsedModels includes: #p).
+	BlEvent fireEvent: BlDoubleClickEvent new target: (builder elementFor: #p).
+	self assert: builder collapsedModels isEmpty
 ]
 
 { #category : 'tests' }
@@ -569,4 +613,22 @@ LmBlocGraphBuilderTest >> testShowTransitionMovesKeptNodesAndFadesInNewOnes [
 	#( #a #b #c #d ) do: [ :each |
 		self assert: (builder elementFor: each) position equals: (builder result boundsOfModel: each) origin.
 		self assert: (builder elementFor: each) opacity equals: 1 ]
+]
+
+{ #category : 'tests - collapsing' }
+LmBlocGraphBuilderTest >> testToggleCollapsedCollapsesThenExpands [
+
+	| builder full |
+	builder := self builderOnNested.
+	full := builder graph.
+	builder toggleCollapsed: #p.
+	self assert: (builder graph nodeFor: #p) isLeaf.
+	self deny: (builder graph includesModel: #p1).
+	self assert: builder graph edges size equals: 1.
+	self assert: (builder result absoluteBoundsOfModel: #p) isNotNil.
+	self assert: ((builder elementFor: #p) hasParent: builder container).
+	builder toggleCollapsed: #p.
+	self assertEmpty: builder collapsedModels.
+	self assert: (builder graph includesModel: #p1).
+	self assert: builder graph edges size equals: full edges size
 ]
