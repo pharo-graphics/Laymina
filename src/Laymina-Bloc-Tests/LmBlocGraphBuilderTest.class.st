@@ -520,6 +520,31 @@ LmBlocGraphBuilderTest >> testRemoveHighlightShowsEverything [
 ]
 
 { #category : 'tests - animating' }
+LmBlocGraphBuilderTest >> testRemovedNodesAndEdgesFadeOut [
+	"From a line a b c with edges a -> b and b -> c to a line a b with a -> b: c and its edge get elements of their own while the drawing moves, opaque at 0 and transparent at 1, and taken out at the end."
+
+	| first builder transition ghosts |
+	first := self builderOnPath result.
+	builder := self builderWithBoxes.
+	builder nodes: #( #a #b ).
+	builder graph addEdgeFromModel: #a toModel: #b.
+	builder build.
+	builder animateFrom: first duration: 300 milliSeconds.
+	ghosts := builder container children reject: [ :each |
+		          (builder graph nodes anySatisfy: [ :node | (builder elementFor: node model) == each ]) or: [
+			          builder graph edges anySatisfy: [ :edge | (builder edgeElementFor: edge) == each ] ] ].
+	self assert: ghosts size equals: 2.
+	self assert: (ghosts collect: [ :each | each opacity ] as: Set) equals: (Set with: 1).
+	builder container forceLayout.
+	self assert: (ghosts detect: [ :each | each extent = (20 @ 10) ]) position equals: (first absoluteBoundsOfModel: #c) origin.
+	transition := LmResultTransition from: first to: builder result.
+	builder showTransition: transition at: 1.
+	self assert: (ghosts collect: [ :each | each opacity ] as: Set) equals: (Set with: 0).
+	builder removeGhosts.
+	ghosts do: [ :each | self assert: each parent isNil ]
+]
+
+{ #category : 'tests - animating' }
 LmBlocGraphBuilderTest >> testShowTransitionMovesKeptNodesAndFadesInNewOnes [
 	"From a line a b c to the line c b a d: at 0 the elements are where the first result put them, d invisible; at 1 where the second result puts them."
 

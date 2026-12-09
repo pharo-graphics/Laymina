@@ -71,7 +71,9 @@ Class {
 		'previousResult',
 		'draggableNodes',
 		'offsets',
-		'transitionDuration'
+		'transitionDuration',
+		'ghostNodes',
+		'ghostEdges'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1388,18 +1390,40 @@ LmBlocGraphBuilder class >> panelOf: aBuilder titled: aString extent: aPoint [
 ]
 
 { #category : 'animating' }
+LmBlocGraphBuilder >> addGhostsFor: aTransition [
+	"Create, below my other elements, an element for each node and edge aTransition holds only in its first result, so that they fade out instead of vanishing; they are placed in the coordinates of the graph (showTransition:at:) and removed at the end (removeGhosts). A model the first graph no longer finds gets none; a leaf my node shape cannot draw (it reads my graph) is a box labeled with its model, of its former extent."
+
+	self removeGhosts.
+	aTransition models do: [ :model |
+		(graph includesModel: model) ifFalse: [
+			(aTransition from graph nodeFor: model ifAbsent: [ nil ]) ifNotNil: [ :old |
+				ghostNodes at: model put: (old isLeaf
+					 ifTrue: [
+						 [ nodeShape value: model ]
+							 on: LmInvalidGraphError
+							 do: [ self nodeElementLabeled: model asString extent: old extent ] ]
+					 ifFalse: [ compoundShape value: model ]) ] ] ].
+	aTransition edgePairs do: [ :pair | pair second ifNil: [ ghostEdges at: pair put: (edgeShape value: pair first) ] ].
+	ghostNodes values reverseDo: [ :each | container addChildFirst: each ].
+	ghostEdges do: [ :each | container addChildFirst: each ]
+]
+
+{ #category : 'animating' }
 LmBlocGraphBuilder >> animateFrom: aResult duration: aDuration [
-	"Show my result at once as it was in aResult, then move my elements to my result over aDuration, slow at both ends (LmResultTransition from aResult to my result). Nodes and edges only in aResult have no element here: they are not shown."
+	"Show my result at once as it was in aResult, then move my elements to my result over aDuration, slow at both ends (LmResultTransition from aResult to my result). Nodes and edges only in aResult get elements of their own for the time of the move, and fade out."
 
 	| transition |
 	transition := LmResultTransition from: aResult to: result.
+	self addGhostsFor: transition.
 	self showTransition: transition at: 0.
 	container addAnimation: (BlNumberTransition new
 		 from: 0;
 		 to: 1;
 		 duration: aDuration;
 		 onStepDo: [ :t | self showTransition: transition at: (self ease: t) ];
-		 onFinishedDo: [ self showTransition: transition at: 1 ];
+		 onFinishedDo: [
+			 self showTransition: transition at: 1.
+			 self removeGhosts ];
 		 yourself)
 ]
 
@@ -1922,6 +1946,16 @@ LmBlocGraphBuilder >> relayout [
 		(previousResult ifNil: [ last ]) ifNotNil: [ :from | self animateFrom: from duration: transitionDuration ] ]
 ]
 
+{ #category : 'animating' }
+LmBlocGraphBuilder >> removeGhosts [
+	"Take out the elements of the nodes and edges that faded out (addGhostsFor:)."
+
+	ghostNodes ifNotNil: [ ghostNodes do: [ :each | each removeFromParent ] ].
+	ghostEdges ifNotNil: [ ghostEdges do: [ :each | each removeFromParent ] ].
+	ghostNodes := OrderedDictionary new.
+	ghostEdges := OrderedDictionary new
+]
+
 { #category : 'highlighting' }
 LmBlocGraphBuilder >> removeHighlight [
 	"Show every element fully again."
@@ -1952,10 +1986,34 @@ LmBlocGraphBuilder >> setGraph: aGraph [
 ]
 
 { #category : 'animating' }
+LmBlocGraphBuilder >> showGhostsOf: aTransition at: t [
+	"Place the elements of the nodes and edges aTransition holds only in its first result where it puts them at t, in the coordinates of the graph, fading."
+
+	ghostNodes ifNil: [ ^ self ].
+	ghostNodes keysAndValuesDo: [ :model :element |
+		| bounds |
+		bounds := aTransition absoluteBoundsOfModel: model at: t.
+		element
+			position: bounds origin;
+			extent: bounds extent;
+			opacity: (aTransition opacityOfModel: model at: t) ].
+	ghostEdges keysAndValuesDo: [ :pair :element |
+		| points box |
+		points := aTransition absolutePointsOf: pair at: t.
+		box := Rectangle encompassing: points.
+		element
+			geometry: (BlPolylineGeometry vertices: (points collect: [ :each | each - box origin ]));
+			position: box origin;
+			extent: (box extent max: 1 @ 1);
+			opacity: (aTransition opacityOf: pair at: t) ]
+]
+
+{ #category : 'animating' }
 LmBlocGraphBuilder >> showTransition: aTransition at: t [
-	"Move the elements of my graph where aTransition puts them at t (LmResultTransition): nodes by their bounds and opacity, edges along their points, my container to its extent. aTransition ends at my result; a node or an edge it holds only in its first result has no element here and is not shown."
+	"Move the elements of my graph where aTransition puts them at t (LmResultTransition): nodes by their bounds and opacity, edges along their points, my container to its extent. aTransition ends at my result; a node or an edge it holds only in its first result is shown by the element addGhostsFor: gave it, if any."
 
 	container extent: (aTransition extentAt: t).
+	self showGhostsOf: aTransition at: t.
 	graph nodes do: [ :each |
 		| element bounds |
 		element := nodeElements at: each.
