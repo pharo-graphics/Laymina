@@ -225,6 +225,28 @@ LmRouter >> drawsCurves [
 	^ false
 ]
 
+{ #category : 'private' }
+LmRouter >> end: aRectangle from: anInnerPoint toward: aPoint for: anEdge in: aResult [
+	"Answer where a route of anEdge leaves aRectangle heading for aPoint. Out of a layered layout, where the line from anInnerPoint does (clip:from:toward:). In a layered layout (LmLayout>>layerAxis), when aPoint lies beyond aRectangle across the layers, on the border facing it, as dot's ports: where that line meets the border, kept a little inside its ends. Clipped on the line, a route heading for a point far aside would leave through a side of the node and run along its layer over its neighbors; leaving through the facing border, it crosses the gap between layers instead."
+
+	| axis across along border crossing low high margin |
+	axis := self layerAxisOf: anEdge in: aResult.
+	axis ifNil: [ ^ self clip: aRectangle from: anInnerPoint toward: aPoint ].
+	across := axis y @ axis x.
+	along := aPoint - anInnerPoint dotProduct: axis.
+	border := along > 0
+		          ifTrue: [ aRectangle corner dotProduct: axis ]
+		          ifFalse: [ aRectangle origin dotProduct: axis ].
+	(aPoint dotProduct: axis) - border * along sign > 0 ifFalse: [ ^ self clip: aRectangle from: anInnerPoint toward: aPoint ].
+	crossing := (anInnerPoint dotProduct: across)
+	            + ((aPoint - anInnerPoint dotProduct: across) * (border - (anInnerPoint dotProduct: axis)) / along).
+	low := aRectangle origin dotProduct: across.
+	high := aRectangle corner dotProduct: across.
+	margin := high - low / 4 min: 6.
+	crossing := (crossing max: low + margin) min: high - margin.
+	^ axis * border + (across * crossing)
+]
+
 { #category : 'initialization' }
 LmRouter >> initialize [
 
@@ -247,6 +269,13 @@ LmRouter >> is: aPoint within: aRectangle [
 	"Answer whether aPoint lies in aRectangle or on its border. Points are not magnitudes, so between:and: does not apply."
 
 	^ aPoint >= aRectangle origin and: [ aPoint <= aRectangle corner ]
+]
+
+{ #category : 'private' }
+LmRouter >> layerAxisOf: anEdge in: aResult [
+	"Answer the axis across the layers of the layout drawing anEdge (the effective layout of the deepest container holding both its ends), or nil when that layout is not layered."
+
+	^ (anEdge source commonContainerWith: anEdge target) effectiveLayout layerAxis
 ]
 
 { #category : 'private' }
@@ -459,12 +488,14 @@ LmRouter >> sideLoopOf: aRectangle size: aNumber below: aBoolean [
 
 { #category : 'private' }
 LmRouter >> sourcePointOf: anEdge toward: aPoint in: aResult [
-	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source."
+	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:)."
 
 	^ self
-		  clip: (aResult absoluteBoundsOf: anEdge clippingSource)
+		  end: (aResult absoluteBoundsOf: anEdge clippingSource)
 		  from: (aResult absoluteBoundsOf: anEdge source) floatCenter
 		  toward: aPoint
+		  for: anEdge
+		  in: aResult
 ]
 
 { #category : 'private' }
@@ -483,12 +514,14 @@ LmRouter >> spacingOf: aBundle across: aNormal in: aResult [
 
 { #category : 'private' }
 LmRouter >> targetPointOf: anEdge toward: aPoint in: aResult [
-	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target."
+	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:)."
 
 	^ self
-		  clip: (aResult absoluteBoundsOf: anEdge clippingTarget)
+		  end: (aResult absoluteBoundsOf: anEdge clippingTarget)
 		  from: (aResult absoluteBoundsOf: anEdge target) floatCenter
 		  toward: aPoint
+		  for: anEdge
+		  in: aResult
 ]
 
 { #category : 'private' }

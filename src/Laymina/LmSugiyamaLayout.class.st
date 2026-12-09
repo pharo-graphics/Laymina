@@ -17,7 +17,7 @@ LmSugiyamaLayout exampleCompactLayers
 ## Design Rationale
 
 - **Every kind of edge is accepted.** An edge closing a cycle is laid out reversed, but its waypoints still go from its real source to its real target. A loop or a parallel edge does not change the layers; the router draws loops beside their node, inside its layer (right of it with layers as rows, below it with layers as columns), where `loopSize` keeps room, and fans parallel edges. Unconnected parts are laid out one by one and put side by side by an `LmComponentPacker`.
-- **Long edges bend.** An edge crossing several layers goes through a dummy vertex in each one. Dummies take part in crossing reduction and get coordinates like nodes, so long edges avoid nodes; their centers become the waypoints of the edge. Use `LmPolylineRouter` to follow them; `LmStraightRouter` ignores them.
+- **Long edges bend.** An edge crossing several layers goes through a dummy vertex in each one. Dummies take part in crossing reduction and get coordinates like nodes, so long edges avoid nodes. Each dummy gives the edge two waypoints, where it enters and leaves the band of its layer (as tall as the tallest node of the layer), so the edge crosses every layer straight and only runs aslant in the gaps between layers, as in dot; an end thinner than its layer gets a waypoint on the border of the band too (not with `compactsLayers`). Routers end the edges on the border facing the next layer (`LmRouter>>end:from:toward:for:in:`), never on a side: no edge runs over a node (`LmLayoutMetrics>>nodeCrossingsIn:`, 0 on every sample with polylines and splines). Use `LmPolylineRouter` to follow the waypoints; `LmStraightRouter` ignores them.
 - **Phases are objects** so that better algorithms can replace the v1 ones without touching me, and so that each phase can be tested alone.
 - **One direction of work.** The phases always lay out top-down. For `#leftRight` and `#rightLeft`, they get a level whose node extents are transposed, and the centers and bends are then mapped back; `#bottomUp` and `#rightLeft` mirror the result. Left to right suits graphs with many nodes on one layer and wide labels.
 - **Deterministic.** Every phase follows the order of the nodes and edges in the graph and breaks ties by keeping the current order: the same graph always gives the same drawing. Changing the insertion order may change the drawing.
@@ -188,10 +188,10 @@ LmSugiyamaLayout class >> cycleRemovalChoices [
 		  (#greedy -> LmGreedyCycleRemover) }
 ]
 
-{ #category : 'describing' }
+{ #category : 'accessing' }
 LmSugiyamaLayout class >> description [
 
-	^ 'Draws directed edges in one direction, layer after layer, as dot does: cycles are broken, nodes are put in layers so that edges are short, layers are reordered to reduce crossings, then nodes get their coordinates. Long edges bend once per crossed layer. Best for dependencies, pipelines, call graphs and other mostly acyclic directed graphs; the orientation chooses whether edges go down, up, right or left.'
+	^ 'Draws directed edges in one direction, layer after layer, as dot does: cycles are broken, nodes are put in layers so that edges are short, layers are reordered to reduce crossings, then nodes get their coordinates. Long edges cross each layer straight, between its nodes, and never run over a node. Best for dependencies, pipelines, call graphs and other mostly acyclic directed graphs; the orientation chooses whether edges go down, up, right or left.'
 ]
 
 { #category : 'examples' }
@@ -212,7 +212,7 @@ LmSugiyamaLayout class >> exampleCompactLayers [
 
 { #category : 'examples' }
 LmSugiyamaLayout class >> exampleCompilerPipeline [
-	"Inspect the layout of a compiler pipeline: the cycle through debug is broken but its edge still goes from debug to compile, the long edges bend once per crossed layer (see their waypoints), the loop on optimize and the two parallel edges from link to run are drawn by the router."
+	"Inspect the layout of a compiler pipeline: the cycle through debug is broken but its edge still goes from debug to compile, the long edges cross each layer straight, entering and leaving it at a pair of waypoints, the loop on optimize and the two parallel edges from link to run are drawn by the router."
 
 	<example>
 	| graph |
@@ -738,6 +738,20 @@ LmSugiyamaLayout >> alignment: aSymbol [
 ]
 
 { #category : 'private' }
+LmSugiyamaLayout >> bandBorderOf: aNode at: aPoint in: aLevel bands: aDictionaryOfBands sign: anInteger [
+	"Answer the top-down point where an edge leaving aNode, centered at aPoint, toward the layers on the side anInteger says (1 below, -1 above), reaches the border of the band of its layer; nil when aNode is about as thick as the band, so its own border is enough."
+
+	| extent half band |
+	extent := aLevel extentOf: aNode.
+	half := (self isVertical
+		         ifTrue: [ extent y ]
+		         ifFalse: [ extent x ]) / 2.
+	band := aDictionaryOfBands at: (aPoint y roundTo: 0.01) ifAbsent: [ ^ nil ].
+	band - half > 1 ifFalse: [ ^ nil ].
+	^ aPoint x @ (aPoint y + (band * anInteger))
+]
+
+{ #category : 'private' }
 LmSugiyamaLayout >> bendsOf: anEdge in: aLayering mapping: aMapping [
 	"Answer the dummy vertices anEdge goes through, from its source to its target."
 
@@ -748,6 +762,42 @@ LmSugiyamaLayout >> bendsOf: anEdge in: aLayering mapping: aMapping [
 	^ connection key == anEdge source
 		  ifTrue: [ bends ]
 		  ifFalse: [ bends reversed ]
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> bendsOf: anEdge through: somePoints in: aLevel centers: aDictionary bands: aDictionaryOfBands [
+	"Answer the top-down bends of anEdge going through somePoints, the centers of its dummy vertices from its source to its target: each one becomes the two ends of a segment across its layer, where the edge enters and leaves the band of the nodes of that layer; a point in a layer without a band stays alone. An end thinner than the band of its layer gets a bend on the border of that band, straight across from its center, so the edge does not run aslant over its thicker neighbors. With compacted layers, a layer may tuck under the thin nodes of the one before, so a band is not free: the points stay as they are."
+
+	| source target sign bends |
+	source := aDictionary at: anEdge source.
+	target := aDictionary at: anEdge target.
+	(compactsLayers == true or: [ (source y roundTo: 0.01) = (target y roundTo: 0.01) ]) ifTrue: [ ^ somePoints ].
+	sign := target y > source y
+		        ifTrue: [ 1 ]
+		        ifFalse: [ -1 ].
+	bends := OrderedCollection new.
+	(self
+		 bandBorderOf: anEdge source
+		 at: source
+		 in: aLevel
+		 bands: aDictionaryOfBands
+		 sign: sign) ifNotNil: [ :point | bends add: point ].
+	somePoints do: [ :each |
+		| half |
+		half := aDictionaryOfBands at: (each y roundTo: 0.01) ifAbsent: [ 0 ].
+		half > 0
+			ifTrue: [
+				bends
+					add: each x @ (each y - (half * sign));
+					add: each x @ (each y + (half * sign)) ]
+			ifFalse: [ bends add: each ] ].
+	(self
+		 bandBorderOf: anEdge target
+		 at: target
+		 in: aLevel
+		 bands: aDictionaryOfBands
+		 sign: sign negated) ifNotNil: [ :point | bends add: point ].
+	^ bends asArray
 ]
 
 { #category : 'accessing' }
@@ -1036,6 +1086,23 @@ LmSugiyamaLayout >> layerAxis [
 		  ifFalse: [ 1 @ 0 ]
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> layerBandsOf: aLevel centers: aDictionary [
+	"Answer, for the top-down position across the layers of each layer center, half the thickness of the band its nodes take across the layers."
+
+	| bands |
+	bands := Dictionary new.
+	aLevel nodes do: [ :each |
+		| extent half key |
+		extent := aLevel extentOf: each.
+		half := (self isVertical
+			         ifTrue: [ extent y ]
+			         ifFalse: [ extent x ]) / 2.
+		key := (aDictionary at: each) y roundTo: 0.01.
+		bands at: key put: ((bands at: key ifAbsent: [ 0 ]) max: half) ].
+	^ bands
+]
+
 { #category : 'accessing' }
 LmSugiyamaLayout >> layerGap [
 
@@ -1249,15 +1316,21 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 
 { #category : 'private' }
 LmSugiyamaLayout >> placementOf: aLevel centers: aDictionary layering: aLayering mapping: aMapping [
-	"Answer the placement of aLevel from the centers of the vertices of aLayering, oriented: its nodes, and the bends of its edges (aMapping answers the connection laid out for each edge)."
+	"Answer the placement of aLevel from the centers of the vertices of aLayering, oriented: its nodes, and the bends of its edges (aMapping answers the connection laid out for each edge). An edge crosses each layer it passes through straight, across the layer, along the band its nodes take (see bendsOf:through:in:centers:bands:), as dot does: it only runs aslant in the gaps between layers, never over the nodes of a layer."
 
-	| placement |
+	| placement bands |
 	placement := LmPlacement on: aLevel.
 	aLevel nodes do: [ :each | placement centerAt: each put: (self orient: (aDictionary at: each)) ].
+	bands := self layerBandsOf: aLevel centers: aDictionary.
 	aLevel edges do: [ :each |
 		each isLoop ifFalse: [
 			| points |
-			points := (self bendsOf: each in: aLayering mapping: aMapping) collect: [ :vertex | self orient: (aDictionary at: vertex) ].
+			points := (self
+				           bendsOf: each
+				           through: ((self bendsOf: each in: aLayering mapping: aMapping) collect: [ :vertex | aDictionary at: vertex ])
+				           in: aLevel
+				           centers: aDictionary
+				           bands: bands) collect: [ :point | self orient: point ].
 			points ifNotEmpty: [ placement waypointsAt: each put: points ] ] ].
 	^ placement
 ]

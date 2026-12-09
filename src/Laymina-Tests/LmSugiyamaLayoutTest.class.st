@@ -289,12 +289,13 @@ LmSugiyamaLayoutTest >> testAGroupedLongEdgeIsStraight [
 { #category : 'tests - labels' }
 LmSugiyamaLayoutTest >> testALabelledEdgeBendsWhereItsLabelGoes [
 
-	| graph result edge |
+	| graph result edge waypoints |
 	graph := self labelledGraphWith: LmSugiyamaLayout new.
 	result := graph computeLayout.
 	edge := graph edges first.
-	self assert: (result absoluteWaypointsOf: edge) size equals: 1.
-	self assert: (result routeOf: edge) labelCenter equals: (result absoluteWaypointsOf: edge) first
+	waypoints := result absoluteWaypointsOf: edge.
+	self assert: waypoints size equals: 2.
+	self assert: (result routeOf: edge) labelCenter equals: waypoints first + waypoints last / 2
 ]
 
 { #category : 'tests - loops' }
@@ -324,6 +325,27 @@ LmSugiyamaLayoutTest >> testAlignmentChangesTheDrawing [
 LmSugiyamaLayoutTest >> testAlignmentIsBalancedByDefault [
 
 	self assert: LmSugiyamaLayout new alignment equals: #balanced
+]
+
+{ #category : 'tests' }
+LmSugiyamaLayoutTest >> testAnEdgeToAFarNodeLeavesThroughTheBorderFacingTheNextLayer [
+	"a is above b and far to its left: clipped on the line between their centers, the edge would leave a through its right side; it leaves through its bottom and enters b through its top."
+
+	| graph result edge points a b |
+	graph := LmGraph new.
+	graph layout: LmSugiyamaLayout new.
+	graph nodes: #( #a #x #y #z #b ) extent: [ :each | 40 @ 20 ].
+	#( #( #a #b ) #( #x #y ) ) do: [ :each | graph addEdgeFromModel: each first toModel: each last ].
+	graph router: LmPolylineRouter new.
+	result := graph computeLayout.
+	edge := graph edges first.
+	points := result absolutePointsOf: edge.
+	a := result boundsOfModel: #a.
+	b := result boundsOfModel: #b.
+	self assert: points first y equals: a bottom.
+	self assert: points last y equals: b top.
+	self assert: (points first x between: a left and: a right).
+	self assert: (points last x between: b left and: b right)
 ]
 
 { #category : 'tests' }
@@ -411,11 +433,12 @@ LmSugiyamaLayoutTest >> testConcentrateMergesTheDummiesOfEdgesFromOneNode [
 
 { #category : 'tests - concentrate' }
 LmSugiyamaLayoutTest >> testConcentratedEdgesShareTheirBends [
+	"Each of the three edges crosses three layers, entering and leaving each one: six bends, the same for all."
 
 	| waypoints |
 	waypoints := self waypointsFrom: #a in: (self fanGraphConcentrating: true).
 	self assert: waypoints size equals: 3.
-	self assert: waypoints first size equals: 3.
+	self assert: waypoints first size equals: 6.
 	self assert: waypoints asSet size equals: 1
 ]
 
@@ -536,7 +559,7 @@ LmSugiyamaLayoutTest >> testEdgesIntoOneNodeConcentrate [
 	waypoints := graph edges
 		             select: [ :each | each target model = #z and: [ each source model ~= #r ] ]
 		             thenCollect: [ :each | result absoluteWaypointsOf: each ].
-	self assert: waypoints first size equals: 2.
+	self assert: waypoints first size equals: 4.
 	self assert: waypoints asSet size equals: 1
 ]
 
@@ -628,15 +651,19 @@ LmSugiyamaLayoutTest >> testLayeringCountsCrossings [
 
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testLeftRightLongEdgeBendsFollowTheColumns [
+	"The long edge crosses the column of b straight, at the height of its center: it enters and leaves the column on the borders of b."
 
-	| graph result edge points |
+	| graph result edge points b |
 	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #a #c ) ).
 	graph layout orientation: #leftRight.
 	result := graph computeLayout.
 	edge := graph edges detect: [ :each | each connects: (graph nodeFor: #a) to: (graph nodeFor: #c) ].
 	points := result absolutePointsOf: edge.
-	self assert: points size equals: 3.
-	self assert: (points second x - (result boundsOfModel: #b) floatCenter x) abs < 0.001
+	b := result boundsOfModel: #b.
+	self assert: points size equals: 4.
+	self assert: (points second x - b left) abs < 0.001.
+	self assert: (points third x - b right) abs < 0.001.
+	self assert: points second y equals: points third y
 ]
 
 { #category : 'tests - maximum layer width' }
@@ -670,13 +697,16 @@ LmSugiyamaLayoutTest >> testLeftRightOrientationPutsLayersInColumns [
 
 { #category : 'tests' }
 LmSugiyamaLayoutTest >> testLongEdgeBendsOncePerCrossedLayer [
+	"The edge from a to d crosses the layers of b and c straight down, entering and leaving each one on the band of its nodes (10 high, centered at 45 and 85)."
 
-	| graph result edge |
+	| graph result edge points |
 	graph := self graphWithEdges: #( #( #a #b ) #( #b #c ) #( #c #d ) #( #a #d ) ).
 	edge := graph edges last.
 	result := graph computeLayout.
-	self assert: (result routeOf: edge) points size equals: 4.
-	self assert: (((result routeOf: edge) points collect: [ :each | each y ]) copyFrom: 2 to: 3) equals: #( 45 85 )
+	points := (result routeOf: edge) points.
+	self assert: points size equals: 6.
+	self assert: ((points collect: [ :each | each y ]) copyFrom: 2 to: 5) equals: #( 40 50 80 90 ).
+	self assert: (points copyFrom: 2 to: 5) asSet size equals: 4
 ]
 
 { #category : 'tests - layering' }

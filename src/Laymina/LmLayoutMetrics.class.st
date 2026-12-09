@@ -96,6 +96,19 @@ LmLayoutMetrics >> bendsOf: aRoute [
 ]
 
 { #category : 'private - measuring' }
+LmLayoutMetrics >> containersOf: aNode [
+	"Answer aNode and the nodes holding it."
+
+	| found node |
+	found := IdentitySet new.
+	node := aNode.
+	[ node isNotNil and: [ node isKindOf: LmNode ] ] whileTrue: [
+		found add: node.
+		node := node parent ].
+	^ found
+]
+
+{ #category : 'private - measuring' }
 LmLayoutMetrics >> crossingOf: aSegment and: anotherSegment [
 	"Answer the point where two crossing segments (route index, start, end) meet."
 
@@ -138,6 +151,16 @@ LmLayoutMetrics >> does: aSegment cross: anotherSegment [
 	^ (self is: aSegment onBothSidesOf: anotherSegment) and: [ self is: anotherSegment onBothSidesOf: aSegment ]
 ]
 
+{ #category : 'private - measuring' }
+LmLayoutMetrics >> drawnPointsOf: aRoute in: aResult [
+	"Answer the absolute points of the polyline drawing aRoute, curves flattened."
+
+	| offset |
+	aRoute points ifEmpty: [ ^ #(  ) ].
+	offset := (aResult absolutePointsOf: aRoute edge) first - aRoute points first.
+	^ aRoute drawnPoints collect: [ :each | each + offset ]
+]
+
 { #category : 'accessing' }
 LmLayoutMetrics >> edgeLength [
 
@@ -177,6 +200,22 @@ LmLayoutMetrics >> lengthOf: aRoute [
 	^ length
 ]
 
+{ #category : 'measuring' }
+LmLayoutMetrics >> nodeCrossingsIn: aResult [
+	"Answer how many times a drawn edge passes through a node other than its ends and their containers: each pair of an edge and such a node counts once. The whole drawing is checked, curves flattened, not only the points of the routes; a route only touching a border (within a pixel) does not count."
+
+	| boxes count |
+	boxes := aResult graph nodes collect: [ :each | each -> ((aResult absoluteBoundsOf: each) insetBy: 1) ].
+	count := 0.
+	aResult routesDo: [ :route |
+		| points allowed |
+		points := self drawnPointsOf: route in: aResult.
+		allowed := (self containersOf: route edge source) , (self containersOf: route edge target).
+		boxes do: [ :pair |
+			((allowed includes: pair key) not and: [ self polyline: points enters: pair value ]) ifTrue: [ count := count + 1 ] ] ].
+	^ count
+]
+
 { #category : 'private - measuring' }
 LmLayoutMetrics >> pointsOf: aRoute in: aResult [
 	"Answer the absolute points of aRoute that its drawing goes through: all of them, or only the ends of its curves when they are control points of Bezier curves, whose other points do not lie on the drawing."
@@ -185,6 +224,24 @@ LmLayoutMetrics >> pointsOf: aRoute in: aResult [
 	points := aResult absolutePointsOf: aRoute edge.
 	aRoute isBezier ifFalse: [ ^ points ].
 	^ (1 to: points size by: 3) collect: [ :index | points at: index ]
+]
+
+{ #category : 'private - measuring' }
+LmLayoutMetrics >> polyline: aSequenceOfPoints enters: aRectangle [
+	"Answer whether a segment of the polyline has a point strictly inside aRectangle, checked every pixel along it."
+
+	aSequenceOfPoints overlappingPairsDo: [ :start :end |
+		((Rectangle encompassing: {
+			  start.
+			  end }) intersects: aRectangle) ifTrue: [
+				| steps |
+				steps := (start distanceTo: end) ceiling max: 1.
+				0 to: steps do: [ :step |
+					| point |
+					point := start + (end - start * step / steps).
+					(point x > aRectangle left and: [
+						 point x < aRectangle right and: [ point y > aRectangle top and: [ point y < aRectangle bottom ] ] ]) ifTrue: [ ^ true ] ] ] ].
+	^ false
 ]
 
 { #category : 'printing' }
