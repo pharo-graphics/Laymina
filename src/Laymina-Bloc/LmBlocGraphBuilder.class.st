@@ -1706,6 +1706,15 @@ LmBlocGraphBuilder >> elementFor: aModel [
 	^ nodeElements at: (graph nodeFor: aModel)
 ]
 
+{ #category : 'animating' }
+LmBlocGraphBuilder >> finishTransition [
+	"Stop the transition running, if any, and show my result as it is at the end of the transition."
+
+	transitionAnimation ifNil: [ ^ self ].
+	self stopTransition.
+	self showTransition: (LmResultTransition from: result to: result) at: 1
+]
+
 { #category : 'accessing' }
 LmBlocGraphBuilder >> graph [
 	"Answer the Laymina graph I fill; use it to tune layouts, padding or the router."

@@ -125,6 +125,16 @@ LmLayoutStudioPresenterTest >> testChoosingAnotherLayoutKeepsTheSampleOfTheSameN
 	self assert: studio sampleList selectedItem name equals: 'Grid'
 ]
 
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testChoosingAnotherSampleUnpins [
+
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio selectSampleNamed: 'Package dependencies'.
+	studio pinButton click.
+	studio selectSampleNamed: 'Nested boxes'.
+	self assert: studio pinnedResult isNil
+]
+
 { #category : 'tests - preview' }
 LmLayoutStudioPresenterTest >> testDraggingANodeMovesItAloneWithoutPanning [
 
@@ -322,6 +332,23 @@ LmLayoutStudioPresenterTest >> testParametersTableStartsWithTheGraphRow [
 		equals: #( #routing #parallelEnds #loopStyle #padding #edgeWeight #edgeMinimumLength )
 ]
 
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testPinningComparesTheLiveDrawingWithThePinnedOne [
+
+	| pinned |
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio selectSampleNamed: 'Package dependencies'.
+	pinned := studio previewBuilder result.
+	studio pinButton click.
+	self assert: studio pinnedResult identicalTo: pinned.
+	self assert: studio pinButton label equals: 'Unpin'.
+	studio selectLayoutClass: LmForceLayout.
+	self assert: studio pinnedResult identicalTo: pinned.
+	self assert: studio comparison first identicalTo: pinned.
+	self assert: studio comparison second identicalTo: studio previewBuilder result.
+	self assert: (studio comparisonLabel label beginsWith: 'Pinned SugiyamaLayout (left) vs ForceLayout (right): crossings ')
+]
+
 { #category : 'tests - preview' }
 LmLayoutStudioPresenterTest >> testPreviewHighlightsOnHover [
 
@@ -509,4 +536,16 @@ LmLayoutStudioPresenterTest >> testSelectingAnotherSampleDropsTheEditedParameter
 	(studio editors detect: [ :each | each parameter selector = #layerGap ]) enter: 90.
 	studio selectSampleNamed: 'Package dependencies'.
 	self assert: studio editedLayout layerGap equals: 40
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testUnpinningForgetsThePinnedDrawing [
+
+	studio selectLayoutClass: LmSugiyamaLayout.
+	studio pinButton click.
+	studio pinButton click.
+	self assert: studio pinnedResult isNil.
+	self assert: studio comparison isNil.
+	self assert: studio comparisonLabel label isEmpty.
+	self assert: studio pinButton label equals: 'Pin'
 ]

@@ -59,7 +59,14 @@ Class {
 		'addNodeButton',
 		'removeNodeButton',
 		'addedNodeCount',
-		'animateCheckBox'
+		'animateCheckBox',
+		'pinButton',
+		'pinnedPresenter',
+		'pinnedResult',
+		'pinnedName',
+		'comparisonLabel',
+		'pinnedSampleName',
+		'previewBox'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -185,9 +192,48 @@ LmLayoutStudioPresenter >> changeAddedNodeCountBy: anInteger [
 		 (previewBuilder result orderChangesFrom: previous) })
 ]
 
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> comparison [
+	"Answer the comparison of the pinned drawing with the live one, nil when no drawing is pinned."
+
+	(pinnedResult isNil or: [ previewBuilder isNil ]) ifTrue: [ ^ nil ].
+	^ LmResultComparison of: pinnedResult and: previewBuilder result
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> comparisonLabel [
+
+	^ comparisonLabel
+]
+
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> comparisonText [
+	"Answer the line comparing the pinned drawing (left) with the live one (right), empty when no drawing is pinned."
+
+	| comparison |
+	comparison := self comparison ifNil: [ ^ '' ].
+	^ String streamContents: [ :stream |
+		  stream
+			  nextPutAll: 'Pinned ';
+			  nextPutAll: pinnedName;
+			  nextPutAll: ' (left) vs ';
+			  nextPutAll: self nameOfEditedLayout;
+			  nextPutAll: ' (right): '.
+		  comparison measures
+			  do: [ :each |
+				  stream
+					  nextPutAll: (comparison nameOf: each);
+					  space;
+					  print: (comparison firstValueOf: each) rounded;
+					  nextPutAll: ' / ';
+					  print: (comparison secondValueOf: each) rounded;
+					  nextPutAll: (#( '' ' <' ' >' ) at: (#( #tie #first #second ) indexOf: (comparison winnerOf: each))) ]
+			  separatedBy: [ stream nextPutAll: ', ' ] ]
+]
+
 { #category : 'layout' }
 LmLayoutStudioPresenter >> defaultLayout [
-	"The sample choice has a row of its own, with the choice to keep the settings on its right; the metrics of the drawing take the full width below it."
+	"The sample choice has a row of its own, with the choice to keep the settings on its right; the metrics of the drawing take the full width below it. A pinned drawing is shown on the left of the live one, under a line comparing their measures."
 
 	^ SpPanedLayout newLeftToRight
 		  positionOfSlider: 450;
@@ -211,11 +257,12 @@ LmLayoutStudioPresenter >> defaultLayout [
 				    add: relayoutButton;
 				    add: addNodeButton;
 				    add: removeNodeButton;
+				    add: pinButton;
 				    yourself)
 			   expand: false;
 			   add: parametersTable;
 			   yourself);
-		  add: previewPresenter;
+		  add: self previewLayout;
 		  yourself
 ]
 
@@ -281,6 +328,25 @@ LmLayoutStudioPresenter >> elementOf: aBuilder [
 	^ element
 ]
 
+{ #category : 'layout' }
+LmLayoutStudioPresenter >> fillPreviewBox [
+	"Put the live drawing alone in the box of the drawings, or the comparison line above the pinned drawing and the live one side by side. Spec adds presenters, not layouts, to a box on show, so the two drawings go in a presenter of their own. Their Bloc elements are built again in new spaces, so they leave the old ones first."
+
+	{
+		previewPresenter.
+		pinnedPresenter } do: [ :each | each blocElement ifNotNil: [ :element | element removeFromParent ] ].
+	previewBox removeAll.
+	pinnedResult ifNil: [ ^ previewBox add: previewPresenter ].
+	previewBox
+		add: comparisonLabel expand: false;
+		add: (self newPresenter
+			 layout: (SpPanedLayout newLeftToRight
+				  add: pinnedPresenter;
+				  add: previewPresenter;
+				  yourself);
+			 yourself)
+]
+
 { #category : 'private' }
 LmLayoutStudioPresenter >> fittingElementOn: anElement [
 	"Answer an element showing anElement on white, scaled down to fit the preview, never enlarged; the user can then scroll with the mouse wheel or trackpad, zoom with command or control held, pan by dragging, and fit it again with a double click."
@@ -319,6 +385,19 @@ LmLayoutStudioPresenter >> initializeChoices [
 		display: [ :each | each layoutName ].
 	descriptionText := self newText.
 	descriptionText beNotEditable
+]
+
+{ #category : 'initialization' }
+LmLayoutStudioPresenter >> initializeComparison [
+
+	pinnedPresenter := self instantiate: SpBlocPresenter.
+	comparisonLabel := self newLabel.
+	pinButton := self newButton.
+	pinButton
+		label: 'Pin';
+		help:
+			'Keep the drawing on show on the left, to compare it with the drawings of other layouts or parameters on the same sample; press again to unpin.';
+		action: [ self togglePinned ]
 ]
 
 { #category : 'initialization' }
@@ -363,6 +442,7 @@ LmLayoutStudioPresenter >> initializePresenters [
 	editors := #(  ).
 	self initializeChoices.
 	self initializeDrawingOptions.
+	self initializeComparison.
 	parametersTable := self newParametersTable.
 	drawingTimeLabel := self newLabel.
 	previewPresenter := self instantiate: SpBlocPresenter.
@@ -412,6 +492,13 @@ LmLayoutStudioPresenter >> layoutList [
 LmLayoutStudioPresenter >> layoutListLabel [
 
 	^ layoutListLabel
+]
+
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> nameOfEditedLayout [
+	"Answer the name of the layout chosen in the list, without the Lm prefix (the sample may lay out its top level with another one)."
+
+	^ (layoutClass ifNil: [ editedLayout class ]) name allButFirst: 2
 ]
 
 { #category : 'private' }
@@ -479,6 +566,34 @@ LmLayoutStudioPresenter >> parametersTable [
 	^ parametersTable
 ]
 
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> pin [
+	"Move the drawing on show to the left, as it is at the end of its transition, and keep its result, then draw the sample again on the right: from now on each drawing is compared with the pinned one."
+
+	previewBuilder ifNil: [ ^ self ].
+	previewBuilder finishTransition.
+	pinnedResult := previewBuilder result.
+	pinnedName := self nameOfEditedLayout.
+	pinnedSampleName := sampleList selectedItem ifNotNil: [ :each | each name ].
+	previewElement removeFromParent.
+	pinnedPresenter blocElement: (self fittingElementOn: previewElement).
+	pinButton label: 'Unpin'.
+	self rebuildPreviewLayout.
+	self drawPreview
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> pinButton [
+
+	^ pinButton
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> pinnedResult [
+
+	^ pinnedResult
+]
+
 { #category : 'accessing' }
 LmLayoutStudioPresenter >> previewBuilder [
 	"Answer the builder of the last drawing."
@@ -493,10 +608,27 @@ LmLayoutStudioPresenter >> previewElement [
 	^ previewElement
 ]
 
+{ #category : 'layout' }
+LmLayoutStudioPresenter >> previewLayout [
+	"Answer the box of the drawings: the live drawing alone, or, once a drawing is pinned, the line comparing them above the pinned drawing and the live one side by side. Pinning changes the box only, not the rest of the window."
+
+	previewBox := SpBoxLayout newTopToBottom.
+	previewBox spacing: 6.
+	self fillPreviewBox.
+	^ previewBox
+]
+
 { #category : 'accessing' }
 LmLayoutStudioPresenter >> previewPresenter [
 
 	^ previewPresenter
+]
+
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> rebuildPreviewLayout [
+	"Show or hide the pinned drawing. The Bloc presenters are built again in new spaces, so their elements leave the old ones first."
+
+	previewBox ifNil: [ self layout: self defaultLayout ] ifNotNil: [ self fillPreviewBox ]
 ]
 
 { #category : 'accessing' }
@@ -593,11 +725,12 @@ LmLayoutStudioPresenter >> showParametersTable [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> showSample [
-	"Build the graph of the chosen sample, edit its layout, or keep editing the layout shown when a user asked to keep the settings and it is of the same class, and draw it. Nodes added to the previous sample are dropped."
+	"Build the graph of the chosen sample, edit its layout, or keep editing the layout shown when a user asked to keep the settings and it is of the same class, and draw it. Nodes added to the previous sample are dropped. A pinned drawing stays while the sample keeps its name (choosing another layout shows the sample of the same name), and is unpinned otherwise, since it draws another graph."
 
 	| sample |
 	sample := sampleList selectedItem.
 	addedNodeCount := 0.
+	sample name = pinnedSampleName ifFalse: [ self unpin ].
 	sampleGraph := sample graph.
 	(keepSettingsCheckBox state and: [ editedLayout class == sampleGraph layout class ])
 		ifTrue: [ sampleGraph layout: editedLayout ]
@@ -613,7 +746,14 @@ LmLayoutStudioPresenter >> showTime: milliseconds taken: aString [
 	drawingTimeLabel label: ('{1} in {2} ms; {3}' format: {
 		 aString.
 		 milliseconds.
-		 previewBuilder result metrics summary })
+		 previewBuilder result metrics summary }).
+	comparisonLabel label: self comparisonText
+]
+
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> togglePinned [
+
+	pinnedResult ifNil: [ self pin ] ifNotNil: [ self unpin ]
 ]
 
 { #category : 'private' }
@@ -623,4 +763,17 @@ LmLayoutStudioPresenter >> transitionDuration [
 	^ animateCheckBox state
 		  ifTrue: [ 400 milliSeconds ]
 		  ifFalse: [ nil ]
+]
+
+{ #category : 'comparing' }
+LmLayoutStudioPresenter >> unpin [
+
+	pinnedResult ifNil: [ ^ self ].
+	pinnedResult := nil.
+	pinnedName := nil.
+	pinnedSampleName := nil.
+	pinnedPresenter blocElement: BlElement new.
+	pinButton label: 'Pin'.
+	comparisonLabel label: ''.
+	self rebuildPreviewLayout
 ]
