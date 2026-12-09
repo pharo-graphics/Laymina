@@ -24,13 +24,13 @@ LmBlocGraphBuilder exampleTreeMap
 - **The padding of a node is its inset**: its children fill its box inside its padding, which leaves room for its label.
 - **Weights are given for leaves only**, by a block on their model (`weight:`, 1 by default); a node with children weighs the sum of their weights, so the areas always add up.
 - **Edges are hidden by default** (`showsEdges`): the nesting already shows the hierarchy, and edges drawn across the boxes only clutter it. `LmLayoutEngine` neither routes the edges between my nodes nor puts them in the result.
-- **Tilings follow d3** (`tiling:`): `#squarify` (Bruls, Huizing and van Wijk; the heaviest first, boxes close to squares), `#slice`, `#dice`, `#sliceDice` (dice at the top, then alternating with depth) and `#binary` (halves by weight, cutting the longer side). All but `#squarify` keep the order of the children, so a reader can find a node by its place; squarify gives the most readable boxes.
+- **Tilings follow d3** (`tiling:`): `#squarify` (Bruls, Huizing and van Wijk; the heaviest first, boxes close to squares), `#slice`, `#dice`, `#sliceDice` (dice at the top, then alternating with depth) and `#binary` (halves by weight, cutting the longer side), plus `#resquarify` (d3): squarify, but laid out from a previous result (`LmGraph>>computeLayoutFrom:`) each node keeps the rows its children were tiled in (`LmLayoutResult>>tilingOf:`), resized to the new weights; gone children leave their row, new ones are squarified in what is left. Boxes then stay in place when weights change, at the cost of less square boxes. All but the two squarify tilings keep the order of the children, so a reader can find a node by its place; squarify gives the most readable boxes.
 - I cannot place a level for another layout (`LmComponentsLayout`): `place:` signals an error, and the layout editor of the studio does not offer me there.
 
 ## Usage
 
 1. Users create me (`LmTreeMapLayout new`), set my extent and weight block, and give me to a container with `LmNodeContainer>>layout:`, usually the graph.
-2. My parameters, described by `parameters`: `extent` (600 @ 400), the width and height the nodes fill; `tiling` (#squarify); `showEdges` (false), whether the edges between my nodes are drawn. `weight:` is not a parameter: a block cannot be edited in a form.
+2. My parameters, described by `parameters`: `extent` (600 @ 400), the width and height the nodes fill; `tiling` (#squarify; #resquarify to stay close to a previous result); `showEdges` (false), whether the edges between my nodes are drawn. `weight:` is not a parameter: a block cannot be edited in a form.
 3. `LmLayoutEngine>>layOut:` sends me `boundsOfDescendantsOf:`, which an `LmTreeMapRun` computes. The container then takes my extent and its padding around it.
 4. `LmBlocGraphBuilder>>place:` gives the leaf elements the extents I computed.
 
@@ -122,10 +122,10 @@ LmTreeMapLayout class >> parametersOn: aBuilder [
 		help: 'Width and height of the rectangle the nodes fill.'.
 	(aBuilder choice: #tiling)
 		label: 'Tiling';
-		choices: #( #squarify #slice #dice #sliceDice #binary );
+		choices: #( #squarify #resquarify #slice #dice #sliceDice #binary );
 		default: #squarify;
 		help:
-			'How children share the box of their parent: squarify makes boxes close to squares; slice stacks them, dice puts them side by side, sliceDice alternates the two with depth, binary cuts halves by weight; all but squarify keep the order of the children.'.
+			'How children share the box of their parent: squarify makes boxes close to squares; resquarify too, but laid out again it keeps the previous rows and only resizes them, so boxes stay in place; slice stacks them, dice puts them side by side, sliceDice alternates the two with depth, binary cuts halves by weight; all but the two squarify tilings keep the order of the children.'.
 	(aBuilder boolean: #showEdges)
 		label: 'Show edges';
 		default: false;
@@ -173,10 +173,13 @@ LmTreeMapLayout class >> usesEdges [
 ]
 
 { #category : 'placing' }
-LmTreeMapLayout >> boundsOfDescendantsOf: aContainer [
-	"Answer the bounds of every node below aContainer, each relative to its parent."
+LmTreeMapLayout >> boundsOfDescendantsOf: aContainer from: aPreviousResult into: aResult [
+	"Answer the bounds of every node below aContainer, each relative to its parent. With #squarify and #resquarify, keep in aResult the rows each node was tiled in; with #resquarify, tile again in the rows of aPreviousResult where it has them."
 
-	^ (LmTreeMapRun on: aContainer layout: self) bounds
+	^ (LmTreeMapRun on: aContainer layout: self)
+		  previous: aPreviousResult;
+		  result: aResult;
+		  bounds
 ]
 
 { #category : 'accessing' }
@@ -240,7 +243,7 @@ LmTreeMapLayout >> tiling [
 
 { #category : 'accessing' }
 LmTreeMapLayout >> tiling: aSymbol [
-	"How the children share the box of their parent (d3's tilings): #squarify (boxes close to squares), #slice (stacked from top to bottom, in order), #dice (side by side, in order), #sliceDice (dice at the top, then slice and dice in turn with depth) or #binary (halves by weight, in order, cutting the longer side)."
+	"How the children share the box of their parent (d3's tilings): #squarify (boxes close to squares), #resquarify (as squarify, but laid out from a previous result it keeps the rows of the previous tiling and only changes their sizes, so that boxes do not jump when weights change), #slice (stacked from top to bottom, in order), #dice (side by side, in order), #sliceDice (dice at the top, then slice and dice in turn with depth) or #binary (halves by weight, in order, cutting the longer side)."
 
 	tiling := aSymbol
 ]

@@ -34,6 +34,19 @@ LmTreeMapLayoutTest >> graphWith: aLayout [
 		  yourself
 ]
 
+{ #category : 'tests - resquarify' }
+LmTreeMapLayoutTest >> resquarifyResultOf: aDictionary from: aResult [
+	"Leaves named by the keys of aDictionary, weighing its values, in a 100 @ 100 treemap tiled by #resquarify from aResult (or nil)."
+
+	| graph |
+	graph := self graphWith: ((self treeMapOf: 100 @ 100)
+		          tiling: #resquarify;
+		          weight: [ :model | aDictionary at: model ];
+		          yourself).
+	graph nodes: aDictionary keys sorted extent: [ :each | 10 @ 10 ].
+	^ graph computeLayoutFrom: aResult
+]
+
 { #category : 'tests - tilings' }
 LmTreeMapLayoutTest >> resultOf: aTiling [
 	"Leaves 1 to 4 in a 100 @ 100 treemap tiled by aTiling."
@@ -127,7 +140,7 @@ LmTreeMapLayoutTest >> testEqualLeavesBecomeSquares [
 { #category : 'tests - tilings' }
 LmTreeMapLayoutTest >> testEveryTilingSharesTheAreaByWeight [
 
-	#( #squarify #slice #dice #sliceDice #binary ) do: [ :tiling |
+	#( #squarify #resquarify #slice #dice #sliceDice #binary ) do: [ :tiling |
 		| result |
 		result := self resultOf: tiling.
 		#( 1 2 3 4 ) do: [ :each | self assert: (result boundsOfModel: each) area isNear: each * 1000 ] ]
@@ -194,6 +207,88 @@ LmTreeMapLayoutTest >> testParentWeighsTheSumOfItsChildren [
 LmTreeMapLayoutTest >> testPlacingALevelRaisesError [
 
 	self should: [ LmTreeMapLayout new place: LmLevel instanceCollectionHierarchy ] raise: Error
+]
+
+{ #category : 'tests - resquarify' }
+LmTreeMapLayoutTest >> testResquarifyFromNothingIsSquarify [
+
+	| squarify resquarify |
+	squarify := self resultOf: #squarify.
+	resquarify := self resultOf: #resquarify.
+	#( 1 2 3 4 ) do: [ :each | self assert: (resquarify boundsOfModel: each) equals: (squarify boundsOfModel: each) ]
+]
+
+{ #category : 'tests - resquarify' }
+LmTreeMapLayoutTest >> testResquarifyKeepsTheBoxesInPlaceWhenNodesChange [
+	"b is removed and e is added: the rows of a, c and d are kept, e is squarified in what is left; the areas still follow the weights and fill the extent."
+
+	| first again weights |
+	first := self
+		         resquarifyResultOf: (Dictionary newFrom: {
+			          (#a -> 1).
+			          (#b -> 2).
+			          (#c -> 3).
+			          (#d -> 4) })
+		         from: nil.
+	weights := Dictionary newFrom: {
+		           (#a -> 1).
+		           (#c -> 3).
+		           (#d -> 4).
+		           (#e -> 2) }.
+	again := self resquarifyResultOf: weights from: first.
+	self assert: (again boundsOfModel: #d) origin equals: 0 @ 0.
+	weights keysAndValuesDo: [ :model :weight |
+		self assert: (again boundsOfModel: model) area isNear: weight * 1000.
+		self assert: ((0 @ 0 extent: 100 @ 100) containsRect: ((again boundsOfModel: model) insetBy: 0.001)) ].
+	self assert: ((again tilingOf: again graph) detect: [ :row | row second anySatisfy: [ :node | node model = #e ] ]) isNotNil
+]
+
+{ #category : 'tests - resquarify' }
+LmTreeMapLayoutTest >> testResquarifyKeepsTheBoxesInPlaceWhenWeightsChange [
+	"d is the heaviest at first, so squarify puts it at the top left; once a weighs the most, squarify moves a there, resquarify keeps the rows and only resizes them: d stays at the top left, a at the bottom right."
+
+	| first again |
+	first := self
+		         resquarifyResultOf: (Dictionary newFrom: {
+			          (#a -> 1).
+			          (#b -> 2).
+			          (#c -> 3).
+			          (#d -> 4) })
+		         from: nil.
+	again := self
+		         resquarifyResultOf: (Dictionary newFrom: {
+			          (#a -> 5).
+			          (#b -> 2).
+			          (#c -> 3).
+			          (#d -> 4) })
+		         from: first.
+	self assert: (again boundsOfModel: #d) origin equals: 0 @ 0.
+	self assert: (again boundsOfModel: #a) corner rounded equals: 100 @ 100.
+	self assert: (again boundsOfModel: #b) top equals: 0.
+	self assert: (again boundsOfModel: #c) left equals: 0.
+	self assert: (again boundsOfModel: #a) area isNear: 5 / 14 * 10000.
+	self
+		assert: ((again tilingOf: again graph) collect: [ :row | row first ])
+		equals: ((first tilingOf: first graph) collect: [ :row | row first ])
+]
+
+{ #category : 'tests - resquarify' }
+LmTreeMapLayoutTest >> testResquarifyKeepsTheRowsOfNestedNodes [
+
+	| graph layout first again |
+	layout := (self treeMapOf: 100 @ 100)
+		          tiling: #resquarify;
+		          weight: [ :model | model last asString asNumber ];
+		          yourself.
+	graph := self graphWith: layout.
+	graph
+		nodes: #( #p #q )
+		extent: [ :each | 10 @ 10 ]
+		children: [ :each | (Dictionary newFrom: { #p -> #( #p1 #p2 #p3 ). #q -> #( #q4 ) }) at: each ifAbsent: [ #(  ) ] ].
+	first := graph computeLayout.
+	again := graph computeLayoutFrom: first.
+	#( #p #q #p1 #p2 #p3 #q4 ) do: [ :each | self assert: (again boundsOfModel: each) equals: (first boundsOfModel: each) ].
+	self assert: (again tilingOf: (graph nodeFor: #p)) size equals: (first tilingOf: (graph nodeFor: #p)) size
 ]
 
 { #category : 'tests' }

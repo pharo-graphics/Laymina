@@ -507,6 +507,13 @@ LmLayout >> addClustersBelow: aContainer to: aCollection [
 ]
 
 { #category : 'placing' }
+LmLayout >> boundsOfDescendantsOf: aContainer from: aPreviousResult into: aResult [
+	"Answer the bounds of every node below aContainer, each relative to its parent, when I decide the extents of the nodes (sizesNodes). aPreviousResult, or nil, is the result to stay close to; aResult is the one being filled, where I may keep what a later layout from it needs."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'placing' }
 LmLayout >> clusteredContainersBelow: aContainer [
 	"Answer the containers below aContainer that I lay out together with it, as clusters, parents before their children: those reached through containers whose layout takes part in clusters, when I do too."
 

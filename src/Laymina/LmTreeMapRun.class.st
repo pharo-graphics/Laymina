@@ -44,7 +44,10 @@ Class {
 		'layout',
 		'container',
 		'weights',
-		'bounds'
+		'bounds',
+		'previous',
+		'result',
+		'rows'
 	],
 	#category : 'Laymina-Layouts-Packing',
 	#package : 'Laymina',
@@ -81,7 +84,7 @@ LmTreeMapRun >> fill: aContainer in: aRectangle origin: aPoint depth: anInteger 
 	"Share aRectangle among the children of aContainer, whose top-left corner is at aPoint and which is anInteger deep under my container; both are in the coordinates of my container."
 
 	| boxes |
-	boxes := self tile: aContainer children in: aRectangle depth: anInteger.
+	boxes := self tileChildrenOf: aContainer in: aRectangle depth: anInteger.
 	aContainer children do: [ :each |
 		| box |
 		box := boxes at: each.
@@ -112,16 +115,23 @@ LmTreeMapRun >> lay: aCollectionOfNodes along: isHorizontal in: aRectangle into:
 ]
 
 { #category : 'private' }
-LmTreeMapRun >> lay: aRow in: aRectangle scale: aScale into: aDictionary [
-	"Put the boxes of aRow in a strip along the shorter side of aRectangle, as thick as their areas need, and answer the rest of aRectangle."
+LmTreeMapRun >> lay: aRow as: aSymbol in: aRectangle scale: aScale into: aDictionary [
+	"Put the boxes of aRow in a strip as thick as their areas need: stacked along the left side of aRectangle when aSymbol is #column, side by side across its top when it is #row. Note the strip in my rows; answer the rest of aRectangle."
 
 	| rowArea |
+	aRow ifEmpty: [ ^ aRectangle ].
+	rows ifNotNil: [
+		rows add: {
+			aSymbol.
+			aRow asArray } ].
 	rowArea := aRow inject: 0 into: [ :sum :each | sum + ((self weightOf: each) * aScale) ].
-	aRectangle area <= 0 ifTrue: [ ^ aRectangle ].
-	aRectangle width >= aRectangle height
+	aRectangle area <= 0 ifTrue: [
+		aRow do: [ :each | aDictionary at: each put: (aRectangle origin extent: 0 @ 0) ].
+		^ aRectangle ].
+	aSymbol = #column
 		ifTrue: [
 			| width y |
-			width := rowArea / aRectangle height.
+			width := rowArea / aRectangle height min: aRectangle width.
 			y := aRectangle top.
 			aRow do: [ :each |
 				| height |
@@ -131,7 +141,7 @@ LmTreeMapRun >> lay: aRow in: aRectangle scale: aScale into: aDictionary [
 			^ aRectangle left + width @ aRectangle top corner: aRectangle corner ]
 		ifFalse: [
 			| height x |
-			height := rowArea / aRectangle width.
+			height := rowArea / aRectangle width min: aRectangle height.
 			x := aRectangle left.
 			aRow do: [ :each |
 				| width |
@@ -139,6 +149,45 @@ LmTreeMapRun >> lay: aRow in: aRectangle scale: aScale into: aDictionary [
 				aDictionary at: each put: (x @ aRectangle top extent: width @ height).
 				x := x + width ].
 			^ aRectangle left @ (aRectangle top + height) corner: aRectangle corner ]
+]
+
+{ #category : 'private' }
+LmTreeMapRun >> lay: aRow in: aRectangle scale: aScale into: aDictionary [
+	"Put the boxes of aRow in a strip along the shorter side of aRectangle, as thick as their areas need, and answer the rest of aRectangle."
+
+	^ self
+		  lay: aRow
+		  as: (aRectangle width >= aRectangle height
+			   ifTrue: [ #column ]
+			   ifFalse: [ #row ])
+		  in: aRectangle
+		  scale: aScale
+		  into: aDictionary
+]
+
+{ #category : 'private' }
+LmTreeMapRun >> lay: aCollectionOfNodes inPreviousRows: aCollectionOfRows of: aRectangle into: aDictionary [
+	"Share aRectangle among nodes of weight above 0 as #resquarify does: each previous row (#row or #column, old nodes) keeps its place, its kind and the order of its nodes, with the nodes of aCollectionOfNodes that stand for them (same model) and their new weights; rows left empty are dropped. The nodes no row holds are new: they are squarified in what is left."
+
+	| scale byModel free placed |
+	scale := aRectangle area / (aCollectionOfNodes inject: 0 into: [ :sum :each | sum + (self weightOf: each) ]).
+	byModel := Dictionary new.
+	aCollectionOfNodes do: [ :each | byModel at: each model put: each ].
+	free := aRectangle.
+	placed := IdentitySet new.
+	aCollectionOfRows do: [ :row |
+		| nodes |
+		nodes := (row second collect: [ :old | byModel at: old model ifAbsent: [ nil ] ]) reject: [ :each |
+			         each isNil or: [ placed includes: each ] ].
+		placed addAll: nodes.
+		free := self
+			        lay: nodes
+			        as: row first
+			        in: free
+			        scale: scale
+			        into: aDictionary ].
+	(aCollectionOfNodes reject: [ :each | placed includes: each ]) ifNotEmpty: [ :new |
+		self lay: new inStripsOf: free into: aDictionary ]
 ]
 
 { #category : 'private' }
@@ -169,6 +218,32 @@ LmTreeMapRun >> lay: aCollectionOfNodes inStripsOf: aRectangle into: aDictionary
 		in: free
 		scale: scale
 		into: aDictionary
+]
+
+{ #category : 'accessing' }
+LmTreeMapRun >> previous: aResultOrNil [
+	"The result to stay close to (#resquarify), or nil."
+
+	previous := aResultOrNil
+]
+
+{ #category : 'private' }
+LmTreeMapRun >> previousRowsOf: aContainer [
+	"Answer the rows the previous result tiled the node standing for aContainer in (same model, or both graphs), or nil."
+
+	| old |
+	previous ifNil: [ ^ nil ].
+	old := aContainer isGraph
+		       ifTrue: [ previous graph ]
+		       ifFalse: [ previous graph nodeFor: aContainer model ifAbsent: [ nil ] ].
+	^ old ifNotNil: [ previous tilingOf: old ]
+]
+
+{ #category : 'accessing' }
+LmTreeMapRun >> result: aResultOrNil [
+	"The result being filled, where I keep the rows of each squarified tiling, or nil."
+
+	result := aResultOrNil
 ]
 
 { #category : 'initialization' }
@@ -228,13 +303,13 @@ LmTreeMapRun >> split: aCollectionOfNodes in: aRectangle into: aDictionary [
 ]
 
 { #category : 'private' }
-LmTreeMapRun >> tile: aCollectionOfNodes in: aRectangle depth: anInteger [
-	"Answer a box for each node, sharing aRectangle by weight with the tiling of my layout; a node of weight 0 gets an empty box."
+LmTreeMapRun >> tileChildrenOf: aContainer in: aRectangle depth: anInteger [
+	"Answer a box for each child of aContainer, sharing aRectangle by weight with the tiling of my layout; a node of weight 0 gets an empty box. A squarified tiling notes its rows in my result."
 
 	| boxes heavy tiling |
 	boxes := IdentityDictionary new.
-	aCollectionOfNodes do: [ :each | boxes at: each put: (aRectangle origin extent: 0 @ 0) ].
-	heavy := aCollectionOfNodes select: [ :each | (self weightOf: each) > 0 ].
+	aContainer children do: [ :each | boxes at: each put: (aRectangle origin extent: 0 @ 0) ].
+	heavy := aContainer children select: [ :each | (self weightOf: each) > 0 ].
 	(heavy isEmpty or: [ aRectangle area <= 0 ]) ifTrue: [ ^ boxes ].
 	tiling := layout tiling.
 	tiling = #sliceDice ifTrue: [
@@ -258,7 +333,17 @@ LmTreeMapRun >> tile: aCollectionOfNodes in: aRectangle depth: anInteger [
 	tiling = #binary ifTrue: [
 		self split: heavy in: aRectangle into: boxes.
 		^ boxes ].
-	self lay: heavy inStripsOf: aRectangle into: boxes.
+	rows := OrderedCollection new.
+	(tiling = #resquarify and: [ (self previousRowsOf: aContainer) isNotNil ])
+		ifTrue: [
+			self
+				lay: heavy
+				inPreviousRows: (self previousRowsOf: aContainer)
+				of: aRectangle
+				into: boxes ]
+		ifFalse: [ self lay: heavy inStripsOf: aRectangle into: boxes ].
+	result ifNotNil: [ result setTiling: rows of: aContainer ].
+	rows := nil.
 	^ boxes
 ]
 

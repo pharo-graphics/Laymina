@@ -37,7 +37,8 @@ Class {
 		'relativeBounds',
 		'routes',
 		'extent',
-		'waypoints'
+		'waypoints',
+		'tilings'
 	],
 	#category : 'Laymina-Result',
 	#package : 'Laymina',
@@ -245,6 +246,7 @@ LmLayoutResult >> setGraph: aGraph [
 	relativeBounds := IdentityDictionary new.
 	waypoints := IdentityDictionary new.
 	routes := IdentityDictionary new.
+	tilings := IdentityDictionary new.
 	extent := 0 @ 0
 ]
 
@@ -252,6 +254,13 @@ LmLayoutResult >> setGraph: aGraph [
 LmLayoutResult >> setRoute: anEdgeRoute [
 
 	routes at: anEdgeRoute edge put: anEdgeRoute
+]
+
+{ #category : 'private - filling' }
+LmLayoutResult >> setTiling: aCollectionOfRows of: aContainer [
+	"Remember how a treemap tiled the children of aContainer: in rows, each an Array of #row (side by side, across the top of the free part) or #column (stacked, along its left side) and the nodes of the row in order (LmTreeMapRun). A later layout from me keeps them (#resquarify)."
+
+	tilings at: aContainer put: aCollectionOfRows asArray
 ]
 
 { #category : 'private - filling' }
@@ -274,4 +283,11 @@ LmLayoutResult >> sign: aNumber [
 	aNumber > 1 ifTrue: [ ^ 1 ].
 	aNumber < -1 ifTrue: [ ^ -1 ].
 	^ 0
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> tilingOf: aContainer [
+	"Answer the rows a treemap tiled the children of aContainer in (see setTiling:of:), or nil when it did not tile them in rows."
+
+	^ tilings ifNotNil: [ tilings at: aContainer ifAbsent: [ nil ] ]
 ]
