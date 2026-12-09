@@ -58,7 +58,8 @@ Class {
 		'keepSettingsCheckBox',
 		'addNodeButton',
 		'removeNodeButton',
-		'addedNodeCount'
+		'addedNodeCount',
+		'animateCheckBox'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -172,6 +173,7 @@ LmLayoutStudioPresenter >> changeAddedNodeCountBy: anInteger [
 		                  arrowheads: arrowheadsCheckBox state;
 		                  draggableNodes: true;
 		                  previousResult: previous;
+		                  transitionDuration: self transitionDuration;
 		                  yourself.
 	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: previewBuilder ].
 	previewPresenter blocElement: (self fittingElementOn: previewElement).
@@ -204,6 +206,7 @@ LmLayoutStudioPresenter >> defaultLayout [
 				    spacing: 8;
 				    add: highlightCheckBox;
 				    add: arrowheadsCheckBox;
+				    add: animateCheckBox;
 				    add: relayoutButton;
 				    add: addNodeButton;
 				    add: removeNodeButton;
@@ -230,15 +233,18 @@ LmLayoutStudioPresenter >> descriptionOf: aSample [
 
 { #category : 'private' }
 LmLayoutStudioPresenter >> drawPreview [
-	"Lay out the sample with the edited layout in a new builder, show it with the interactions chosen, and tell how long it took and what the drawing measures."
+	"Lay out the sample with the edited layout in a new builder, show it with the interactions chosen, moving there from the drawing on show when animated, and tell how long it took and what the drawing measures."
 
-	| milliseconds |
+	| milliseconds previous |
+	previous := previewBuilder ifNotNil: [ previewBuilder result ].
 	previewBuilder := (LmBlocGraphBuilder on: sampleGraph)
 		                  highlightsOnHover: highlightCheckBox state;
 		                  arrowheads: arrowheadsCheckBox state;
 		                  draggableNodes: true;
 		                  yourself.
 	milliseconds := Time millisecondsToRun: [ previewElement := self elementOf: previewBuilder ].
+	(previous isNotNil and: [ self transitionDuration isNotNil ]) ifTrue: [
+		previewBuilder animateFrom: previous duration: self transitionDuration ].
 	previewPresenter blocElement: (self fittingElementOn: previewElement).
 	self showTime: milliseconds taken: 'Drawn'
 ]
@@ -323,6 +329,11 @@ LmLayoutStudioPresenter >> initializeDrawingOptions [
 	arrowheadsCheckBox := self newCheckBox.
 	arrowheadsCheckBox
 		label: 'Arrowheads';
+		state: true.
+	animateCheckBox := self newCheckBox.
+	animateCheckBox
+		label: 'Animate';
+		help: 'Move the nodes and edges from the drawing on show to the new one, instead of drawing the new one at once.';
 		state: true.
 	relayoutButton := self newButton.
 	relayoutButton
@@ -497,7 +508,9 @@ LmLayoutStudioPresenter >> relayoutPreview [
 
 	| milliseconds |
 	editedLayout reseed.
-	previewBuilder previousResult: nil.
+	previewBuilder
+		previousResult: nil;
+		transitionDuration: self transitionDuration.
 	milliseconds := Time millisecondsToRun: [ previewBuilder relayout ].
 	self showTime: milliseconds taken: 'Laid out again'
 ]
@@ -598,4 +611,13 @@ LmLayoutStudioPresenter >> showTime: milliseconds taken: aString [
 		 aString.
 		 milliseconds.
 		 previewBuilder result metrics summary })
+]
+
+{ #category : 'private' }
+LmLayoutStudioPresenter >> transitionDuration [
+	"Answer how long the drawing takes to move to a new layout: nil when not animated."
+
+	^ animateCheckBox state
+		  ifTrue: [ 400 milliSeconds ]
+		  ifFalse: [ nil ]
 ]

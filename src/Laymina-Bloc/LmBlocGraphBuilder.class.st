@@ -70,7 +70,8 @@ Class {
 		'labelElements',
 		'previousResult',
 		'draggableNodes',
-		'offsets'
+		'offsets',
+		'transitionDuration'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1386,6 +1387,22 @@ LmBlocGraphBuilder class >> panelOf: aBuilder titled: aString extent: aPoint [
 	^ panel
 ]
 
+{ #category : 'animating' }
+LmBlocGraphBuilder >> animateFrom: aResult duration: aDuration [
+	"Show my result at once as it was in aResult, then move my elements to my result over aDuration, slow at both ends (LmResultTransition from aResult to my result). Nodes and edges only in aResult have no element here: they are not shown."
+
+	| transition |
+	transition := LmResultTransition from: aResult to: result.
+	self showTransition: transition at: 0.
+	container addAnimation: (BlNumberTransition new
+		 from: 0;
+		 to: 1;
+		 duration: aDuration;
+		 onStepDo: [ :t | self showTransition: transition at: (self ease: t) ];
+		 onFinishedDo: [ self showTransition: transition at: 1 ];
+		 yourself)
+]
+
 { #category : 'accessing' }
 LmBlocGraphBuilder >> arrowheadElementFor: anEdge [
 
@@ -1580,6 +1597,13 @@ LmBlocGraphBuilder >> draggableNodes: aBoolean [
 	"Let a user drag a node element alone, its edges following as straight lines (not by default: a drag then goes to the parent, which may pan). It applies to the elements built afterwards; laying out again puts the nodes back where the layout says."
 
 	draggableNodes := aBoolean
+]
+
+{ #category : 'animating' }
+LmBlocGraphBuilder >> ease: t [
+	"Answer t eased in and out (smoothstep): slow at the start and the end of a transition."
+
+	^ t * t * (3 - (2 * t))
 ]
 
 { #category : 'accessing' }
@@ -1878,8 +1902,10 @@ LmBlocGraphBuilder >> previousResult: anLmLayoutResult [
 
 { #category : 'building' }
 LmBlocGraphBuilder >> relayout [
-	"Measure the leaf elements and the edge labels again, lay the graph out (from the previous result, if given) and move the elements, forgetting the nodes a user dragged; the element of an edge the result does not show is taken out, with its label. Nothing is animated; positions show after the next Bloc layout pass."
+	"Measure the leaf elements and the edge labels again, lay the graph out (from the previous result, if given) and move the elements, forgetting the nodes a user dragged; the element of an edge the result does not show is taken out, with its label. With a transition duration, the elements then move there from the previous result, or from my last one; positions show after the next Bloc layout pass."
 
+	| last |
+	last := result.
 	graph nodes do: [ :each | each isLeaf ifTrue: [ each extent: (self measure: (nodeElements at: each)) ] ].
 	labelElements keysAndValuesDo: [ :edge :label | edge labelExtent: (self measure: label) ].
 	result := graph computeLayoutFrom: previousResult.
@@ -1891,7 +1917,9 @@ LmBlocGraphBuilder >> relayout [
 			ifTrue: [ self place: (edgeElements at: each) along: (result routeOf: each) ]
 			ifFalse: [
 				(edgeElements at: each) removeFromParent.
-				labelElements at: each ifPresent: [ :label | label removeFromParent ] ] ]
+				labelElements at: each ifPresent: [ :label | label removeFromParent ] ] ].
+	transitionDuration ifNotNil: [
+		(previousResult ifNil: [ last ]) ifNotNil: [ :from | self animateFrom: from duration: transitionDuration ] ]
 ]
 
 { #category : 'highlighting' }
@@ -1921,4 +1949,41 @@ LmBlocGraphBuilder >> setGraph: aGraph [
 	graph := aGraph.
 	nodeShape := [ :model | self nodeElementLabeled: model asString extent: (graph nodeFor: model) extent ].
 	compoundShape := [ :model | self compoundElementLabeled: model asString ]
+]
+
+{ #category : 'animating' }
+LmBlocGraphBuilder >> showTransition: aTransition at: t [
+	"Move the elements of my graph where aTransition puts them at t (LmResultTransition): nodes by their bounds and opacity, edges along their points, my container to its extent. aTransition ends at my result; a node or an edge it holds only in its first result has no element here and is not shown."
+
+	container extent: (aTransition extentAt: t).
+	graph nodes do: [ :each |
+		| element bounds |
+		element := nodeElements at: each.
+		bounds := aTransition boundsOfModel: each model at: t.
+		element position: bounds origin.
+		(each isLeaf not or: [ (result boundsOf: each) extent ~= each extent ]) ifTrue: [ element extent: bounds extent ].
+		element opacity: (aTransition opacityOfModel: each model at: t) ].
+	aTransition edgePairs do: [ :pair |
+		pair second ifNotNil: [ :edge |
+			edgeElements at: edge ifPresent: [ :element |
+				| route origin |
+				route := result routeOf: edge.
+				origin := route container isGraph
+					          ifTrue: [ 0 @ 0 ]
+					          ifFalse: [ (aTransition absoluteBoundsOfModel: route container model at: t) origin ].
+				self place: element along: (t = 1
+					 ifTrue: [ route ]
+					 ifFalse: [
+						 LmEdgeRoute
+							 edge: edge
+							 points: ((aTransition absolutePointsOf: pair at: t) collect: [ :each | each - origin ])
+							 container: route container ]).
+				element opacity: (aTransition opacityOf: pair at: t) ] ] ]
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> transitionDuration: aDuration [
+	"Animate each layout after the first, over aDuration: from the previous result given (previousResult:), or else from my own last result (relayout), to the new one (animateFrom:duration:). nil, the default, moves the elements at once."
+
+	transitionDuration := aDuration
 ]

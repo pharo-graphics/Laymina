@@ -489,6 +489,25 @@ LmBlocGraphBuilderTest >> testRelayoutKeepsOneArrowheadPerEdge [
 	self assert: (builder edgeElementFor: builder graph edges first) childrenCount equals: 1
 ]
 
+{ #category : 'tests - animating' }
+LmBlocGraphBuilderTest >> testRelayoutWithATransitionDurationAnimates [
+
+	| builder |
+	builder := self builderOnPath.
+	builder transitionDuration: 300 milliSeconds.
+	builder relayout.
+	self assert: (builder container taskQueue tasks anySatisfy: [ :each | each isKindOf: BlNumberTransition ])
+]
+
+{ #category : 'tests - animating' }
+LmBlocGraphBuilderTest >> testRelayoutWithoutATransitionDurationDoesNotAnimate [
+
+	| builder |
+	builder := self builderOnPath.
+	builder relayout.
+	self deny: (builder container taskQueue tasks anySatisfy: [ :each | each isKindOf: BlNumberTransition ])
+]
+
 { #category : 'tests - highlight' }
 LmBlocGraphBuilderTest >> testRemoveHighlightShowsEverything [
 
@@ -498,4 +517,31 @@ LmBlocGraphBuilderTest >> testRemoveHighlightShowsEverything [
 	builder removeHighlight.
 	self deny: (self isDimmed: (builder elementFor: #c)).
 	self deny: (self isDimmed: (self edgeElementOf: builder from: #b to: #c))
+]
+
+{ #category : 'tests - animating' }
+LmBlocGraphBuilderTest >> testShowTransitionMovesKeptNodesAndFadesInNewOnes [
+	"From a line a b c to the line c b a d: at 0 the elements are where the first result put them, d invisible; at 1 where the second result puts them."
+
+	| first builder transition |
+	first := self builderOnPath result.
+	builder := self builderWithBoxes.
+	builder nodes: #( #c #b #a #d ).
+	builder graph addEdgeFromModel: #a toModel: #b.
+	builder build.
+	transition := LmResultTransition from: first to: builder result.
+	builder showTransition: transition at: 0.
+	builder container forceLayout.
+	self assert: (builder elementFor: #a) position equals: (first boundsOfModel: #a) origin.
+	self assert: (builder elementFor: #d) opacity equals: 0.
+	builder showTransition: transition at: 0.5.
+	builder container forceLayout.
+	self
+		assert: (builder elementFor: #a) position
+		equals: (first boundsOfModel: #a) origin + (builder result boundsOfModel: #a) origin / 2.
+	builder showTransition: transition at: 1.
+	builder container forceLayout.
+	#( #a #b #c #d ) do: [ :each |
+		self assert: (builder elementFor: each) position equals: (builder result boundsOfModel: each) origin.
+		self assert: (builder elementFor: each) opacity equals: 1 ]
 ]
