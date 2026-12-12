@@ -512,6 +512,20 @@ LmSugiyamaLayoutTest >> testDepthFirstCycleRemoverReversesTwoEdgesToBreakTwoCycl
 	self assert: (self reversedIn: mapping) size equals: 2
 ]
 
+{ #category : 'tests - wrapping' }
+LmSugiyamaLayoutTest >> testEdgeAcrossACutGoesAroundTheChunks [
+
+	| graph result points source target |
+	graph := LmSugiyamaLayout sampleLongPipelineWrapped graph.
+	result := graph computeLayout.
+	source := result absoluteBoundsOf: (graph nodeFor: #s6).
+	target := result absoluteBoundsOf: (graph nodeFor: #s7).
+	points := result absolutePointsOf: (graph edges detect: [ :each | each source model = #s6 ]).
+	self assert: (points detectMax: [ :each | each y ]) y > source bottom.
+	self assert: (points detectMin: [ :each | each y ]) y < target top.
+	self assert: points last y <= target top
+]
+
 { #category : 'tests - edge gap' }
 LmSugiyamaLayoutTest >> testEdgeGapIsTheNodeGapByDefault [
 
@@ -1073,6 +1087,47 @@ LmSugiyamaLayoutTest >> testWithLayersAsColumnsTheLoopGoesBelowItsNode [
 LmSugiyamaLayoutTest >> testWithoutGroupsTheChainZigzags [
 
 	self assert: (self xsOf: #( #a #b #c ) in: self zigzagGraph with: LmSugiyamaLayout new) asSet size > 1
+]
+
+{ #category : 'tests - wrapping' }
+LmSugiyamaLayoutTest >> testWrappingComesCloseToTheAspectRatio [
+
+	| result ratio |
+	result := LmSugiyamaLayout sampleLongPipelineWrapped graph computeLayout.
+	ratio := result extent x / result extent y.
+	self assert: (ratio / 1.33) ln abs < 0.3.
+	self assert: result metrics crossings equals: 0.
+	self assert: (LmLayoutMetrics new nodeCrossingsIn: result) equals: 0
+]
+
+{ #category : 'tests - wrapping' }
+LmSugiyamaLayoutTest >> testWrappingCutsWhereFewEdgesCross [
+	"The pipeline is cut between s6 and s7 and between s12 and s13, where one edge crosses, not through a check."
+
+	| graph result |
+	graph := LmSugiyamaLayout sampleLongPipelineWrapped graph.
+	result := graph computeLayout.
+	self assert: (result absoluteBoundsOf: (graph nodeFor: #s7)) top equals: (result absoluteBoundsOf: (graph nodeFor: #s1)) top.
+	self assert: (result absoluteBoundsOf: (graph nodeFor: #s13)) top equals: (result absoluteBoundsOf: (graph nodeFor: #s1)) top
+]
+
+{ #category : 'tests - wrapping' }
+LmSugiyamaLayoutTest >> testWrappingIsOffByDefault [
+
+	self assert: LmSugiyamaLayout new aspectRatio equals: 0.0.
+	self assert: LmSugiyamaLayout sampleLongPipeline graph computeLayout extent y > 900
+]
+
+{ #category : 'tests - wrapping' }
+LmSugiyamaLayoutTest >> testWrappingLeftRightWrapsIntoRows [
+
+	| graph result |
+	graph := LmSugiyamaLayout sampleLongPipeline graph.
+	graph layout
+		orientation: #leftRight;
+		aspectRatio: 1.33.
+	result := graph computeLayout.
+	self assert: (result extent x / result extent y / 1.33) ln abs < 0.4
 ]
 
 { #category : 'private' }

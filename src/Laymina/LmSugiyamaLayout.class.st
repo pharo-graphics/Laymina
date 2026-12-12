@@ -52,6 +52,7 @@ LmSugiyamaLayout exampleCompactLayers
 	- `layerGap` (40): space between two layers, along the edges.
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
+	- `aspectRatio` (0): width / height to come close to by wrapping a long and thin drawing into chunks of layers side by side (`LmLayerWrapping`, ELK's graph wrapping); 0 does not wrap.
 	- `modelOrder` (`#free`): `#given` keeps the nodes of each layer in the order of the graph (after `childrenSortBlock:`), `#previous` keeps the order they had in the result laid out from (`LmGraph>>computeLayoutFrom:`; ELK's model order and interactive mode); dummies stay free, and the order holds within each connected component. Also kept with `LmLayering>>keepInOrder:`.
 	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
 	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Once coordinates are assigned, `LmLayerFitting` moves the vertices of each layer into the width, keeping their order: the drawing keeps within it (Packages and Monticello at half, a third or a fifth of their width), long edges get bends. Limit: a node with many children cannot fit, since the edges passing through the layers below it take room too; a layer wider than the limit is packed and the drawing is as wide as it (the large graph sample at a third of its width stays at 2830 instead of 2045, ten times taller). `narrowestWidthOf:` answers the narrowest width I reach for a level (one layout at width 1), the upper bound matching `LmGraphProfile>>minimumLayerWidthGap:concentrating:`: see `LmSugiyamaLayout exampleWidthBounds`.
@@ -142,7 +143,8 @@ Class {
 		'loopSize',
 		'compactsLayers',
 		'concentrates',
-		'modelOrder'
+		'modelOrder',
+		'aspectRatio'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -501,6 +503,12 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		minimum: 0;
 		help:
 			'Width the drawing may not exceed (its height when layers are columns), for wide and flat graphs; 0 for no limit. When set, it replaces the layering phase, wraps the components with rows of layers, and moves the nodes of each layer into the width once placed (long edges get bends). Limit: a node with many children cannot fit, as its edges pass through every layer below it; a layer wider than the limit makes the drawing as wide.'.
+	(aBuilder number: #aspectRatio)
+		label: 'Aspect ratio';
+		default: 0.0;
+		minimum: 0;
+		help:
+			'Width / height to come close to by wrapping a long and thin drawing: its layers are cut into chunks put side by side, edges crossing a cut going around the chunks (ELK''s graph wrapping); 0 does not wrap. Not with clusters, compacted layers or a maximum layer width.'.
 	(aBuilder boolean: #clusters)
 		label: 'Clusters';
 		default: false;
@@ -579,6 +587,27 @@ LmSugiyamaLayout class >> phaseParametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmSugiyamaLayout class >> pipelineEdges [
+	"Answer the edges of a pipeline of 16 stages, s1 to s16, where every third stage also feeds a check that joins the pipeline two stages later."
+
+	^ Array streamContents: [ :stream |
+		  1 to: 15 do: [ :index |
+			  stream nextPut: {
+				  ('s' , index printString) asSymbol.
+				  ('s' , (index + 1) printString) asSymbol }.
+			  (index \\ 3 = 1 and: [ index + 2 <= 16 ]) ifTrue: [
+				  | check |
+				  check := ('check' , index printString) asSymbol.
+				  stream
+					  nextPut: {
+						  ('s' , index printString) asSymbol.
+						  check };
+					  nextPut: {
+						  check.
+						  ('s' , (index + 2) printString) asSymbol } ] ] ]
+]
+
+{ #category : 'samples' }
 LmSugiyamaLayout class >> sampleClassesLeftRight [
 
 	<layoutSample>
@@ -622,6 +651,30 @@ LmSugiyamaLayout class >> sampleLongEdge [
 		  edges: self tallNodeEdges;
 		  extents: #( #( #b 30 120 ) );
 		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleLongPipeline [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Long pipeline';
+		  description: 'Sixteen stages in a row with side checks: a long and thin drawing, one layer per stage.';
+		  edges: self pipelineEdges;
+		  graphParameters: { (#router -> LmPolylineRouter new) };
+		  yourself
+]
+
+{ #category : 'samples' }
+LmSugiyamaLayout class >> sampleLongPipelineWrapped [
+
+	<layoutSample>
+	^ self sampleLongPipeline
+		  name: 'Long pipeline, wrapped';
+		  description:
+			  'The same pipeline cut into chunks of layers put side by side, close to a 4:3 drawing; edges crossing a cut go around the chunks.';
+		  parameters: { (#aspectRatio -> 1.33) };
 		  yourself
 ]
 
@@ -743,6 +796,19 @@ LmSugiyamaLayout >> alignment: aSymbol [
 	"Have the Brandes-Koepf coordinates use one alignment (#upLeft, #upRight, #downLeft, #downRight, as dagre's align) instead of balancing the four (#balanced)."
 
 	alignment := aSymbol
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> aspectRatio [
+
+	^ aspectRatio ifNil: [ 0.0 ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> aspectRatio: aNumber [
+	"Width / height to come close to by wrapping a long and thin drawing: its layers are cut into chunks put side by side (LmLayerWrapping, ELK's graph wrapping); 0 (the default) does not wrap. Not with clusters, compacted layers or a maximum layer width."
+
+	aspectRatio := aNumber
 ]
 
 { #category : 'private' }
@@ -1363,21 +1429,30 @@ LmSugiyamaLayout >> placeComponent: aLevel clusters: aClusteredLevel [
 
 { #category : 'private' }
 LmSugiyamaLayout >> placementOf: aLevel centers: aDictionary layering: aLayering mapping: aMapping [
-	"Answer the placement of aLevel from the centers of the vertices of aLayering, oriented: its nodes, and the bends of its edges (aMapping answers the connection laid out for each edge). An edge crosses each layer it passes through straight, across the layer, along the band its nodes take (see bendsOf:through:in:centers:bands:), as dot does: it only runs aslant in the gaps between layers, never over the nodes of a layer."
+	"Answer the placement of aLevel from the centers of the vertices of aLayering, oriented: its nodes, and the bends of its edges (aMapping answers the connection laid out for each edge). An edge crosses each layer it passes through straight, across the layer, along the band its nodes take (see bendsOf:through:in:centers:bands:), as dot does: it only runs aslant in the gaps between layers, never over the nodes of a layer. When I wrap the drawing (aspectRatio), nodes and bends move with their chunk and an edge crossing a cut gets a detour around the chunks (LmLayerWrapping)."
 
-	| placement bands |
+	| placement bands wrapping |
 	placement := LmPlacement on: aLevel.
-	aLevel nodes do: [ :each | placement centerAt: each put: (self orient: (aDictionary at: each)) ].
+	wrapping := self wrappingOf: aLayering centers: aDictionary.
+	aLevel nodes do: [ :each |
+		| center |
+		center := aDictionary at: each.
+		wrapping ifNotNil: [ center := wrapping transform: center ].
+		placement centerAt: each put: (self orient: center) ].
 	bands := self layerBandsOf: aLevel centers: aDictionary.
 	aLevel edges do: [ :each |
 		each isLoop ifFalse: [
 			| points |
-			points := (self
-				           bendsOf: each
-				           through: ((self bendsOf: each in: aLayering mapping: aMapping) collect: [ :vertex | aDictionary at: vertex ])
-				           in: aLevel
-				           centers: aDictionary
-				           bands: bands) collect: [ :point | self orient: point ].
+			points := self
+				          bendsOf: each
+				          through: ((self bendsOf: each in: aLayering mapping: aMapping) collect: [ :vertex | aDictionary at: vertex ])
+				          in: aLevel
+				          centers: aDictionary
+				          bands: bands.
+			wrapping ifNotNil: [
+				points := (wrapping transformRoute: { (aDictionary at: each source) } , points , { (aDictionary at: each target) })
+					          allButFirst allButLast ].
+			points := points collect: [ :point | self orient: point ].
 			points ifNotEmpty: [ placement waypointsAt: each put: points ] ] ].
 	^ placement
 ]
@@ -1420,4 +1495,23 @@ LmSugiyamaLayout >> takesPartInClusters [
 	"I lay out the nested containers using me as clusters of the container above them."
 
 	^ clusters
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> wrappingOf: aLayering centers: aDictionary [
+	"Answer the wrapping of the drawing of aLayering (LmLayerWrapping, run), or nil when I do not wrap. The wrapping works in the top-down frame, where width and height are swapped when layers are columns, so it aims at the inverse ratio then."
+
+	| ratio |
+	(self aspectRatio > 0 and: [ clusters ~~ true and: [ compactsLayers ~~ true and: [ maximumLayerWidth <= 0 ] ] ]) ifFalse: [
+		^ nil ].
+	ratio := self isVertical
+		         ifTrue: [ self aspectRatio ]
+		         ifFalse: [ 1 / self aspectRatio ].
+	^ (LmLayerWrapping
+		   layering: aLayering
+		   centers: aDictionary
+		   aspectRatio: ratio
+		   gap: layerGap)
+		  run;
+		  yourself
 ]
