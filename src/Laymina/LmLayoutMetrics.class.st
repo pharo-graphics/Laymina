@@ -288,13 +288,17 @@ LmLayoutMetrics >> segmentsOf: aCollectionOfRoutes [
 
 { #category : 'initialization' }
 LmLayoutMetrics >> setResult: aResult [
+	"Crossings and length are measured on the drawn routes (curves flattened), bends on the route points (a curve has no corners)."
 
-	| routes |
+	| routes drawn |
 	routes := OrderedCollection new.
-	aResult routesDo: [ :each | routes add: (self pointsOf: each in: aResult) ].
-	edgeLength := routes inject: 0 into: [ :sum :each | sum + (self lengthOf: each) ].
+	drawn := OrderedCollection new.
+	aResult routesDo: [ :each |
+		routes add: (self pointsOf: each in: aResult).
+		drawn add: (self drawnPointsOf: each in: aResult) ].
+	edgeLength := drawn inject: 0 into: [ :sum :each | sum + (self lengthOf: each) ].
 	bends := routes inject: 0 into: [ :sum :each | sum + (self bendsOf: each) ].
-	crossings := self crossingsOf: routes.
+	crossings := self crossingsOf: drawn.
 	area := aResult extent x * aResult extent y
 ]
 

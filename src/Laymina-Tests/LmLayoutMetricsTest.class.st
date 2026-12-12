@@ -111,6 +111,21 @@ LmLayoutMetricsTest >> testCrossingsAtDifferentPointsCountEach [
 ]
 
 { #category : 'tests' }
+LmLayoutMetricsTest >> testCurvedRoutesAreMeasuredOnTheirDrawing [
+	"Crossings of curved routes are counted on the drawn curves, which bulge between their points, not on the polyline through those points."
+
+	| graph result drawn |
+	graph := LmSugiyamaLayout samplePackages graph.
+	graph router: LmSplineRouter new.
+	result := graph computeLayout.
+	drawn := graph edges collect: [ :each |
+		         | route |
+		         route := result routeOf: each.
+		         route drawnPoints collect: [ :point | point + (result originOf: route container) ] ].
+	self assert: result metrics crossings equals: (LmLayoutMetrics new crossingsOf: drawn)
+]
+
+{ #category : 'tests' }
 LmLayoutMetricsTest >> testDistantRoutesDoNotCross [
 
 	self
