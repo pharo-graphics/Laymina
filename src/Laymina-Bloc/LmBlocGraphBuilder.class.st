@@ -313,6 +313,14 @@ LmBlocGraphBuilder class >> exampleOval [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> examplePartition [
+	"Partition (icicle) layout: the Collection hierarchy, depth going right, each class as tall as its number of methods and those of its subclasses."
+
+	<example>
+	^ self open: self instancePartition titled: 'Laymina: partition (icicle)'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleRadialTree [
 	"Radial tree layout: a small class hierarchy, its root at the center."
 
@@ -911,6 +919,22 @@ LmBlocGraphBuilder class >> instanceOval [
 	^ self instanceForce
 		  layout: LmOvalLayout new;
 		  yourself
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instancePartition [
+	"A builder with a partition (icicle) layout: the Collection hierarchy of the image, one band per depth, each class with a width proportional to its number of methods (subclasses included)."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmPartitionLayout new
+		 extent: 1400 @ 700;
+		 direction: #leftRight;
+		 weight: [ :aClass | aClass methods size max: 1 ];
+		 yourself).
+	builder nodes: { Collection } children: [ :each | each subclasses asArray sorted: [ :a :b | a name <= b name ] ].
+	^ builder
 ]
 
 { #category : 'instances' }
@@ -2135,11 +2159,17 @@ LmBlocGraphBuilder >> showGraph: aGraph [
 
 { #category : 'showing' }
 LmBlocGraphBuilder >> showOnlyIn: aRectangle [
-	"Show only the elements of the nodes and edges that touch aRectangle, in the coordinates of my container: a node found by the spatial index of my result, an edge whose route (its control points) has bounds touching aRectangle; hide the others, so they are not drawn. Does nothing while elements are not where my result puts them (see showsResult)."
+	"Show only the elements of the nodes and edges that touch aRectangle, in the coordinates of my container: a node found by the spatial index of my result, with the nodes holding it (hiding an element hides its children, and a child may lie outside its parent, as in a partition), an edge whose route (its control points) has bounds touching aRectangle; hide the others, so they are not drawn. Does nothing while elements are not where my result puts them (see showsResult)."
 
 	| shown |
 	(result isNil or: [ self showsResult not ]) ifTrue: [ ^ self showAll ].
-	shown := (result nodesIn: aRectangle) asIdentitySet.
+	shown := IdentitySet new.
+	(result nodesIn: aRectangle) do: [ :each |
+		| node |
+		node := each.
+		[ node isNotNil and: [ (nodeElements includesKey: node) and: [ (shown includes: node) not ] ] ] whileTrue: [
+			shown add: node.
+			node := node parent ] ].
 	nodeElements keysAndValuesDo: [ :node :element | self show: element if: (shown includes: node) ].
 	graph edges do: [ :each |
 		(result showsEdge: each) ifTrue: [

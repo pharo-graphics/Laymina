@@ -85,6 +85,22 @@ LmGraphElementTest >> testShowOnlyInHidesTheNodesOutsideTheArea [
 ]
 
 { #category : 'tests' }
+LmGraphElementTest >> testShowOnlyInKeepsTheParentsOfShownNodes [
+	"In a partition a child lies outside its parent; hiding the parent element would hide the child too."
+
+	| partition graphElement node |
+	partition := LmBlocGraphBuilder instancePartition.
+	graphElement := partition build.
+	graphElement forceLayout.
+	node := (partition graph nodes first children flatCollect: [ :each | each children ]) detectMax: [ :each |
+		        (partition result absoluteBoundsOf: each) area ].
+	graphElement showOnlyIn: ((partition result absoluteBoundsOf: node) insetBy: 1).
+	self assert: (partition nodeElementFor: node) isVisible.
+	self assert: (partition nodeElementFor: node parent) isVisible.
+	self assert: (partition nodeElementFor: node parent parent) isVisible
+]
+
+{ #category : 'tests' }
 LmGraphElementTest >> testZoomPanShowsOnlyItsVisibleAreaAndAllWhenFitted [
 
 	| view |
