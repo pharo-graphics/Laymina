@@ -50,10 +50,11 @@ LmSplineRouter >> axisFrom: aStart to: anEnd in: aResult [
 
 { #category : 'private' }
 LmSplineRouter >> bezierThrough: aPolyline in: aResult [
-	"Answer the control points of a smooth curve through the points of aPolyline: between two consecutive points, a cubic Bezier curve leaving and reaching them along the layer direction of the layout (see axisFrom:to:in:), so the curve stays in the box of that polyline segment, crosses the layers as the polyline does and does not swing toward the neighbors of the bends. A straight segment stays two points."
+	"Answer the control points of a smooth curve through the points of aPolyline: between two consecutive points, a cubic Bezier curve leaving and reaching them along the layer direction of the layout (see axisFrom:to:in:), so the curve stays in the box of that polyline segment, crosses the layers as the polyline does and does not swing toward the neighbors of the bends. In a layered layout a single segment is curved too: S-curves across the same layer gap cross each other where their straight segments do, a straight segment would cross the bulge of its curved neighbors. Elsewhere a single segment stays two points."
 
 	| curve |
-	aPolyline size < 3 ifTrue: [ ^ aPolyline ].
+	aPolyline size < 2 ifTrue: [ ^ aPolyline ].
+	(aPolyline size = 2 and: [ (self isLayered: aResult) not ]) ifTrue: [ ^ aPolyline ].
 	curve := OrderedCollection with: aPolyline first.
 	aPolyline overlappingPairsDo: [ :start :end |
 		| half |
@@ -77,6 +78,13 @@ LmSplineRouter >> drawsCurves [
 	^ true
 ]
 
+{ #category : 'private' }
+LmSplineRouter >> isLayered: aResult [
+	"Answer whether the layout of aResult places nodes in layers, so curves leave and reach their ends across the layers."
+
+	^ aResult graph layout layerAxis isNotNil
+]
+
 { #category : 'routing' }
 LmSplineRouter >> pointsOf: anEdge in: aResult [
 	"Answer the control points of a smooth curve through the points of the polyline route of anEdge (see bezierThrough:in:)."
@@ -86,8 +94,17 @@ LmSplineRouter >> pointsOf: anEdge in: aResult [
 
 { #category : 'private' }
 LmSplineRouter >> pointsOf: anEdge offset: aVector in: aResult [
-	"Answer the control points of a smooth curve through the route of anEdge in a bundle of parallel edges, moved sideways by aVector. An edge not moved is routed alone (pointsOf:in:), already as a curve."
+	"Answer the control points of a smooth curve through the route of anEdge in a bundle of parallel edges, moved sideways by aVector. An edge not moved is routed alone (pointsOf:in:), already as a curve. In a layered layout, an edge whose own route is one curve stays one curve across the layer gap, its control points moved so that it goes through the middle of the moved route: broken at that middle point, its two halves would cross the curves of the neighboring edges."
 
+	| moved alone shift |
 	aVector isZero ifTrue: [ ^ self pointsOf: anEdge in: aResult ].
-	^ self bezierThrough: (super pointsOf: anEdge offset: aVector in: aResult) in: aResult
+	moved := super pointsOf: anEdge offset: aVector in: aResult.
+	alone := self pointsOf: anEdge in: aResult.
+	((self isLayered: aResult) and: [ moved size = 3 and: [ alone size = 4 ] ]) ifFalse: [ ^ self bezierThrough: moved in: aResult ].
+	shift := moved second - (moved first + moved last / 2) * 4 / 3.
+	^ {
+		  moved first.
+		  (alone second + shift).
+		  (alone third + shift).
+		  moved last }
 ]

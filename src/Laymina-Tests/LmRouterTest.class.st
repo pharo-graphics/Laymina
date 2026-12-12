@@ -576,6 +576,7 @@ LmRouterTest >> testSideLoopsGoAroundTheRightSideAndGrow [
 
 { #category : 'tests - spline' }
 LmRouterTest >> testSplineCurvesLeaveTheirPointsAcrossTheLayers [
+	"Each curve leaves and reaches its ends across the layers: its handles are vertical, or, for an edge moved aside in a bundle, both leaned sideways by the same amount (the curve moved as a whole)."
 
 	| graph result |
 	graph := LmSugiyamaLayout samplePackages graph.
@@ -583,8 +584,7 @@ LmRouterTest >> testSplineCurvesLeaveTheirPointsAcrossTheLayers [
 	result := graph computeLayout.
 	graph edges do: [ :each |
 		(result routeOf: each) curves do: [ :curve |
-			self assert: curve second x equals: curve first x.
-			self assert: curve third x equals: curve fourth x ] ]
+			self assert: (curve second x - curve first x closeTo: curve third x - curve fourth x) ] ]
 ]
 
 { #category : 'tests - spline' }
@@ -621,7 +621,7 @@ LmRouterTest >> testSplineParallelEdgesAreDrawn [
 
 { #category : 'tests - spline' }
 LmRouterTest >> testSplineRoutesAreOneCurvePerPolylineSegment [
-	"Each spline route is the polyline route of its edge made smooth once: one cubic curve per segment, for edges alone and in bundles."
+	"Each spline route is the polyline route of its edge made smooth once: one cubic curve per segment, for edges alone and in bundles; an edge moved aside in a bundle across one layer gap stays one curve."
 
 	| graph polylines result |
 	graph := LmSugiyamaLayout sampleStateMachine graph.
@@ -631,7 +631,24 @@ LmRouterTest >> testSplineRoutesAreOneCurvePerPolylineSegment [
 	graph router: LmSplineRouter new.
 	result := graph computeLayout.
 	polylines do: [ :each |
-		each value > 2 ifTrue: [ self assert: (result routeOf: each key) points size equals: each value - 1 * 3 + 1 ] ]
+		| size |
+		size := (result routeOf: each key) points size.
+		each value > 2 ifTrue: [ self assert: (size = (each value - 1 * 3 + 1) or: [ size = 4 ]) ] ]
+]
+
+{ #category : 'tests - spline' }
+LmRouterTest >> testSplineRoutesOfLayeredLayoutsCrossNoMoreThanPolylines [
+	"Curves of a layered layout cross where their polylines do (J7): S-curves across the same layer gap only cross where their straight segments do, so single segments are curved too and edges moved aside in a bundle stay one curve."
+
+	| crossings |
+	crossings := {
+		             LmPolylineRouter.
+		             LmSplineRouter } collect: [ :each |
+			             | graph |
+			             graph := LmSugiyamaLayout sampleWideTree graph.
+			             graph router: each new.
+			             graph computeLayout metrics crossings ].
+	self assert: crossings last equals: crossings first
 ]
 
 { #category : 'tests' }
