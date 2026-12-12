@@ -8,7 +8,7 @@ Metacello new
 	load
 ```
 
-Groups: `Core` (package `Laymina`, no dependency beyond the kernel), `BlocAdapter` (`Laymina-Bloc`, needs Bloc v3.1.0), `Tests`, and `default` (all of them).
+Groups: `Core` (package `Laymina`, needs only Containers-RTree v1.0.0, for the spatial index of a layout result), `BlocAdapter` (`Laymina-Bloc`, needs Bloc v3.1.1), `Tests`, and `default` (all of them).
 
 ## Design Rationale
 
@@ -23,13 +23,14 @@ Class {
 
 { #category : 'baselines' }
 BaselineOfLaymina >> baseline: spec [
-	"The Bloc adapter group cannot be called Bloc: Metacello mixes it up with the Bloc dependency. The studio uses Spec2, which comes with Pharo, so no Spec project is declared. The Bloc adapter requires the advisor for its automatic layout example."
+	"The Bloc adapter group cannot be called Bloc: Metacello mixes it up with the Bloc dependency. The studio uses Spec2, which comes with Pharo, so no Spec project is declared. The Bloc adapter requires the advisor for its automatic layout example. The core needs Containers-RTree for the spatial index of a layout result."
 
 	<baseline>
 	spec for: #common do: [
 		self bloc: spec.
+		self containersRTree: spec.
 		spec
-			package: 'Laymina';
+			package: 'Laymina' with: [ spec requires: #( 'ContainersRTree' ) ];
 			package: 'Laymina-Tests' with: [ spec requires: #( 'Laymina' ) ];
 			package: 'Laymina-Advisor' with: [ spec requires: #( 'Laymina' ) ];
 			package: 'Laymina-Advisor-Tests' with: [ spec requires: #( 'Laymina-Advisor' ) ];
@@ -50,4 +51,13 @@ BaselineOfLaymina >> baseline: spec [
 BaselineOfLaymina >> bloc: spec [
 
 	spec baseline: 'Bloc' with: [ spec repository: 'github://pharo-graphics/Bloc:v3.1.1/src' ]
+]
+
+{ #category : 'baselines' }
+BaselineOfLaymina >> containersRTree: spec [
+
+	spec baseline: 'ContainersRTree' with: [
+		spec
+			repository: 'github://pharo-containers/Containers-RTree:v1.0.0/src';
+			loads: #( 'Containers-RTree' ) ]
 ]

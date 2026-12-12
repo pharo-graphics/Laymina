@@ -38,7 +38,8 @@ Class {
 		'routes',
 		'extent',
 		'waypoints',
-		'tilings'
+		'tilings',
+		'nodeIndex'
 	],
 	#category : 'Laymina-Result',
 	#package : 'Laymina',
@@ -121,6 +122,19 @@ LmLayoutResult >> boundsOfModel: aModel [
 	^ self boundsOf: (graph nodeFor: aModel)
 ]
 
+{ #category : 'private' }
+LmLayoutResult >> depthOf: aNode [
+	"Answer how many nodes hold aNode: 0 for a node of the graph itself."
+
+	| depth parent |
+	depth := 0.
+	parent := aNode parent.
+	[ relativeBounds includesKey: parent ] whileTrue: [
+		depth := depth + 1.
+		parent := parent parent ].
+	^ depth
+]
+
 { #category : 'stability' }
 LmLayoutResult >> displacementFrom: aResult [
 	"Answer the mean distance between the centers of the nodes kept since aResult, there and here, in absolute coordinates; 0 when no node is kept. Measures how stable a layout from aResult is."
@@ -185,6 +199,39 @@ LmLayoutResult >> metrics [
 	^ LmLayoutMetrics of: self
 ]
 
+{ #category : 'searching' }
+LmLayoutResult >> nodeAt: aPoint ifNone: aBlock [
+	"Answer the innermost node whose absolute bounds hold aPoint (in the coordinates of the graph), or the value of aBlock when there is none."
+
+	^ self nodeIndex valueAtPoint: aPoint ifNone: aBlock
+]
+
+{ #category : 'private' }
+LmLayoutResult >> nodeIndex [
+	"Answer an R-tree of my nodes at their absolute bounds, built on first use and dropped when a node moves (setBounds:of:). Nodes are added outer ones first, so a nested node is on top of its parent."
+
+	^ nodeIndex ifNil: [
+		  | index |
+		  index := CTRTree new.
+		  (relativeBounds keys asArray sort: [ :a :b | (self depthOf: a) <= (self depthOf: b) ]) do: [ :each |
+			  index add: each bounds: (self absoluteBoundsOf: each) ].
+		  nodeIndex := index ]
+]
+
+{ #category : 'searching' }
+LmLayoutResult >> nodesAt: aPoint [
+	"Answer the nodes whose absolute bounds hold aPoint (in the coordinates of the graph), borders included, outer nodes first: the last one is the innermost, the one a click on aPoint is meant for."
+
+	^ self nodeIndex valuesAtPoint: aPoint
+]
+
+{ #category : 'searching' }
+LmLayoutResult >> nodesIn: aRectangle [
+	"Answer the nodes whose absolute bounds share at least a point with aRectangle (in the coordinates of the graph), outer nodes first: the nodes to show when aRectangle is the visible area."
+
+	^ self nodeIndex valuesIn: aRectangle
+]
+
 { #category : 'stability' }
 LmLayoutResult >> orderChangesFrom: aResult [
 	"Answer how many pairs of nodes kept since aResult and sharing a parent changed their left-right or top-down order (centers more than 1 apart counting as an order). Measures how stable a layout from aResult is."
@@ -230,6 +277,7 @@ LmLayoutResult >> routesDo: aBlock [
 { #category : 'private - filling' }
 LmLayoutResult >> setBounds: aRectangle of: aNode [
 
+	nodeIndex := nil.
 	relativeBounds at: aNode put: aRectangle
 ]
 

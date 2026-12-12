@@ -79,7 +79,8 @@ LmZoomPanElement >> applyTransformation [
 			builder
 				topLeftOrigin;
 				scaleBy: scale;
-				translateBy: offset ] ]
+				translateBy: offset ].
+		self showVisibleContent ]
 ]
 
 { #category : 'private' }
@@ -278,12 +279,29 @@ LmZoomPanElement >> scrollStep [
 	^ 20
 ]
 
+{ #category : 'private' }
+LmZoomPanElement >> showVisibleContent [
+	"Let a graph content (LmGraphElement) draw only the nodes and edges in my visible area; all of them while I fit it, since it is then shown whole."
+
+	(contentElement respondsTo: #showOnlyIn:) ifFalse: [ ^ self ].
+	isFitted
+		ifTrue: [ contentElement showAll ]
+		ifFalse: [ contentElement showOnlyIn: self visibleArea ]
+]
+
 { #category : 'event handling' }
 LmZoomPanElement >> startDragWith: aDragStartEvent [
 	"Remember where the drag started and where my content was, so that the drag pans it."
 
 	aDragStartEvent consume.
 	dragStart := (self globalPointToLocal: aDragStartEvent position) -> offset
+]
+
+{ #category : 'accessing' }
+LmZoomPanElement >> visibleArea [
+	"Answer the part of my content I show, in the coordinates of my content."
+
+	^ 0 @ 0 - offset / scale extent: self extent / scale
 ]
 
 { #category : 'private' }

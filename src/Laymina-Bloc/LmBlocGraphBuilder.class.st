@@ -1472,10 +1472,11 @@ LmBlocGraphBuilder >> borderOf: aRectangle toward: aPoint [
 
 { #category : 'building' }
 LmBlocGraphBuilder >> build [
-	"Create the elements of the nodes and edges, lay them out and answer the element holding them."
+	"Create the elements of the nodes and edges, lay them out and answer the element holding them (an LmGraphElement, which picks nodes through the spatial index of my result)."
 
-	container := BlElement new.
+	container := LmGraphElement new.
 	container
+		builder: self;
 		layout: BlBasicLayout new;
 		clipChildren: false.
 	self createElementsIn: graph parentElement: container.
@@ -1672,6 +1673,15 @@ LmBlocGraphBuilder >> edgeElementFor: anEdge [
 	^ edgeElements at: anEdge
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> edgeElementsOf: anEdge do: aBlock [
+	"Evaluate aBlock with the element of anEdge, its label and its arrowhead, those it has."
+
+	edgeElements at: anEdge ifPresent: aBlock.
+	labelElements at: anEdge ifPresent: aBlock.
+	arrowheadElements at: anEdge ifPresent: aBlock
+]
+
 { #category : 'accessing' }
 LmBlocGraphBuilder >> edgeLabel: aBlock [
 	"Label each edge with the string aBlock answers for it (an LmEdge), none when it answers nil. The label is measured and given to the edge (LmEdge>>labelExtent:), so a layered layout keeps room for it, and drawn at the middle of the route."
@@ -1848,6 +1858,27 @@ LmBlocGraphBuilder >> movedRouteOf: anEdge [
 			  ((self borderOf: source toward: target center) - origin).
 			  ((self borderOf: target toward: source center) - origin) }
 		  container: route container
+]
+
+{ #category : 'picking' }
+LmBlocGraphBuilder >> nodeAt: aPoint ifNone: aBlock [
+	"Answer the innermost node whose element is at aPoint, in the coordinates of my container, or the value of aBlock. While the elements are where my result puts them, the spatial index of the result answers; once a node was dragged alone or during a transition, the node elements are searched instead."
+
+	| found global |
+	result ifNil: [ ^ aBlock value ].
+	self showsResult ifTrue: [ ^ result nodeAt: aPoint ifNone: aBlock ].
+	found := nil.
+	global := container localPointToGlobal: aPoint.
+	nodeElements keysAndValuesDo: [ :node :element |
+		(element isVisible and: [ (0 @ 0 extent: element extent) containsPoint: (element globalPointToLocal: global) ]) ifTrue: [
+			(found isNil or: [ self is: node at: found ]) ifTrue: [ found := node ] ] ].
+	^ found ifNil: [ aBlock value ]
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> nodeElementFor: aNode [
+
+	^ nodeElements at: aNode
 ]
 
 { #category : 'shapes' }
@@ -2036,6 +2067,22 @@ LmBlocGraphBuilder >> setGraph: aGraph [
 	compoundShape := [ :model | self compoundElementLabeled: model asString ]
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> show: anElement if: aBoolean [
+
+	anElement visibility: (aBoolean
+		 ifTrue: [ BlVisibility visible ]
+		 ifFalse: [ BlVisibility hidden ])
+]
+
+{ #category : 'showing' }
+LmBlocGraphBuilder >> showAll [
+	"Show the elements of all my nodes and edges."
+
+	nodeElements do: [ :each | self show: each if: true ].
+	graph edges do: [ :each | self edgeElementsOf: each do: [ :element | self show: element if: true ] ]
+]
+
 { #category : 'animating' }
 LmBlocGraphBuilder >> showGhostsOf: aTransition at: t [
 	"Place the elements of the nodes and edges aTransition holds only in its first result where it puts them at t, in the coordinates of the graph, fading."
@@ -2086,6 +2133,21 @@ LmBlocGraphBuilder >> showGraph: aGraph [
 	self relayout
 ]
 
+{ #category : 'showing' }
+LmBlocGraphBuilder >> showOnlyIn: aRectangle [
+	"Show only the elements of the nodes and edges that touch aRectangle, in the coordinates of my container: a node found by the spatial index of my result, an edge whose route (its control points) has bounds touching aRectangle; hide the others, so they are not drawn. Does nothing while elements are not where my result puts them (see showsResult)."
+
+	| shown |
+	(result isNil or: [ self showsResult not ]) ifTrue: [ ^ self showAll ].
+	shown := (result nodesIn: aRectangle) asIdentitySet.
+	nodeElements keysAndValuesDo: [ :node :element | self show: element if: (shown includes: node) ].
+	graph edges do: [ :each |
+		(result showsEdge: each) ifTrue: [
+			| visible |
+			visible := (Rectangle encompassing: (result absolutePointsOf: each)) intersects: aRectangle.
+			self edgeElementsOf: each do: [ :element | self show: element if: visible ] ] ]
+]
+
 { #category : 'animating' }
 LmBlocGraphBuilder >> showTransition: aTransition at: t [
 	"Move the elements of my graph where aTransition puts them at t (LmResultTransition): nodes by their bounds and opacity, edges along their points, my container to its extent. aTransition ends at my result; a node or an edge it holds only in its first result is shown by the element addGhostsFor: gave it, if any."
@@ -2115,6 +2177,13 @@ LmBlocGraphBuilder >> showTransition: aTransition at: t [
 							 points: ((aTransition absolutePointsOf: pair at: t) collect: [ :each | each - origin ])
 							 container: route container ]).
 				element opacity: (aTransition opacityOf: pair at: t) ] ] ]
+]
+
+{ #category : 'picking' }
+LmBlocGraphBuilder >> showsResult [
+	"Answer whether my elements are where my result puts them: no node dragged alone, no transition playing."
+
+	^ offsets isEmptyOrNil and: [ transitionAnimation isNil or: [ transitionAnimation isRunning not ] ]
 ]
 
 { #category : 'animating' }
