@@ -160,6 +160,24 @@ LmRouter >> clip: aRectangle toward: aPoint [
 	^ self clip: aRectangle from: aRectangle floatCenter toward: aPoint
 ]
 
+{ #category : 'private' }
+LmRouter >> clipCircle: aRectangle from: anInnerPoint toward: aPoint [
+	"Answer where the half-line from anInnerPoint toward aPoint leaves the circle inscribed in aRectangle; anInnerPoint itself when it is aPoint or outside the circle."
+
+	| center radius direction offset b c t |
+	center := aRectangle floatCenter.
+	radius := (aRectangle width min: aRectangle height) / 2.
+	direction := aPoint - anInnerPoint.
+	direction r isZero ifTrue: [ ^ anInnerPoint ].
+	direction := direction / direction r.
+	offset := anInnerPoint - center.
+	b := offset dotProduct: direction.
+	c := (offset dotProduct: offset) - radius squared.
+	c > 0 ifTrue: [ ^ anInnerPoint ].
+	t := b negated + (b squared - c) sqrt.
+	^ anInnerPoint + (direction * t)
+]
+
 { #category : 'accessing' }
 LmRouter >> copySettingsFrom: aRouter [
 	"Draw loops and parallel edges as aRouter does."
@@ -488,12 +506,16 @@ LmRouter >> sideLoopOf: aRectangle size: aNumber below: aBoolean [
 
 { #category : 'private' }
 LmRouter >> sourcePointOf: anEdge toward: aPoint in: aResult [
-	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:). A source drawn as a ring sector (a sunburst) starts the route at its centroid."
+	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:). A source drawn as a ring sector (a sunburst) starts the route at its centroid; a source or tail container drawn as a circle (a circle packing), on that circle."
 
+	| center |
 	(aResult arcOf: anEdge source) ifNotNil: [ :arc | ^ arc centroid ].
+	center := (aResult absoluteBoundsOf: anEdge source) floatCenter.
+	(aResult isCircle: anEdge clippingSource) ifTrue: [
+		^ self clipCircle: (aResult absoluteBoundsOf: anEdge clippingSource) from: center toward: aPoint ].
 	^ self
 		  end: (aResult absoluteBoundsOf: anEdge clippingSource)
-		  from: (aResult absoluteBoundsOf: anEdge source) floatCenter
+		  from: center
 		  toward: aPoint
 		  for: anEdge
 		  in: aResult
@@ -515,12 +537,16 @@ LmRouter >> spacingOf: aBundle across: aNormal in: aResult [
 
 { #category : 'private' }
 LmRouter >> targetPointOf: anEdge toward: aPoint in: aResult [
-	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:). A target drawn as a ring sector (a sunburst) ends the route at its centroid."
+	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:). A target drawn as a ring sector (a sunburst) ends the route at its centroid; a target or head container drawn as a circle (a circle packing), on that circle."
 
+	| center |
 	(aResult arcOf: anEdge target) ifNotNil: [ :arc | ^ arc centroid ].
+	center := (aResult absoluteBoundsOf: anEdge target) floatCenter.
+	(aResult isCircle: anEdge clippingTarget) ifTrue: [
+		^ self clipCircle: (aResult absoluteBoundsOf: anEdge clippingTarget) from: center toward: aPoint ].
 	^ self
 		  end: (aResult absoluteBoundsOf: anEdge clippingTarget)
-		  from: (aResult absoluteBoundsOf: anEdge target) floatCenter
+		  from: center
 		  toward: aPoint
 		  for: anEdge
 		  in: aResult

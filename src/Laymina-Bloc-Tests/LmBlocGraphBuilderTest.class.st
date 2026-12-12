@@ -215,6 +215,18 @@ LmBlocGraphBuilderTest >> testChildElementsLiveInTheirCompoundElement [
 	self assert: parent extent equals: 40 @ 30
 ]
 
+{ #category : 'tests' }
+LmBlocGraphBuilderTest >> testCirclePackNodesAreDrawnAsCircles [
+
+	| builder |
+	builder := LmBlocGraphBuilder new.
+	builder layout: LmCirclePackLayout new.
+	builder nodes: #( 1 2 ).
+	builder build forceLayout.
+	self assert: ((builder elementFor: 1) geometry isKindOf: BlCircleGeometry).
+	self assert: (builder elementFor: 1) extent x closeTo: (builder elementFor: 1) extent y
+]
+
 { #category : 'tests - collapsing' }
 LmBlocGraphBuilderTest >> testCollapsingAnimatesWithATransitionDuration [
 	"p1 and p2 are hidden once p collapses: they get elements of their own while they shrink into p, and so do the edges p1 -> p2 and x -> p2 (x -> p takes the place of the latter)."

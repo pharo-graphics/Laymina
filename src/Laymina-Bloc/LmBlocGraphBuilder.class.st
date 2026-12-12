@@ -147,6 +147,14 @@ LmBlocGraphBuilder class >> exampleCircleFewerCrossings [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleCirclePack [
+	"Circle packing: the Collection hierarchy of the image, each class a circle holding its subclasses, a class without subclasses as large as its number of methods."
+
+	<example>
+	^ self open: self instanceCirclePack titled: 'Laymina: circle packing'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleClusterTree [
 	"Cluster tree layout (dendrogram): a small class hierarchy, every leaf on the last level."
 
@@ -617,6 +625,21 @@ LmBlocGraphBuilder class >> instanceCircleFewerCrossings [
 
 	<sampleInstance>
 	^ self on: LmCircleLayout sampleMonticello graph
+]
+
+{ #category : 'instances' }
+LmBlocGraphBuilder class >> instanceCirclePack [
+	"A builder with a circle packing: the Collection hierarchy of the image, each class a circle around its subclasses, a class without subclasses as large as its number of methods."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmCirclePackLayout new
+		 weight: [ :aClass | aClass methods size max: 1 ];
+		 weightScale: 3;
+		 yourself).
+	builder nodes: { Collection } children: [ :each | each subclasses asArray sorted: [ :a :b | a name <= b name ] ].
+	^ builder
 ]
 
 { #category : 'instances' }
@@ -1996,14 +2019,15 @@ LmBlocGraphBuilder >> opacityOf: anObject among: aCollection [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: aNode [
-	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own. A node the result draws as a ring sector (a sunburst) is shaped as that sector instead (placeArc:of:)."
+	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own. A node the result draws as a ring sector (a sunburst) is shaped as that sector instead (placeArc:of:); a node it draws as a circle (a circle packing) is shaped as the circle inscribed in its bounds."
 
 	| element bounds |
 	element := nodeElements at: aNode.
 	(result arcOf: aNode) ifNotNil: [ :arc | ^ self placeArc: arc of: aNode ].
 	bounds := result boundsOf: aNode.
 	element position: bounds origin.
-	(aNode isLeaf not or: [ bounds extent ~= aNode extent ]) ifTrue: [ element extent: bounds extent ]
+	(aNode isLeaf not or: [ bounds extent ~= aNode extent ]) ifTrue: [ element extent: bounds extent ].
+	(result isCircle: aNode) ifTrue: [ element geometry: BlCircleGeometry new ]
 ]
 
 { #category : 'private' }

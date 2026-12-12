@@ -40,7 +40,8 @@ Class {
 		'waypoints',
 		'tilings',
 		'nodeIndex',
-		'arcs'
+		'arcs',
+		'circles'
 	],
 	#category : 'Laymina-Result',
 	#package : 'Laymina',
@@ -185,6 +186,13 @@ LmLayoutResult >> graph [
 	^ graph
 ]
 
+{ #category : 'accessing' }
+LmLayoutResult >> isCircle: aNode [
+	"Answer whether aNode is drawn as the circle inscribed in its bounds instead of a box."
+
+	^ circles isNotNil and: [ circles includes: aNode ]
+]
+
 { #category : 'stability' }
 LmLayoutResult >> keptModelsFrom: aResult [
 	"Answer the models of the nodes of my graph that aResult also has, in depth-first order of my graph."
@@ -297,6 +305,14 @@ LmLayoutResult >> setBounds: aRectangle of: aNode [
 	relativeBounds at: aNode put: aRectangle
 ]
 
+{ #category : 'building' }
+LmLayoutResult >> setCircle: aNode [
+	"Remember that aNode is drawn as the circle inscribed in its bounds (a circle packing placed it)."
+
+	circles ifNil: [ circles := IdentitySet new ].
+	circles add: aNode
+]
+
 { #category : 'private - filling' }
 LmLayoutResult >> setExtent: aPoint [
 
@@ -335,8 +351,13 @@ LmLayoutResult >> setWaypoints: aSequence of: anEdge [
 
 { #category : 'private' }
 LmLayoutResult >> shapeOf: aNode includes: aPoint [
+	"Answer whether aPoint (in the coordinates of the graph) lies in the shape aNode is drawn as: its ring sector, its circle, or else its bounds, which the caller already checked."
 
-	^ (self arcOf: aNode) ifNil: [ true ] ifNotNil: [ :arc | arc containsPoint: aPoint ]
+	| bounds |
+	(self arcOf: aNode) ifNotNil: [ :arc | ^ arc containsPoint: aPoint ].
+	(self isCircle: aNode) ifFalse: [ ^ true ].
+	bounds := self absoluteBoundsOf: aNode.
+	^ (aPoint distanceTo: bounds floatCenter) <= ((bounds width min: bounds height) / 2)
 ]
 
 { #category : 'testing' }

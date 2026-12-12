@@ -142,7 +142,7 @@ LmLayoutEngine >> layOut: aContainer [
 
 { #category : 'private' }
 LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
-	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer. aLayout sees only the edges it uses; the others get no waypoints and are routed directly. From a previous result, the level carries the previous centers and holds the children in their previous order (previousOrderOf:centers:)."
+	"Lay out the children of aContainer with aLayout, after their own children, and answer the extent of aContainer: the content bounds aLayout answers for its placement, with the padding around. aLayout sees only the edges it uses; the others get no waypoints and are routed directly. From a previous result, the level carries the previous centers and holds the children in their previous order (previousOrderOf:centers:). When aLayout draws nodes as circles, the result knows the children are circles."
 
 	| extents centers level placement bounds padding |
 	extents := IdentityDictionary new.
@@ -159,10 +159,11 @@ LmLayoutEngine >> layOutBottomUp: aContainer with: aLayout [
 	placement := level isEmpty
 		             ifTrue: [ LmPlacement on: level ]
 		             ifFalse: [ aLayout place: level ].
-	bounds := placement bounds.
+	bounds := aLayout contentBoundsOf: placement.
 	padding := aContainer padding.
 	placement translateBy: padding @ padding - bounds origin.
 	aContainer children do: [ :each | result setBounds: (placement boundsOf: each) of: each ].
+	aLayout drawsNodesAsCircles ifTrue: [ aContainer children do: [ :each | result setCircle: each ] ].
 	level edges do: [ :each | result setWaypoints: (placement waypointsOf: each) of: each ].
 	^ self extentOf: aContainer around: bounds extent + (2 * padding)
 ]

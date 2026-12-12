@@ -523,6 +523,20 @@ LmLayout >> clusteredContainersBelow: aContainer [
 	^ found
 ]
 
+{ #category : 'accessing' }
+LmLayout >> contentBoundsOf: aPlacement [
+	"Answer the area aPlacement takes, which its container grows around (with its padding): the rectangle enclosing its nodes and waypoints."
+
+	^ aPlacement bounds
+]
+
+{ #category : 'testing' }
+LmLayout >> drawsNodesAsCircles [
+	"Answer whether the nodes I place are drawn as circles inscribed in their bounds (a circle packing) instead of boxes."
+
+	^ false
+]
+
 { #category : 'resolving' }
 LmLayout >> effectiveLayoutFor: aContainer [
 	"I am the layout that places the children of aContainer."
