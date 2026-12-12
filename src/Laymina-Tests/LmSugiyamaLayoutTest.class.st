@@ -272,6 +272,14 @@ LmSugiyamaLayoutTest >> reversedIn: aMapping [
 		  x key < y key or: [ x key = y key and: [ x value <= y value ] ] ]
 ]
 
+{ #category : 'helpers' }
+LmSugiyamaLayoutTest >> rowsOf: aCollectionOfNodes in: aResult [
+	"Answer the nodes of each layer (row of the drawing), left to right."
+
+	^ (aCollectionOfNodes groupedBy: [ :each | (aResult absoluteBoundsOf: each) center y rounded ]) values collect: [ :row |
+		  row asArray sort: [ :a :b | (aResult absoluteBoundsOf: a) center x < (aResult absoluteBoundsOf: b) center x ] ]
+]
+
 { #category : 'tests - groups' }
 LmSugiyamaLayoutTest >> testAGroupedLongEdgeIsStraight [
 	"a and c in one group, joined by a long edge through a bend: the edge goes straight down."
@@ -588,6 +596,22 @@ LmSugiyamaLayoutTest >> testEdgesPointDownward [
 	self assert: (#( #a #b #c ) collect: [ :each | (result boundsOfModel: each) top ]) equals: #( 0 40 80 )
 ]
 
+{ #category : 'tests - model order' }
+LmSugiyamaLayoutTest >> testGivenModelOrderKeepsTheGraphOrderInEachLayer [
+
+	| graph result order |
+	graph := LmSugiyamaLayout samplePackages graph.
+	graph layout modelOrder: #given.
+	result := graph computeLayout.
+	order := IdentityDictionary new.
+	graph nodes doWithIndex: [ :each :index | order at: each put: index ].
+	(LmLevel childrenOf: graph) components do: [ :component |
+		(self rowsOf: component nodes in: result) do: [ :row |
+			| ranks |
+			ranks := row collect: [ :each | order at: each ].
+			self assert: ranks equals: ranks sorted ] ]
+]
+
 { #category : 'tests - cycle removal' }
 LmSugiyamaLayoutTest >> testGreedyCycleRemoverAnswersAcyclicConnections [
 
@@ -752,6 +776,12 @@ LmSugiyamaLayoutTest >> testMaximumLayerWidthNarrowsAWideGraph [
 		  yourself)) < (self widthOf: (self binaryTreeOf: 30 @ 20) with: LmSugiyamaLayout new)
 ]
 
+{ #category : 'tests - model order' }
+LmSugiyamaLayoutTest >> testModelOrderIsFreeByDefault [
+
+	self assert: LmSugiyamaLayout new modelOrder equals: #free
+]
+
 { #category : 'tests - width' }
 LmSugiyamaLayoutTest >> testNarrowestWidthLeavesTheLayoutUnchanged [
 
@@ -910,6 +940,28 @@ LmSugiyamaLayoutTest >> testPhasesOfANewLayoutHaveTheirDefaultNames [
 	self assert: layout layering equals: #networkSimplex.
 	self assert: layout crossingReduction equals: #median.
 	self assert: layout coordinateAssignment equals: #brandesKoepf
+]
+
+{ #category : 'tests - model order' }
+LmSugiyamaLayoutTest >> testPreviousModelOrderKeepsTheOrderOfThePreviousDrawing [
+	"The Monticello sample reorders two nodes when laid out again from itself with a free order (crossing reduction is not idempotent)."
+
+	| graph first second |
+	graph := LmSugiyamaLayout sampleMonticello graph.
+	graph layout modelOrder: #previous.
+	first := graph computeLayout.
+	second := graph computeLayoutFrom: first.
+	self assertCollection: (self rowsOf: graph nodes in: second) hasSameElements: (self rowsOf: graph nodes in: first)
+]
+
+{ #category : 'tests - model order' }
+LmSugiyamaLayoutTest >> testPreviousModelOrderWithoutAPreviousResultIsFree [
+
+	| free previous |
+	free := LmSugiyamaLayout samplePackages graph computeLayout.
+	previous := LmSugiyamaLayout samplePackages graph.
+	previous layout modelOrder: #previous.
+	self assert: previous computeLayout metrics crossings equals: free metrics crossings
 ]
 
 { #category : 'tests' }

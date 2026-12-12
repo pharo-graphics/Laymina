@@ -52,6 +52,7 @@ LmSugiyamaLayout exampleCompactLayers
 	- `layerGap` (40): space between two layers, along the edges.
 	- `nodeGap` (20): smallest space between two neighbors of a layer, nodes and bends alike.
 	- `sweeps` (8): passes of crossing reduction; more passes may remove more crossings, 0 keeps the order of the graph.
+	- `modelOrder` (`#free`): `#given` keeps the nodes of each layer in the order of the graph (after `childrenSortBlock:`), `#previous` keeps the order they had in the result laid out from (`LmGraph>>computeLayoutFrom:`; ELK's model order and interactive mode); dummies stay free, and the order holds within each connected component. Also kept with `LmLayering>>keepInOrder:`.
 	- `edgeOrder` (`#free`): `#outgoing` keeps the edges leaving each node left to right in the order they were added (dot's ordering=out), `#incoming` those entering it (ordering=in); `#free` lets crossing reduction reorder them. The first vertex of each edge in the next layer (the target, or the bend of a long edge) is kept in order by `LmLayering>>keepInOrder:`, which both crossing reducers obey (`instanceOutgoingEdgeOrder`). A node kept in order for one node is not kept in order for another (a node with two parents follows its first one), and edges reversed to break cycles count for the node they leave once reversed.
 	- `maximumLayerWidth` (0, no limit): when positive, layers are built by `LmWidthBoundedLayerer` instead of my layerer, and components are wrapped in rows of that width (layers are columns, and the limit their height, for `#leftRight` and `#rightLeft`). Once coordinates are assigned, `LmLayerFitting` moves the vertices of each layer into the width, keeping their order: the drawing keeps within it (Packages and Monticello at half, a third or a fifth of their width), long edges get bends. Limit: a node with many children cannot fit, since the edges passing through the layers below it take room too; a layer wider than the limit is packed and the drawing is as wide as it (the large graph sample at a third of its width stays at 2830 instead of 2045, ten times taller). `narrowestWidthOf:` answers the narrowest width I reach for a level (one layout at width 1), the upper bound matching `LmGraphProfile>>minimumLayerWidthGap:concentrating:`: see `LmSugiyamaLayout exampleWidthBounds`.
 	- `clusters` (false): lay out the nested containers that use a layered layout with clusters on as clusters of mine (see Design Rationale); experimental.
@@ -140,7 +141,8 @@ Class {
 		'alignment',
 		'loopSize',
 		'compactsLayers',
-		'concentrates'
+		'concentrates',
+		'modelOrder'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -525,6 +527,12 @@ LmSugiyamaLayout class >> parametersOn: aBuilder [
 		choices: #( #topDown #bottomUp #leftRight #rightLeft );
 		default: #topDown;
 		help: 'Toward which side edges point: layers are rows for topDown and bottomUp, columns for leftRight and rightLeft.'.
+	(aBuilder choice: #modelOrder)
+		label: 'Node order';
+		choices: #( #free #given #previous );
+		default: #free;
+		help:
+			'Whether crossing reduction may reorder the nodes of a layer (ELK''s model order and interactive mode): given keeps the order of the graph in each layer, previous keeps the order of the drawing laid out before (new nodes are free); free lets it reorder them to cross less. Long edges stay free, so crossings are still reduced around the kept nodes; within a connected component only.'.
 	(aBuilder choice: #edgeOrder)
 		label: 'Edge order';
 		choices: #( #free #outgoing #incoming );
@@ -861,8 +869,9 @@ LmSugiyamaLayout >> connectionsOf: aCollectionOfEdges mapping: aMapping [
 
 { #category : 'private' }
 LmSugiyamaLayout >> constrain: aLayering level: aLevel mapping: aMapping [
-	"Give aLayering the constraints of my edge order and my groups, before crossing reduction."
+	"Give aLayering the constraints of my model order, my edge order and my groups, before crossing reduction."
 
+	self keepModelOrderIn: aLayering level: aLevel.
 	self keepEdgeOrderIn: aLayering edges: aLevel edges mapping: aMapping.
 	self groupEdgesIn: aLayering connections: (self connectionsOf: aLevel edges mapping: aMapping)
 ]
@@ -1078,6 +1087,18 @@ LmSugiyamaLayout >> keepLoopRoomIn: aLayering level: aLevel [
 		aLayering loopRoom: self loopSize * count of: node ]
 ]
 
+{ #category : 'private' }
+LmSugiyamaLayout >> keepModelOrderIn: aLayering level: aLevel [
+	"Unless my model order is free, keep in order, in each layer of aLayering and within each cluster, the nodes ranked by modelRanksOf: (the others, dummies included, stay free)."
+
+	| ranks |
+	ranks := self modelRanksOf: aLevel.
+	ranks ifEmpty: [ ^ self ].
+	aLayering layers copy do: [ :layer |
+		((layer select: [ :each | ranks includesKey: each ]) groupedBy: [ :each | aLayering clusterOf: each ]) do: [ :group |
+			aLayering keepInOrder: (group asArray sort: [ :a :b | (ranks at: a) <= (ranks at: b) ]) ] ]
+]
+
 { #category : 'testing' }
 LmSugiyamaLayout >> layerAxis [
 
@@ -1165,6 +1186,32 @@ LmSugiyamaLayout >> maximumLayerWidth [
 LmSugiyamaLayout >> maximumLayerWidth: aNumber [
 
 	maximumLayerWidth := aNumber
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> modelOrder [
+
+	^ modelOrder ifNil: [ #free ]
+]
+
+{ #category : 'accessing' }
+LmSugiyamaLayout >> modelOrder: aSymbol [
+	"How strongly the nodes of a layer keep an order through crossing reduction (ELK's model order and interactive mode): #free (the default) lets crossing reduction order them; #given keeps the order of the graph (after childrenSortBlock:, if any); #previous, when laid out from a previous result (LmGraph>>computeLayoutFrom:), keeps the order the nodes of that result had, new nodes being free. Dummy vertices of long edges stay free, so crossings are still reduced around the kept nodes."
+
+	modelOrder := aSymbol
+]
+
+{ #category : 'private' }
+LmSugiyamaLayout >> modelRanksOf: aLevel [
+	"Answer, for each node of aLevel whose order my model order keeps, a key to sort it by: its place in the graph order (#given), or its previous coordinate along the layers when aLevel comes from a previous result (#previous); empty when nothing is kept."
+
+	| ranks |
+	ranks := IdentityDictionary new.
+	self modelOrder = #given ifTrue: [ (nodeOrder value: aLevel nodes) doWithIndex: [ :each :index | ranks at: each put: index ] ].
+	(self modelOrder = #previous and: [ aLevel hasPrevious ]) ifTrue: [
+		(self previousKeysOf: aLevel) keysAndValuesDo: [ :node :key |
+			(aLevel previousCenterOf: node) ifNotNil: [ ranks at: node put: key ] ] ].
+	^ ranks
 ]
 
 { #category : 'private' }
