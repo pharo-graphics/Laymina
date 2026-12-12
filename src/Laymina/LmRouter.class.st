@@ -488,8 +488,9 @@ LmRouter >> sideLoopOf: aRectangle size: aNumber below: aBoolean [
 
 { #category : 'private' }
 LmRouter >> sourcePointOf: anEdge toward: aPoint in: aResult [
-	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:)."
+	"Answer where the route of anEdge starts, heading for aPoint: on the border of its source, or of its tail container (LmEdge>>clippingSource), on the line from the center of its source; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:). A source drawn as a ring sector (a sunburst) starts the route at its centroid."
 
+	(aResult arcOf: anEdge source) ifNotNil: [ :arc | ^ arc centroid ].
 	^ self
 		  end: (aResult absoluteBoundsOf: anEdge clippingSource)
 		  from: (aResult absoluteBoundsOf: anEdge source) floatCenter
@@ -514,8 +515,9 @@ LmRouter >> spacingOf: aBundle across: aNormal in: aResult [
 
 { #category : 'private' }
 LmRouter >> targetPointOf: anEdge toward: aPoint in: aResult [
-	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:)."
+	"Answer where the route of anEdge ends, coming from aPoint: on the border of its target, or of its head container (LmEdge>>clippingTarget), on the line to the center of its target; in a layered layout, on the border facing aPoint across the layers (see end:from:toward:for:in:). A target drawn as a ring sector (a sunburst) ends the route at its centroid."
 
+	(aResult arcOf: anEdge target) ifNotNil: [ :arc | ^ arc centroid ].
 	^ self
 		  end: (aResult absoluteBoundsOf: anEdge clippingTarget)
 		  from: (aResult absoluteBoundsOf: anEdge target) floatCenter

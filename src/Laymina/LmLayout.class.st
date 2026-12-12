@@ -537,6 +537,13 @@ LmLayout >> isRadial [
 	^ false
 ]
 
+{ #category : 'placing' }
+LmLayout >> laidOutExtent [
+	"Answer the extent of what I laid out, when I size the nodes (sizesNodes), after boundsOfDescendantsOf:from:into:."
+
+	^ self subclassResponsibility
+]
+
 { #category : 'testing' }
 LmLayout >> layerAxis [
 	"Answer the unit vector across my layers (0 @ 1 when layers are rows, 1 @ 0 when they are columns), along which curved edges should leave and reach their bends, or nil when I do not lay nodes out in layers."

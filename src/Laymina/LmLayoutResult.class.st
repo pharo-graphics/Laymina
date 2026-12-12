@@ -39,7 +39,8 @@ Class {
 		'extent',
 		'waypoints',
 		'tilings',
-		'nodeIndex'
+		'nodeIndex',
+		'arcs'
 	],
 	#category : 'Laymina-Result',
 	#package : 'Laymina',
@@ -101,6 +102,13 @@ LmLayoutResult >> absoluteWaypointsOf: anEdge [
 	| origin |
 	origin := self originOf: anEdge source parent.
 	^ (waypoints at: anEdge ifAbsent: [ ^ #(  ) ]) collect: [ :each | each + origin ]
+]
+
+{ #category : 'accessing' }
+LmLayoutResult >> arcOf: aNode [
+	"Answer the ring sector aNode is drawn as (LmArc, in the coordinates of the graph), when a layout placed it so (a sunburst), or nil when it is a box."
+
+	^ arcs ifNotNil: [ arcs at: aNode ifAbsent: [ nil ] ]
 ]
 
 { #category : 'accessing' }
@@ -201,9 +209,9 @@ LmLayoutResult >> metrics [
 
 { #category : 'searching' }
 LmLayoutResult >> nodeAt: aPoint ifNone: aBlock [
-	"Answer the innermost node whose absolute bounds hold aPoint (in the coordinates of the graph), or the value of aBlock when there is none."
+	"Answer the innermost node whose shape holds aPoint (in the coordinates of the graph), or the value of aBlock when there is none."
 
-	^ self nodeIndex valueAtPoint: aPoint ifNone: aBlock
+	^ (self nodesAt: aPoint) ifEmpty: aBlock ifNotEmpty: [ :nodes | nodes last ]
 ]
 
 { #category : 'private' }
@@ -220,9 +228,9 @@ LmLayoutResult >> nodeIndex [
 
 { #category : 'searching' }
 LmLayoutResult >> nodesAt: aPoint [
-	"Answer the nodes whose absolute bounds hold aPoint (in the coordinates of the graph), borders included, outer nodes first: the last one is the innermost, the one a click on aPoint is meant for."
+	"Answer the nodes whose shape holds aPoint (in the coordinates of the graph), borders included, outer nodes first: the last one is the innermost, the one a click on aPoint is meant for. A node drawn as a ring sector (arcOf:) holds the points of its sector only, not of its whole bounds."
 
-	^ self nodeIndex valuesAtPoint: aPoint
+	^ (self nodeIndex valuesAtPoint: aPoint) select: [ :each | self shapeOf: each includes: aPoint ]
 ]
 
 { #category : 'searching' }
@@ -275,6 +283,14 @@ LmLayoutResult >> routesDo: aBlock [
 ]
 
 { #category : 'private - filling' }
+LmLayoutResult >> setArc: anArc of: aNode [
+	"Remember that aNode is drawn as anArc, a ring sector in the coordinates of the graph; its bounds are set apart (setBounds:of:), around anArc."
+
+	arcs ifNil: [ arcs := IdentityDictionary new ].
+	arcs at: aNode put: anArc
+]
+
+{ #category : 'private - filling' }
 LmLayoutResult >> setBounds: aRectangle of: aNode [
 
 	nodeIndex := nil.
@@ -315,6 +331,12 @@ LmLayoutResult >> setTiling: aCollectionOfRows of: aContainer [
 LmLayoutResult >> setWaypoints: aSequence of: anEdge [
 
 	aSequence ifNotEmpty: [ waypoints at: anEdge put: aSequence ]
+]
+
+{ #category : 'private' }
+LmLayoutResult >> shapeOf: aNode includes: aPoint [
+
+	^ (self arcOf: aNode) ifNil: [ true ] ifNotNil: [ :arc | arc containsPoint: aPoint ]
 ]
 
 { #category : 'testing' }

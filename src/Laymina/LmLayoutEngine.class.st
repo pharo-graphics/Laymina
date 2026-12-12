@@ -199,11 +199,11 @@ LmLayoutEngine >> layOutClustered: aContainer with: aLayout clusters: aCollectio
 
 { #category : 'private' }
 LmLayoutEngine >> layOutTopDown: aContainer with: aLayout [
-	"aLayout gives the bounds of every node below aContainer, each relative to its parent, staying close to the previous result if any; answer the extent of aContainer: the extent of aLayout and the padding around it."
+	"aLayout gives the bounds of every node below aContainer, each relative to its parent, staying close to the previous result if any; answer the extent of aContainer: the extent aLayout laid out and the padding around it."
 
 	(aLayout boundsOfDescendantsOf: aContainer from: previous into: result) keysAndValuesDo: [ :node :bounds |
 		result setBounds: bounds of: node ].
-	^ self extentOf: aContainer around: aLayout extent + (2 * aContainer padding)
+	^ self extentOf: aContainer around: aLayout laidOutExtent + (2 * aContainer padding)
 ]
 
 { #category : 'private' }

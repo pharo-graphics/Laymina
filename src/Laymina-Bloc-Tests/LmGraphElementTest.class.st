@@ -101,6 +101,32 @@ LmGraphElementTest >> testShowOnlyInKeepsTheParentsOfShownNodes [
 ]
 
 { #category : 'tests' }
+LmGraphElementTest >> testSunburstElementsAreShapedAsTheirArcs [
+
+	| sunburst graphElement node nodeElement arc |
+	sunburst := LmSunburstExamples instanceBasic.
+	graphElement := sunburst build.
+	graphElement forceLayout.
+	node := sunburst graph children first children first.
+	nodeElement := sunburst nodeElementFor: node.
+	arc := sunburst result arcOf: node.
+	self assert: nodeElement geometry class equals: BlAnnulusSectorGeometry.
+	self assert: nodeElement extent equals: (2 * arc outerRadius) asPoint.
+	self assert: (nodeElement localPointToGlobal: nodeElement extent / 2) equals: (graphElement localPointToGlobal: arc center)
+]
+
+{ #category : 'tests' }
+LmGraphElementTest >> testSunburstPicksTheSliceUnderThePoint [
+
+	| sunburst graphElement node |
+	sunburst := LmSunburstExamples instanceBasic.
+	graphElement := sunburst build.
+	graphElement forceLayout.
+	node := sunburst graph children first children first.
+	self assert: (sunburst nodeAt: (sunburst result arcOf: node) centroid ifNone: [ nil ]) identicalTo: node
+]
+
+{ #category : 'tests' }
 LmGraphElementTest >> testZoomPanShowsOnlyItsVisibleAreaAndAllWhenFitted [
 
 	| view |

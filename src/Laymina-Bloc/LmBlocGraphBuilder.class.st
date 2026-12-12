@@ -471,6 +471,14 @@ LmBlocGraphBuilder class >> exampleSugiyamaSplines [
 ]
 
 { #category : 'examples' }
+LmBlocGraphBuilder class >> exampleSunburst [
+	"Sunburst layout: the Collection hierarchy, Collection in the center, each class a sector as wide as its number of methods and those of its subclasses."
+
+	<example>
+	^ self open: self instanceSunburst titled: 'Laymina: sunburst'
+]
+
+{ #category : 'examples' }
 LmBlocGraphBuilder class >> exampleTree [
 	"Tree layout: a small class hierarchy."
 
@@ -1196,6 +1204,22 @@ LmBlocGraphBuilder class >> instanceSugiyamaSplines [
 ]
 
 { #category : 'instances' }
+LmBlocGraphBuilder class >> instanceSunburst [
+	"A builder with a sunburst layout: the Collection hierarchy of the image, Collection in the center, each class a sector as wide as its number of methods (subclasses included)."
+
+	<sampleInstance>
+	| builder |
+	builder := self new.
+	builder layout: (LmSunburstLayout new
+		 extent: 700 @ 700;
+		 ringGap: 2;
+		 weight: [ :aClass | aClass methods size max: 1 ];
+		 yourself).
+	builder nodes: { Collection } children: [ :each | each subclasses asArray sorted: [ :a :b | a name <= b name ] ].
+	^ builder
+]
+
+{ #category : 'instances' }
 LmBlocGraphBuilder class >> instanceTree [
 	"A builder with a tree layout: ten collection classes and their superclass edges; it is not built yet."
 
@@ -1740,6 +1764,16 @@ LmBlocGraphBuilder >> elementFor: aModel [
 	^ nodeElements at: (graph nodeFor: aModel)
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> elementOriginOf: aNodeOrGraph [
+	"Answer where the element of aNodeOrGraph starts, in the coordinates of my container: the corner of the square around its arc when the result draws it as a ring sector, the origin of its bounds otherwise; 0 @ 0 for the graph."
+
+	(nodeElements includesKey: aNodeOrGraph) ifFalse: [ ^ 0 @ 0 ].
+	^ (result arcOf: aNodeOrGraph)
+		  ifNil: [ (result absoluteBoundsOf: aNodeOrGraph) origin ]
+		  ifNotNil: [ :arc | arc center - arc outerRadius ]
+]
+
 { #category : 'animating' }
 LmBlocGraphBuilder >> finishTransition [
 	"Stop the transition running, if any, and show my result as it is at the end of the transition."
@@ -1962,10 +1996,11 @@ LmBlocGraphBuilder >> opacityOf: anObject among: aCollection [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: aNode [
-	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own."
+	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own. A node the result draws as a ring sector (a sunburst) is shaped as that sector instead (placeArc:of:)."
 
 	| element bounds |
 	element := nodeElements at: aNode.
+	(result arcOf: aNode) ifNotNil: [ :arc | ^ self placeArc: arc of: aNode ].
 	bounds := result boundsOf: aNode.
 	element position: bounds origin.
 	(aNode isLeaf not or: [ bounds extent ~= aNode extent ]) ifTrue: [ element extent: bounds extent ]
@@ -1973,26 +2008,49 @@ LmBlocGraphBuilder >> place: aNode [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: anEdgeElement along: aRoute [
-	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the drawn points of aRoute (its curve flattened when it is curved), put its arrowhead at the end and its label, above it, where the route puts the label."
+	"Move anEdgeElement into the element of the container of aRoute, give it a polyline through the drawn points of aRoute (its curve flattened when it is curved), put its arrowhead at the end and its label, above it, where the route puts the label. Route points are relative to the bounds of their container; when its element does not start there (a ring sector, see placeArc:of:), they are moved by the difference."
 
-	| bounds parent |
+	| bounds parent shift |
 	bounds := aRoute bounds.
 	parent := aRoute container isGraph
 		          ifTrue: [ container ]
 		          ifFalse: [ nodeElements at: aRoute container ].
+	shift := (aRoute container isGraph or: [ (result arcOf: aRoute container) isNil ])
+		         ifTrue: [ 0 @ 0 ]
+		         ifFalse: [ (result absoluteBoundsOf: aRoute container) origin - (self elementOriginOf: aRoute container) ].
 	anEdgeElement parent == parent ifFalse: [
 		anEdgeElement removeFromParent.
 		parent addChild: anEdgeElement ].
 	anEdgeElement
 		geometry: (BlPolylineGeometry vertices: (aRoute drawnPoints collect: [ :each | each - bounds origin ]));
-		position: bounds origin;
+		position: bounds origin + shift;
 		extent: (bounds extent max: 1 @ 1).
 	arrowheadElements at: aRoute edge ifPresent: [ :arrowhead | self placeArrowhead: arrowhead of: anEdgeElement along: aRoute ].
 	labelElements at: aRoute edge ifPresent: [ :label |
 		label parent == parent ifFalse: [
 			label removeFromParent.
 			parent addChild: label ].
-		label position: aRoute labelBounds origin ]
+		label position: aRoute labelBounds origin + shift ]
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> placeArc: anArc of: aNode [
+	"Shape the element of aNode as anArc (BlAnnulusSectorGeometry): the element is the square around the outer circle of anArc, placed in the element of the parent of aNode, and its own children other than node elements (a label) are hidden, since they would sit at a corner of the square."
+
+	| element |
+	element := nodeElements at: aNode.
+	element
+		position: (self elementOriginOf: aNode) - (self elementOriginOf: aNode parent);
+		extent: (2 * anArc outerRadius) asPoint;
+		geometry: (BlAnnulusSectorGeometry new
+			 startAngle: anArc startAngle;
+			 endAngle: anArc endAngle;
+			 innerRadius: (anArc outerRadius > 0
+				  ifTrue: [ anArc innerRadius / anArc outerRadius ]
+				  ifFalse: [ 0 ]);
+			 outerRadius: 1;
+			 yourself).
+	element children do: [ :each | (nodeElements includes: each) ifFalse: [ each visibility: BlVisibility hidden ] ]
 ]
 
 { #category : 'private' }

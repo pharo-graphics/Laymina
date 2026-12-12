@@ -258,6 +258,13 @@ LmPartitionLayout >> initialize [
 ]
 
 { #category : 'placing' }
+LmPartitionLayout >> laidOutExtent [
+	"Answer my extent: my bands fill it whatever the nodes."
+
+	^ extent
+]
+
+{ #category : 'placing' }
 LmPartitionLayout >> place: aLevel [
 	"I decide the extents of the nodes, which a placement cannot do: LmLayoutEngine sends me boundsOfDescendantsOf:from:into: instead."
 

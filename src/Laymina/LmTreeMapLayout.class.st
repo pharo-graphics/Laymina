@@ -205,6 +205,13 @@ LmTreeMapLayout >> initialize [
 ]
 
 { #category : 'placing' }
+LmTreeMapLayout >> laidOutExtent [
+	"Answer my extent: I fill it whatever the nodes."
+
+	^ extent
+]
+
+{ #category : 'placing' }
 LmTreeMapLayout >> place: aLevel [
 	"I decide the extents of the nodes, which a placement cannot do: LmLayoutEngine sends me boundsOfDescendantsOf: instead."
 
