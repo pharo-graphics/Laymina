@@ -40,7 +40,7 @@ LmSugiyamaLayout exampleCrossingReducers
 
 - A sweep is one pass down and one pass up, as for `LmBarycenterCrossingReducer`, so `sweeps` means the same for both.
 - Transposing dominates my cost: each swap test is proportional to the product of the degrees of the two vertices. `crossingBalanceOf:and:positions:` counts both orders in one pass.
-- A pair is tested again only when one of its vertices is dirty: it moved, or one of its neighbors in the layer above or below moved (`markMoved:inLayer:of:dirty:`, one set per layer). Other pairs were already tested with the same places around them, so skipping them gives the same orders as testing every pair, with a fraction of the tests (2000 nodes, 5000 edges: one transpose from 478 to about 110 ms).
+- A pair is tested again only when one of its vertices is dirty: it moved, or one of its neighbors in the layer above or below moved (see `LmTransposeRun`, which numbers the vertices and keeps places, neighbors and dirty marks in arrays). Other pairs were already tested with the same places around them, so skipping them gives the same orders as testing every pair, with a fraction of the tests (2000 nodes, 5000 edges: one transpose from 478 to about 110 ms).
 - The crossing count after each sweep comes from `LmLayering>>crossingCount`, about E log V per pair of layers.
 
 References: E. Gansner, E. Koutsofios, S. North, K.-P. Vo, A technique for drawing directed graphs, 1993 (weighted median, transpose); P. Eades, N. Wormald, Edge crossings in drawings of bipartite graphs, 1994 (the bound of the median).
@@ -92,15 +92,6 @@ LmMedianCrossingReducer >> crossingBalanceOf: someNeighbors and: otherNeighbors 
 					  position < otherPosition
 						  ifTrue: [ balance - 1 ]
 						  ifFalse: [ balance ] ] ] ]
-]
-
-{ #category : 'private - transposing' }
-LmMedianCrossingReducer >> markMoved: aVertex inLayer: anIndex of: aLayering dirty: anArrayOfSets [
-	"aVertex of layer anIndex changed place: it stays dirty in its layer, and the pairs of the layers above and below that hold one of its neighbors must be tested again."
-
-	(anArrayOfSets at: anIndex) add: aVertex.
-	anIndex > 1 ifTrue: [ (anArrayOfSets at: anIndex - 1) addAll: (aLayering predecessorsOf: aVertex) ].
-	anIndex < anArrayOfSets size ifTrue: [ (anArrayOfSets at: anIndex + 1) addAll: (aLayering successorsOf: aVertex) ]
 ]
 
 { #category : 'private - sorting' }
@@ -156,47 +147,30 @@ LmMedianCrossingReducer >> restore: aCollectionOfLayers in: aLayering [
 	aCollectionOfLayers doWithIndex: [ :each :index | aLayering layerAt: index put: each ]
 ]
 
-{ #category : 'private - transposing' }
-LmMedianCrossingReducer >> shouldSwap: aVertex and: itsRightNeighbor in: aLayering positions: aDictionary [
-	"Answer whether aVertex and itsRightNeighbor may change places and their edges cross less when they do."
-
-	^ (aLayering keepsOrderOf: aVertex and: itsRightNeighbor) not and: [
-		  self
-			  swapLowersCrossingsOf: aVertex
-			  and: itsRightNeighbor
-			  in: aLayering
-			  positions: aDictionary ]
-]
-
 { #category : 'private - sorting' }
 LmMedianCrossingReducer >> sort: anIndex of: aLayering byNeighborsIn: aNeighborIndex using: aBlock [
-	"Sort layer anIndex by the weighted median position of the neighbors (answered by aBlock) each vertex has in layer aNeighborIndex. A vertex without neighbor of some weight there keeps its place; the others share the remaining places, ties keeping the current order."
+	"Sort layer anIndex by the weighted median position of the neighbors (answered by aBlock) each vertex has in layer aNeighborIndex. A vertex without neighbor of some weight there keeps its place; the others share the remaining places, ties keeping the current order. Each vertex sorted is paired with its median and its place once, so that the comparisons look nothing up."
 
-	| layer order medians sorted |
+	| layer medians keyed sorted |
 	layer := (aLayering layers at: anIndex) asArray.
-	order := self positionsIn: layer.
 	medians := self
 		           mediansOf: layer
 		           in: aLayering
 		           positions: (self positionsIn: (aLayering layers at: aNeighborIndex))
 		           using: aBlock.
-	sorted := ((layer select: [ :each | medians includesKey: each ]) sort: [ :a :b |
-		           (medians at: a) < (medians at: b) or: [ (medians at: a) = (medians at: b) and: [ (order at: a) <= (order at: b) ] ] ])
+	keyed := OrderedCollection new.
+	layer doWithIndex: [ :each :index |
+		medians at: each ifPresent: [ :median |
+			keyed add: {
+				median.
+				index.
+				each } ] ].
+	sorted := (keyed asArray sort: [ :a :b | a first < b first or: [ a first = b first and: [ (a at: 2) <= (b at: 2) ] ] ])
 		          readStream.
 	aLayering layerAt: anIndex put: (layer collect: [ :each |
 		 (medians includesKey: each)
-			 ifTrue: [ sorted next ]
+			 ifTrue: [ sorted next at: 3 ]
 			 ifFalse: [ each ] ])
-]
-
-{ #category : 'private - transposing' }
-LmMedianCrossingReducer >> swap: anIndex in: aLayer positions: aDictionary [
-	"Swap the vertices at anIndex and anIndex + 1 of aLayer, an Array, and their positions in aDictionary."
-
-	aLayer swap: anIndex with: anIndex + 1.
-	aDictionary
-		at: (aLayer at: anIndex) put: anIndex;
-		at: (aLayer at: anIndex + 1) put: anIndex + 1
 ]
 
 { #category : 'private - transposing' }
@@ -240,61 +214,9 @@ LmMedianCrossingReducer >> sweepUp: aLayering [
 
 { #category : 'private - transposing' }
 LmMedianCrossingReducer >> transpose: aLayering [
-	"Swap neighbors of a layer as long as a swap lowers the crossings of their edges with the layers above and below. A swap only changes the crossings around its layer, so only the layers next to a change are visited again (as dot does), and in them only the pairs with a vertex whose place or whose neighbors' places changed (dirty, one set per layer). Each swap lowers the crossing count, so this ends."
+	"Swap neighbors of a layer as long as a swap lowers the crossings of their edges with the layers above and below, visiting again only the layers and pairs a swap can change (see LmTransposeRun, which works on numbered vertices)."
 
-	| positions dirty candidates |
-	positions := IdentityDictionary new.
-	aLayering layers do: [ :each | positions addAll: (self positionsIn: each) ].
-	dirty := aLayering layers collect: [ :each | IdentitySet withAll: each ] as: Array.
-	candidates := (1 to: aLayering layers size) asOrderedCollection.
-	[ candidates isEmpty ] whileFalse: [
-		| index |
-		index := candidates removeFirst.
-		(self
-			 transposeLayer: index
-			 of: aLayering
-			 positions: positions
-			 dirty: dirty) ifTrue: [
-				index - 1 to: index + 1 do: [ :each |
-					((each between: 1 and: aLayering layers size) and: [ (candidates includes: each) not ]) ifTrue: [ candidates add: each ] ] ] ]
-]
-
-{ #category : 'private - transposing' }
-LmMedianCrossingReducer >> transposeLayer: anIndex of: aLayering positions: aDictionary dirty: anArrayOfSets [
-	"Swap each two neighbors of layer anIndex, one of them dirty (in the set of anArrayOfSets for this layer), that shouldSwap:and:in:positions:, keeping aDictionary (vertex -> position in its layer) up to date. A pair with no dirty vertex was already tested with the same places around it, so it is skipped. Afterwards, the dirty vertices of the layer are the swapped ones, and the neighbors of the swapped vertices are dirty in their layers. Answer whether anything was swapped."
-
-	| dirty layer |
-	dirty := anArrayOfSets at: anIndex.
-	dirty ifEmpty: [ ^ false ].
-	anArrayOfSets at: anIndex put: IdentitySet new.
-	layer := (aLayering layers at: anIndex) asArray.
-	1 to: layer size - 1 do: [ :index |
-		| left right |
-		left := layer at: index.
-		right := layer at: index + 1.
-		(((dirty includes: left) or: [ dirty includes: right ]) and: [
-			 self
-				 shouldSwap: left
-				 and: right
-				 in: aLayering
-				 positions: aDictionary ]) ifTrue: [
-				self swap: index in: layer positions: aDictionary.
-				dirty
-					add: left;
-					add: right.
-				self
-					markMoved: left
-					inLayer: anIndex
-					of: aLayering
-					dirty: anArrayOfSets.
-				self
-					markMoved: right
-					inLayer: anIndex
-					of: aLayering
-					dirty: anArrayOfSets ] ].
-	(anArrayOfSets at: anIndex) ifEmpty: [ ^ false ].
-	aLayering layerAt: anIndex put: layer.
-	^ true
+	(LmTransposeRun on: aLayering) run
 ]
 
 { #category : 'private - sorting' }

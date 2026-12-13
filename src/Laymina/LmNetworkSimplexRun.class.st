@@ -257,8 +257,8 @@ LmNetworkSimplexRun >> exchange: aLeavingEdge with: anEnteringEdge at: anIndex [
 		remove: aLeavingEdge;
 		add: anEnteringEdge.
 	treeList at: anIndex put: anEnteringEdge.
-	(treeAdjacency at: aLeavingEdge key) remove: aLeavingEdge.
-	(treeAdjacency at: aLeavingEdge value) remove: aLeavingEdge.
+	self removeTreeEdge: aLeavingEdge from: aLeavingEdge key.
+	self removeTreeEdge: aLeavingEdge from: aLeavingEdge value.
 	(treeAdjacency at: anEnteringEdge key) add: anEnteringEdge.
 	(treeAdjacency at: anEnteringEdge value) add: anEnteringEdge.
 	self number: ancestor through: (parents at: ancestor) from: ancestorLow
@@ -469,6 +469,15 @@ LmNetworkSimplexRun >> outgoingWeightOf: aNode [
 		  each key == aNode
 			  ifTrue: [ sum + (self weightOf: each) ]
 			  ifFalse: [ sum ] ]
+]
+
+{ #category : 'private' }
+LmNetworkSimplexRun >> removeTreeEdge: anEdge from: aNode [
+	"Take anEdge out of the tree adjacency of aNode, found by identity: comparing connections with = compares both their ends."
+
+	| adjacency |
+	adjacency := treeAdjacency at: aNode.
+	adjacency removeAt: (adjacency identityIndexOf: anEdge)
 ]
 
 { #category : 'running' }
