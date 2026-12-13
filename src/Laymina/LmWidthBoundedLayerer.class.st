@@ -29,7 +29,7 @@ LmWidthBoundedLayerer instanceNarrow
 
 ## Implementation Notes
 
-Each layer selects the ready nodes among all the nodes left: the cost is the number of layers times the nodes and edges, quadratic for a long chain.
+`LmWidthBoundedLayeringRun` does the work, keeping the available nodes and the passing edges up to date as nodes get a layer: the cost is about the number of layers times the nodes waiting, no longer quadratic in the nodes.
 
 ## Invariants and Assumptions
 
@@ -63,56 +63,19 @@ LmWidthBoundedLayerer class >> maximumWidth: aWidth nodeGap: aGap [
 	^ self new setMaximumWidth: aWidth nodeGap: aGap
 ]
 
-{ #category : 'private' }
-LmWidthBoundedLayerer >> fill: aLayer with: someReadyNodes layers: aDictionary passing: anInteger predecessors: aPredecessorDictionary in: aLevel [
-	"Put in aLayer, in their order, the ready nodes that keep it within the maximum width; the first one always goes in, so that every layer with a ready node gets one. anInteger edges pass through aLayer before any node is put in it; a node ends the edges coming to it."
-
-	| nodes width passing |
-	nodes := 0.
-	width := 0.
-	passing := anInteger.
-	someReadyNodes do: [ :each |
-		| newWidth newPassing |
-		newWidth := width + (aLevel extentOf: each) x.
-		newPassing := passing - (aPredecessorDictionary at: each) size.
-		(nodes = 0 or: [ (self widthOf: newWidth nodes: nodes + 1 passing: newPassing) <= maximumWidth ]) ifTrue: [
-			aDictionary at: each put: aLayer.
-			nodes := nodes + 1.
-			width := newWidth.
-			passing := newPassing ] ]
-]
-
-{ #category : 'private' }
-LmWidthBoundedLayerer >> isReady: aNode for: aLayer layers: aDictionary predecessors: aPredecessorDictionary in: aLevel [
-	"Answer whether aNode has no layer yet and may go in aLayer: each of its predecessors has a layer, above it by at least their minimum length."
-
-	(aDictionary includesKey: aNode) ifTrue: [ ^ false ].
-	^ (aPredecessorDictionary at: aNode) allSatisfy: [ :each |
-		  (aDictionary at: each ifAbsent: [ nil ])
-			  ifNil: [ false ]
-			  ifNotNil: [ :layer | layer + (aLevel minimumLengthBetween: each and: aNode) <= aLayer ] ]
-]
-
 { #category : 'layering' }
 LmWidthBoundedLayerer >> layersOf: aLevel connections: aCollection [
-	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for the first): layers are filled from the top, each with the nodes whose predecessors are all above by their minimum length, those with the longest path below them first, as long as the layer stays within the maximum width (see widthOf:nodes:passing:)."
+	"Answer an IdentityDictionary mapping each node of aLevel to its layer (1 for the first): layers are filled from the top, each with the nodes whose predecessors are all above by their minimum length, those with the longest path below them first, as long as the layer stays within the maximum width (see widthOf:nodes:passing:). LmWidthBoundedLayeringRun keeps the nodes ready and the edges passing through up to date as nodes get a layer."
 
-	| predecessors successors order layers layer |
+	| predecessors successors |
 	predecessors := self adjacencyOf: aLevel from: aCollection using: [ :each | each value -> each key ].
 	successors := self adjacencyOf: aLevel from: aCollection using: [ :each | each ].
-	order := self priorityOrderOf: aLevel predecessors: predecessors successors: successors.
-	layers := IdentityDictionary new.
-	layer := 0.
-	[ layers size < aLevel size ] whileTrue: [
-		layer := layer + 1.
-		self
-			fill: layer
-			with: (order select: [ :each | self isReady: each for: layer layers: layers predecessors: predecessors in: aLevel ])
-			layers: layers
-			passing: (self passingCountOf: layers successors: successors)
-			predecessors: predecessors
-			in: aLevel ].
-	^ layers
+	^ (LmWidthBoundedLayeringRun
+		   layerer: self
+		   level: aLevel
+		   predecessors: predecessors
+		   successors: successors
+		   order: (self priorityOrderOf: aLevel predecessors: predecessors successors: successors)) layers
 ]
 
 { #category : 'accessing' }
@@ -127,14 +90,6 @@ LmWidthBoundedLayerer >> nodeGap [
 	"Answer the space between two nodes of a layer, or between a node and an edge passing through it."
 
 	^ nodeGap
-]
-
-{ #category : 'private' }
-LmWidthBoundedLayerer >> passingCountOf: aDictionary successors: aSuccessorDictionary [
-	"Answer the number of edges from a node that has a layer to a node that has none yet: they pass through the next layer, unless their target goes in it."
-
-	^ aDictionary keys inject: 0 into: [ :sum :each |
-		  sum + ((aSuccessorDictionary at: each) count: [ :target | (aDictionary includesKey: target) not ]) ]
 ]
 
 { #category : 'private' }
