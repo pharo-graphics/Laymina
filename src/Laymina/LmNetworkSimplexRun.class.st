@@ -26,6 +26,8 @@ LmNetworkSimplexRun exampleHangingNode
 
 ## Implementation Notes
 
+- I number the nodes from 1 and work on connections between numbers, so that parents, low, lim, layers, incidences and tree adjacencies are arrays: with dictionaries keyed by node, the lookups took most of the time (2000 nodes and 5000 edges: 5 s to 1.3 s). `layers`, `treeEdges` and `cutValueOf:` speak of the nodes and connections themselves.
+
 - `low` and `lim` number the tree in postorder from the first node: a node is below another when its lim lies in the low .. lim range of the other, and the nodes below a node are `nodeAtLim` from its low to its lim. `cutValueAbove:` computes the cut value of the tree edge above a node from those below it (as in dagre), once, in `start`.
 - An exchange is incremental, as in dot (Gansner et al. 1993, and dot's `update`): the smaller side of the cut of the leaving edge moves so that the entering edge becomes tight (`shiftAcross:toTighten:`); the cut values change only along the tree path joining the ends of the entering edge (`addCut:from:towards:forTails:`); only the subtrees of the nodes on that path are numbered again, the others keeping their numbers when they start at the same one (`invalidateFrom:upTo:`, `number:through:from:`).
 - The leaving edge is searched in `treeList` from where the previous search stopped, taking the most negative of the first `searchSize` found (dot's `leave_edge`); the entering edge only among the connections of the nodes below the leaving edge, stopping at the first tight one.
@@ -53,7 +55,13 @@ Class {
 		'cutValues',
 		'treeList',
 		'nodeAtLim',
-		'searchIndex'
+		'searchIndex',
+		'originalNodes',
+		'originalLayers',
+		'originals',
+		'edgeOfOriginal',
+		'weights',
+		'minimumLengths'
 	],
 	#category : 'Laymina-Layouts-Sugiyama',
 	#package : 'Laymina',
@@ -142,7 +150,7 @@ LmNetworkSimplexRun >> collectTreeEdges [
 	"Gather the tree edges in treeList, where the search for a leaving edge goes round, and in the tree adjacency of each node."
 
 	treeList := (edges select: [ :each | treeEdges includes: each ]) asArray.
-	treeAdjacency := IdentityDictionary newFrom: (nodes collect: [ :each | each -> OrderedCollection new ]).
+	treeAdjacency := nodes collect: [ :each | OrderedCollection new ].
 	treeList do: [ :each |
 		(treeAdjacency at: each key) add: each.
 		(treeAdjacency at: each value) add: each ].
@@ -154,9 +162,9 @@ LmNetworkSimplexRun >> computeTree [
 	"Number the whole tree in postorder from the first node (low and lim: a node is below another when its lim is in the low .. lim range of the other), then compute the cut value of every tree edge, children first."
 
 	self collectTreeEdges.
-	parents := IdentityDictionary new.
-	low := IdentityDictionary new.
-	lim := IdentityDictionary new.
+	parents := Array new: nodes size.
+	low := Array new: nodes size.
+	lim := Array new: nodes size.
 	nodeAtLim := Array new: nodes size.
 	self number: nodes first through: nil from: 1.
 	cutValues := IdentityDictionary new.
@@ -191,9 +199,9 @@ LmNetworkSimplexRun >> cutValueAbove: aChild [
 
 { #category : 'accessing' }
 LmNetworkSimplexRun >> cutValueOf: aTreeEdge [
-	"Answer the cut value of aTreeEdge: the weight of the connections going from its tail side of the tree to its head side, minus the weight of those going back."
+	"Answer the cut value of aTreeEdge, a connection of the current spanning tree: the weight of the connections going from its tail side of the tree to its head side, minus the weight of those going back."
 
-	^ cutValues at: aTreeEdge
+	^ cutValues at: (edgeOfOriginal at: aTreeEdge)
 ]
 
 { #category : 'private - exchanges' }
@@ -321,9 +329,10 @@ LmNetworkSimplexRun >> is: aConnection leaving: aNode outward: aBoolean below: a
 
 { #category : 'accessing' }
 LmNetworkSimplexRun >> layers [
-	"Answer the layer of each node; run changes them in place."
+	"Answer the layer of each node, in the dictionary the run was given; run changes them."
 
-	^ layers
+	originalNodes doWithIndex: [ :each :index | originalLayers at: each put: (layers at: index) ].
+	^ originalLayers
 ]
 
 { #category : 'private - feasible tree' }
@@ -399,7 +408,7 @@ LmNetworkSimplexRun >> maximumExchanges [
 { #category : 'private - edges' }
 LmNetworkSimplexRun >> minimumLengthOf: aConnection [
 
-	^ level minimumLengthBetween: aConnection key and: aConnection value
+	^ minimumLengths at: aConnection
 ]
 
 { #category : 'private - finishing' }
@@ -427,6 +436,24 @@ LmNetworkSimplexRun >> number: aNode through: aParentEdge from: aLow [
 	^ next + 1
 ]
 
+{ #category : 'initialization' }
+LmNetworkSimplexRun >> numberConnections: aCollection as: aDictionary [
+	"Make my edges: for each connection of aCollection, one between the numbers aDictionary gives its ends, remembered with the connection, its weight and its minimum length."
+
+	originals := IdentityDictionary new.
+	edgeOfOriginal := IdentityDictionary new.
+	weights := IdentityDictionary new.
+	minimumLengths := IdentityDictionary new.
+	edges := aCollection asArray collect: [ :each |
+		         | edge |
+		         edge := (aDictionary at: each key) -> (aDictionary at: each value).
+		         originals at: edge put: each.
+		         edgeOfOriginal at: each put: edge.
+		         weights at: edge put: (level weightBetween: each key and: each value).
+		         minimumLengths at: edge put: (level minimumLengthBetween: each key and: each value).
+		         edge ]
+]
+
 { #category : 'private - edges' }
 LmNetworkSimplexRun >> otherEndOf: aConnection from: aNode [
 
@@ -446,7 +473,7 @@ LmNetworkSimplexRun >> outgoingWeightOf: aNode [
 
 { #category : 'running' }
 LmNetworkSimplexRun >> run [
-	"Change the layers to give the smallest total weighted length, the first one being 1, then move the nodes that can go anywhere in a range to the least crowded layer of it."
+	"Change the layers to give the smallest total weighted length, the first one being 1, then move the nodes that can go anywhere in a range to the least crowded layer of it, and write them in the dictionary of layers."
 
 	| exchanges |
 	edges ifNotEmpty: [
@@ -454,7 +481,8 @@ LmNetworkSimplexRun >> run [
 		exchanges := 0.
 		[ exchanges < self maximumExchanges and: [ self step ] ] whileTrue: [ exchanges := exchanges + 1 ] ].
 	self normalize.
-	self balance
+	self balance.
+	self layers
 ]
 
 { #category : 'private - exchanges' }
@@ -466,13 +494,18 @@ LmNetworkSimplexRun >> searchSize [
 
 { #category : 'initialization' }
 LmNetworkSimplexRun >> setLevel: aLevel nodes: aCollectionOfNodes connections: aCollectionOfConnections layers: aDictionary [
+	"Number the nodes from 1 and the ends of the connections alike, so that the run looks up arrays instead of dictionaries; layers answers the layers of the nodes themselves."
 
+	| numbers |
 	level := aLevel.
-	nodes := aCollectionOfNodes asArray.
-	edges := aCollectionOfConnections asArray.
-	layers := aDictionary.
-	incident := IdentityDictionary new.
-	nodes do: [ :each | incident at: each put: OrderedCollection new ].
+	originalNodes := aCollectionOfNodes asArray.
+	originalLayers := aDictionary.
+	numbers := IdentityDictionary new.
+	originalNodes doWithIndex: [ :each :index | numbers at: each put: index ].
+	nodes := (1 to: originalNodes size) asArray.
+	layers := originalNodes collect: [ :each | aDictionary at: each ].
+	self numberConnections: aCollectionOfConnections as: numbers.
+	incident := nodes collect: [ :each | OrderedCollection new ].
 	edges do: [ :each | self addIncident: each ]
 ]
 
@@ -536,11 +569,11 @@ LmNetworkSimplexRun >> step [
 LmNetworkSimplexRun >> treeEdges [
 	"Answer the connections of the current spanning tree."
 
-	^ treeEdges
+	^ treeEdges collect: [ :each | originals at: each ]
 ]
 
 { #category : 'private - edges' }
 LmNetworkSimplexRun >> weightOf: aConnection [
 
-	^ level weightBetween: aConnection key and: aConnection value
+	^ weights at: aConnection
 ]
