@@ -29,6 +29,7 @@ LmCirclePackLayout examplePackages
 2. My parameters, described by `parameters`:
 	- `gap` (4): space between two circles.
 	- `order` (#given): #given packs the nodes in the order of the level, #largestFirst the largest first, in the middle (as d3 examples sort by value): about a sixth smaller and denser on the Collection hierarchy.
+	- `extent` (nil): nil lays the nodes out bottom-up, each container the circle around its children, the drawing as large as the weights make it; a point sizes the whole tree top-down so that its circle fills a square of the smaller side of the point (see `LmCirclePackTreeRun`). Top-down, the layouts of the nested containers are ignored, as with `LmTreeMapLayout`.
 	- `weight` (nil): a block on the model of a leaf answering its weight.
 	- `weightScale` (1): radius of a leaf of weight 1.
 3. I keep no state between two calls of `place:`; the packing itself is done by an `LmCirclePackRun`.
@@ -46,7 +47,8 @@ Class {
 		'gap',
 		'weight',
 		'weightScale',
-		'order'
+		'order',
+		'extent'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -60,11 +62,30 @@ LmCirclePackLayout class >> description [
 ]
 
 { #category : 'examples' }
+LmCirclePackLayout class >> exampleFittedPackages [
+	"Inspect the result of three packages of classes packed top-down to fill a circle of 500 pixels."
+
+	<example>
+	^ self sampleFittedPackages graph computeLayout inspect
+]
+
+{ #category : 'examples' }
 LmCirclePackLayout class >> examplePackages [
 	"Inspect the result of three packages of classes packed as circles in circles."
 
 	<example>
 	^ self sampleWeightedPackages graph computeLayout inspect
+]
+
+{ #category : 'instances' }
+LmCirclePackLayout class >> instanceFitted [
+	"A circle packing sizing the whole tree top-down to fill 500 by 500 pixels, the leaves having the area of their number of methods."
+
+	<sampleInstance>
+	^ self new
+		  weight: [ :model | LmTreeMapLayout methodCounts at: model ifAbsent: [ 1 ] ];
+		  extent: 500 @ 500;
+		  yourself
 ]
 
 { #category : 'instances' }
@@ -107,6 +128,28 @@ LmCirclePackLayout class >> parametersOn: aBuilder [
 ]
 
 { #category : 'samples' }
+LmCirclePackLayout class >> sampleFittedPackages [
+
+	<layoutSample>
+	^ self newSample
+		  name: 'Weighted packages, fitted to a size';
+		  description:
+			  'The same packages and classes as "Weighted packages", sized top-down: the whole drawing fills a circle of 500 pixels, each class has the area of its number of methods and each package is the circle around its classes.';
+		  nodes: #( #Collections #Numbers #Streams );
+		  boxes: {
+			  (#Collections
+			   ->
+				   #( #Collection #SequenceableCollection #HashedCollection #OrderedCollection #ArrayedCollection #Array #String #Set #Dictionary )).
+			  (#Numbers -> #( #Magnitude #Number #Integer #Float #Fraction #ScaledDecimal )).
+			  (#Streams -> #( #Stream #PositionableStream #ReadStream #WriteStream )) };
+		  parameters: {
+			  (#weight -> [ :model | LmTreeMapLayout methodCounts at: model ifAbsent: [ 1 ] ]).
+			  (#extent -> (500 @ 500)).
+			  (#order -> #largestFirst) };
+		  yourself
+]
+
+{ #category : 'samples' }
 LmCirclePackLayout class >> sampleWeightedPackages [
 
 	<layoutSample>
@@ -135,6 +178,13 @@ LmCirclePackLayout class >> usesEdges [
 	^ false
 ]
 
+{ #category : 'placing' }
+LmCirclePackLayout >> boundsOfDescendantsOf: aContainer from: aPreviousResult into: aResult [
+	"Answer the bounds of every node below aContainer, each relative to its parent, sized top-down to fill my extent (see LmCirclePackTreeRun)."
+
+	^ (LmCirclePackTreeRun on: aContainer layout: self) bounds
+]
+
 { #category : 'accessing' }
 LmCirclePackLayout >> contentBoundsOf: aPlacement [
 	"Answer the square around the smallest circle enclosing the circles of aPlacement, so that the container is a circle around its children."
@@ -151,6 +201,19 @@ LmCirclePackLayout >> contentBoundsOf: aPlacement [
 LmCirclePackLayout >> drawsNodesAsCircles [
 
 	^ true
+]
+
+{ #category : 'accessing' }
+LmCirclePackLayout >> extent [
+
+	^ extent
+]
+
+{ #category : 'accessing' }
+LmCirclePackLayout >> extent: aPoint [
+	"Size the whole tree below my container top-down, so that its circle fills a square of the smaller side of aPoint, the area of each leaf following its weight; nil (the default) lays it out bottom-up, each container around its children."
+
+	extent := aPoint
 ]
 
 { #category : 'accessing' }
@@ -172,6 +235,21 @@ LmCirclePackLayout >> initialize [
 	gap := 4.
 	weightScale := 1.
 	order := #given
+]
+
+{ #category : 'placing' }
+LmCirclePackLayout >> laidOutExtent [
+	"Answer the square my circle fills, top-down."
+
+	^ (extent x min: extent y) asPoint
+]
+
+{ #category : 'private' }
+LmCirclePackLayout >> leafRadiusOf: aLeaf [
+	"Answer the radius of the circle of aLeaf: from the weight of its model when weight is set, otherwise half the diagonal of its extent, so that its box fits in the circle."
+
+	weight ifNotNil: [ ^ ((weight value: aLeaf model) max: 0) sqrt * weightScale ].
+	^ aLeaf extent r / 2
 ]
 
 { #category : 'accessing' }
@@ -215,6 +293,13 @@ LmCirclePackLayout >> radiusOf: aNode in: aLevel [
 	extent := aLevel extentOf: aNode.
 	(aNode isLeaf not and: [ aNode effectiveLayout drawsNodesAsCircles ]) ifTrue: [ ^ (extent x max: extent y) / 2 ].
 	^ extent r / 2
+]
+
+{ #category : 'testing' }
+LmCirclePackLayout >> sizesNodes [
+	"With an extent, I decide the size of every node below my container (see extent:)."
+
+	^ extent isNotNil
 ]
 
 { #category : 'accessing' }

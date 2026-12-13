@@ -18,6 +18,20 @@ LmCirclePackLayoutTest >> addGrowingNodes [
 	^ (1 to: 8) collect: [ :each | graph addNode: each extent: each * 6 @ (each * 6) ]
 ]
 
+{ #category : 'tests - top down' }
+LmCirclePackLayoutTest >> addTwoWeightedPackages [
+	"Add two containers, #big holding four leaves of weight 4 and #small two leaves of weight 1, each leaf model an association from its name to its weight, laid out top-down in 200@200."
+
+	| big small |
+	graph layout
+		weight: [ :model | model value ];
+		extent: 200 @ 200.
+	big := graph addNode: #big extent: 0 @ 0.
+	small := graph addNode: #small extent: 0 @ 0.
+	#( #b1 #b2 #b3 #b4 ) do: [ :each | graph addNode: each -> 4 extent: 10 @ 10 in: big ].
+	#( #s1 #s2 ) do: [ :each | graph addNode: each -> 1 extent: 10 @ 10 in: small ]
+]
+
 { #category : 'tests - routing' }
 LmCirclePackLayoutTest >> assertParallelEdgesEndOnTheCirclesWith: aRouter [
 
@@ -211,4 +225,66 @@ LmCirclePackLayoutTest >> testWeightGivesLeavesAnAreaProportionalToIt [
 	result := graph computeLayout.
 	self assert: (result boundsOf: small) width closeTo: 8.
 	self assert: (result boundsOf: large) width closeTo: 16
+]
+
+{ #category : 'tests - top down' }
+LmCirclePackLayoutTest >> testWithAnExtentEveryNodeIsACircleInsideItsParent [
+
+	| result |
+	self addTwoWeightedPackages.
+	result := graph computeLayout.
+	graph nodes do: [ :each |
+		self assert: (result isCircle: each).
+		each parent == graph ifFalse: [
+			| radius |
+			radius := (result boundsOf: each parent) width / 2.
+			self assert:
+				((result boundsOf: each) floatCenter distanceTo: radius asPoint) + ((result boundsOf: each) width / 2) <= (radius + 0.001) ] ]
+]
+
+{ #category : 'tests - top down' }
+LmCirclePackLayoutTest >> testWithAnExtentLeafAreasFollowTheirWeights [
+
+	| result |
+	self addTwoWeightedPackages.
+	result := graph computeLayout.
+	self assert: (result boundsOf: (graph nodeFor: #b1 -> 4)) width / (result boundsOf: (graph nodeFor: #s1 -> 1)) width closeTo: 2
+]
+
+{ #category : 'tests - top down' }
+LmCirclePackLayoutTest >> testWithAnExtentSiblingsKeepTheirGap [
+
+	| result leaves |
+	self addTwoWeightedPackages.
+	result := graph computeLayout.
+	leaves := graph nodes select: [ :each | each isLeaf and: [ each parent == (graph nodeFor: #big) ] ].
+	leaves do: [ :a |
+		leaves do: [ :b |
+			a == b ifFalse: [
+				self assert:
+					((result boundsOf: a) floatCenter distanceTo: (result boundsOf: b) floatCenter) - ((result boundsOf: a) width / 2)
+					- ((result boundsOf: b) width / 2) >= 3.9 ] ] ]
+]
+
+{ #category : 'tests - top down' }
+LmCirclePackLayoutTest >> testWithAnExtentTheDrawingFillsIt [
+
+	| result center padding |
+	self addTwoWeightedPackages.
+	result := graph computeLayout.
+	padding := graph padding.
+	center := (padding + 100) asPoint.
+	self
+		assert: (graph nodes
+			 select: [ :each | each parent == graph ]
+			 thenCollect: [ :each | ((result boundsOf: each) floatCenter distanceTo: center) + ((result boundsOf: each) width / 2) ]) max
+		closeTo: 100
+]
+
+{ #category : 'tests - top down' }
+LmCirclePackLayoutTest >> testWithoutAnExtentTheLayoutIsBottomUp [
+
+	self deny: graph layout sizesNodes.
+	graph layout extent: 100 @ 100.
+	self assert: graph layout sizesNodes
 ]

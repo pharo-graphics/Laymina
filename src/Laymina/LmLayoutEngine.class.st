@@ -200,10 +200,11 @@ LmLayoutEngine >> layOutClustered: aContainer with: aLayout clusters: aCollectio
 
 { #category : 'private' }
 LmLayoutEngine >> layOutTopDown: aContainer with: aLayout [
-	"aLayout gives the bounds of every node below aContainer, each relative to its parent, staying close to the previous result if any; answer the extent of aContainer: the extent aLayout laid out and the padding around it."
+	"aLayout gives the bounds of every node below aContainer, each relative to its parent, staying close to the previous result if any; answer the extent of aContainer: the extent aLayout laid out and the padding around it. When aLayout draws nodes as circles, the result knows they are circles."
 
 	(aLayout boundsOfDescendantsOf: aContainer from: previous into: result) keysAndValuesDo: [ :node :bounds |
-		result setBounds: bounds of: node ].
+		result setBounds: bounds of: node.
+		aLayout drawsNodesAsCircles ifTrue: [ result setCircle: node ] ].
 	^ self extentOf: aContainer around: aLayout laidOutExtent + (2 * aContainer padding)
 ]
 
