@@ -28,6 +28,7 @@ LmCirclePackLayout examplePackages
 1. Users create me (`LmCirclePackLayout new`), set parameters and give me to a container with `LmNodeContainer>>layout:`; nested containers inherit me.
 2. My parameters, described by `parameters`:
 	- `gap` (4): space between two circles.
+	- `order` (#given): #given packs the nodes in the order of the level, #largestFirst the largest first, in the middle (as d3 examples sort by value): about a sixth smaller and denser on the Collection hierarchy.
 	- `weight` (nil): a block on the model of a leaf answering its weight.
 	- `weightScale` (1): radius of a leaf of weight 1.
 3. I keep no state between two calls of `place:`; the packing itself is done by an `LmCirclePackRun`.
@@ -44,7 +45,8 @@ Class {
 	#instVars : [
 		'gap',
 		'weight',
-		'weightScale'
+		'weightScale',
+		'order'
 	],
 	#category : 'Laymina-Layouts',
 	#package : 'Laymina',
@@ -91,6 +93,12 @@ LmCirclePackLayout class >> parametersOn: aBuilder [
 		default: 4;
 		minimum: 0;
 		help: 'Space between two circles.'.
+	(aBuilder choice: #order)
+		label: 'Order';
+		choices: #( #given #largestFirst );
+		default: #given;
+		help:
+			'Order in which circles are packed: given keeps the order of the nodes, largestFirst puts the largest circles first, in the middle, for a denser and rounder drawing.'.
 	(aBuilder number: #weightScale)
 		label: 'Weight scale';
 		default: 1;
@@ -104,7 +112,8 @@ LmCirclePackLayout class >> sampleWeightedPackages [
 	<layoutSample>
 	^ self newSample
 		  name: 'Weighted packages';
-		  description: 'Three packages holding their classes, each class a circle whose area is its number of methods.';
+		  description:
+			  'Three packages holding their classes, each class a circle whose area is its number of methods, the largest packed first.';
 		  nodes: #( #Collections #Numbers #Streams );
 		  boxes: {
 			  (#Collections
@@ -112,9 +121,11 @@ LmCirclePackLayout class >> sampleWeightedPackages [
 				   #( #Collection #SequenceableCollection #HashedCollection #OrderedCollection #ArrayedCollection #Array #String #Set #Dictionary )).
 			  (#Numbers -> #( #Magnitude #Number #Integer #Float #Fraction #ScaledDecimal )).
 			  (#Streams -> #( #Stream #PositionableStream #ReadStream #WriteStream )) };
+		  parameters: { (#order -> #largestFirst) };
 		  boxLayoutClass: self parameters: {
 			  (#weight -> [ :model | LmTreeMapLayout methodCounts at: model ifAbsent: [ 1 ] ]).
-			  (#weightScale -> 3) };
+			  (#weightScale -> 3).
+			  (#order -> #largestFirst) };
 		  yourself
 ]
 
@@ -159,20 +170,39 @@ LmCirclePackLayout >> initialize [
 
 	super initialize.
 	gap := 4.
-	weightScale := 1
+	weightScale := 1.
+	order := #given
+]
+
+{ #category : 'accessing' }
+LmCirclePackLayout >> order [
+
+	^ order
+]
+
+{ #category : 'accessing' }
+LmCirclePackLayout >> order: aSymbol [
+	"#given packs the nodes in the order of the level; #largestFirst packs the largest circles first, in the middle (as d3 examples sort by value): denser and rounder drawings."
+
+	order := aSymbol
 ]
 
 { #category : 'placing' }
 LmCirclePackLayout >> place: aLevel [
-	"Pack the nodes of aLevel as circles, gap apart, each in the order of the level touching two circles of the outside of those placed before; each node gets the square around its circle."
+	"Pack the nodes of aLevel as circles, gap apart, in the order chosen, each touching two circles of the outside of those placed before; each node gets the square around its circle."
 
-	| nodes radii centers placement |
+	| radii nodes centers placement |
+	radii := IdentityDictionary new.
+	aLevel nodes do: [ :each | radii at: each put: (self radiusOf: each in: aLevel) ].
 	nodes := aLevel nodes asArray.
-	radii := nodes collect: [ :each | self radiusOf: each in: aLevel ].
-	centers := (LmCirclePackRun radii: (radii collect: [ :each | each + (gap / 2) ])) centers.
+	order = #largestFirst ifTrue: [ nodes := nodes asSortedCollection: [ :a :b | (radii at: a) >= (radii at: b) ] ].
+	nodes := nodes asArray.
+	centers := (LmCirclePackRun radii: (nodes collect: [ :each | (radii at: each) + (gap / 2) ])) centers.
 	placement := LmPlacement on: aLevel.
 	nodes doWithIndex: [ :node :index |
-		placement at: node put: (centers at: index) - (radii at: index) extent: (2 * (radii at: index)) asPoint ].
+		| radius |
+		radius := radii at: node.
+		placement at: node put: (centers at: index) - radius extent: (2 * radius) asPoint ].
 	^ placement
 ]
 

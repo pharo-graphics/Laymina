@@ -11,6 +11,22 @@ Class {
 	#package : 'Laymina-Tests'
 }
 
+{ #category : 'tests' }
+LmCirclePackLayoutTest >> addGrowingNodes [
+	"Add eight leaves, smallest first, and answer them."
+
+	^ (1 to: 8) collect: [ :each | graph addNode: each extent: each * 6 @ (each * 6) ]
+]
+
+{ #category : 'tests' }
+LmCirclePackLayoutTest >> assertTouching: aNode and: anotherNode in: aResult [
+
+	| a b |
+	a := aResult boundsOf: aNode.
+	b := aResult boundsOf: anotherNode.
+	self assert: (a floatCenter distanceTo: b floatCenter) closeTo: a width + b width / 2 + graph layout gap
+]
+
 { #category : 'running' }
 LmCirclePackLayoutTest >> setUp [
 
@@ -60,6 +76,34 @@ LmCirclePackLayoutTest >> testEdgesEndOnTheCircles [
 ]
 
 { #category : 'tests' }
+LmCirclePackLayoutTest >> testGivenOrderPacksTheFirstNodesFirst [
+
+	| nodes |
+	nodes := self addGrowingNodes.
+	self assertTouching: nodes first and: nodes second in: graph computeLayout
+]
+
+{ #category : 'tests' }
+LmCirclePackLayoutTest >> testLargestFirstIsSmallerThanGivenOrderWithSmallestFirst [
+
+	| given largest |
+	self addGrowingNodes.
+	given := graph computeLayout extent.
+	graph layout order: #largestFirst.
+	largest := graph computeLayout extent.
+	self assert: largest x < given x
+]
+
+{ #category : 'tests' }
+LmCirclePackLayoutTest >> testLargestFirstPacksTheLargestNodesFirst [
+
+	| nodes |
+	graph layout order: #largestFirst.
+	nodes := self addGrowingNodes.
+	self assertTouching: nodes last and: (nodes at: nodes size - 1) in: graph computeLayout
+]
+
+{ #category : 'tests' }
 LmCirclePackLayoutTest >> testNodesOfOtherLayoutsAreNotCircles [
 
 	| node |
@@ -77,6 +121,12 @@ LmCirclePackLayoutTest >> testOnlyTheCircleOfANodeHoldsItsPoints [
 	bounds := result absoluteBoundsOf: node.
 	self assert: (result nodesAt: bounds floatCenter) asArray equals: { node }.
 	self assertEmpty: (result nodesAt: bounds origin + 2)
+]
+
+{ #category : 'tests' }
+LmCirclePackLayoutTest >> testOrderIsGivenByDefault [
+
+	self assert: LmCirclePackLayout new order equals: #given
 ]
 
 { #category : 'tests' }

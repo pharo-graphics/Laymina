@@ -629,7 +629,7 @@ LmBlocGraphBuilder class >> instanceCircleFewerCrossings [
 
 { #category : 'instances' }
 LmBlocGraphBuilder class >> instanceCirclePack [
-	"A builder with a circle packing: the Collection hierarchy of the image, each class a circle around its subclasses, a class without subclasses as large as its number of methods."
+	"A builder with a circle packing: the Collection hierarchy of the image, each class a circle around its subclasses, a class without subclasses as large as its number of methods, the largest circles packed first."
 
 	<sampleInstance>
 	| builder |
@@ -637,6 +637,7 @@ LmBlocGraphBuilder class >> instanceCirclePack [
 	builder layout: (LmCirclePackLayout new
 		 weight: [ :aClass | aClass methods size max: 1 ];
 		 weightScale: 3;
+		 order: #largestFirst;
 		 yourself).
 	builder nodes: { Collection } children: [ :each | each subclasses asArray sorted: [ :a :b | a name <= b name ] ].
 	^ builder
