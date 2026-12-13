@@ -66,7 +66,8 @@ Class {
 		'pinnedName',
 		'comparisonLabel',
 		'pinnedSampleName',
-		'previewBox'
+		'previewBox',
+		'floatingLabelsCheckBox'
 	],
 	#category : 'Laymina-Spec2-Studio',
 	#package : 'Laymina-Spec2',
@@ -177,6 +178,7 @@ LmLayoutStudioPresenter >> changeAddedNodeCountBy: anInteger [
 	sampleGraph := self sampleGraphWithAddedNodes.
 	previewBuilder := (LmBlocGraphBuilder on: sampleGraph)
 		                  highlightsOnHover: highlightCheckBox state;
+		                  floatingLabels: self floatingLabels;
 		                  arrowheads: arrowheadsCheckBox state;
 		                  draggableNodes: true;
 		                  collapsible: true;
@@ -252,6 +254,7 @@ LmLayoutStudioPresenter >> defaultLayout [
 			   add: (SpBoxLayout newLeftToRight
 				    spacing: 8;
 				    add: highlightCheckBox;
+				    add: floatingLabelsCheckBox;
 				    add: arrowheadsCheckBox;
 				    add: animateCheckBox;
 				    add: relayoutButton;
@@ -287,6 +290,7 @@ LmLayoutStudioPresenter >> drawPreview [
 	previous := previewBuilder ifNotNil: [ previewBuilder result ].
 	previewBuilder := (LmBlocGraphBuilder on: sampleGraph)
 		                  highlightsOnHover: highlightCheckBox state;
+		                  floatingLabels: self floatingLabels;
 		                  arrowheads: arrowheadsCheckBox state;
 		                  draggableNodes: true;
 		                  collapsible: true;
@@ -360,6 +364,21 @@ LmLayoutStudioPresenter >> fittingElementOn: anElement [
 		  yourself
 ]
 
+{ #category : 'private' }
+LmLayoutStudioPresenter >> floatingLabels [
+	"Answer how the preview floats the label of the node under the mouse, or nil when it does not."
+
+	^ floatingLabelsCheckBox state
+		  ifTrue: [ LmFloatingLabels new ]
+		  ifFalse: [ nil ]
+]
+
+{ #category : 'accessing' }
+LmLayoutStudioPresenter >> floatingLabelsCheckBox [
+
+	^ floatingLabelsCheckBox
+]
+
 { #category : 'accessing' }
 LmLayoutStudioPresenter >> highlightCheckBox [
 
@@ -408,6 +427,11 @@ LmLayoutStudioPresenter >> initializeDrawingOptions [
 		label: 'Highlight on hover';
 		help: 'Dim what is not linked to the node under the mouse.';
 		state: true.
+	floatingLabelsCheckBox := self newCheckBox.
+	floatingLabelsCheckBox
+		label: 'Floating labels';
+		help: 'Show the label of the node under the mouse in a bubble beside it, readable even when the node is too small for it.';
+		state: true.
 	arrowheadsCheckBox := self newCheckBox.
 	arrowheadsCheckBox
 		label: 'Arrowheads';
@@ -449,6 +473,7 @@ LmLayoutStudioPresenter >> initializePresenters [
 	layoutList whenSelectionChangedDo: [ :selection | selection selectedItem ifNotNil: [ :each | self layoutClassChosen: each ] ].
 	sampleList whenSelectedItemChangedDo: [ :each | (each isNotNil and: [ layoutClass isNotNil ]) ifTrue: [ self showSample ] ].
 	highlightCheckBox whenChangedDo: [ self drawPreview ].
+	floatingLabelsCheckBox whenChangedDo: [ self drawPreview ].
 	arrowheadsCheckBox whenChangedDo: [ self drawPreview ].
 	self selectLayoutClass: LmTreeLayout
 ]

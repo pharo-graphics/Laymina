@@ -231,6 +231,15 @@ LmLayoutStudioPresenterTest >> testFlatSampleHasNoBoxRows [
 	self assert: studio parametersTable roots size equals: 2
 ]
 
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testFloatingLabelsCanBeTurnedOff [
+
+	studio selectLayoutClass: LmGridLayout.
+	studio floatingLabelsCheckBox state: false.
+	self hoverFirstNode.
+	self assert: (studio previewBuilder container childWithId: #lmFloatingLabel ifNone: [ nil ]) isNil
+]
+
 { #category : 'tests - preview' }
 LmLayoutStudioPresenterTest >> testHighlightCanBeTurnedOff [
 
@@ -238,6 +247,14 @@ LmLayoutStudioPresenterTest >> testHighlightCanBeTurnedOff [
 	studio highlightCheckBox state: false.
 	self hoverFirstNode.
 	self deny: (self isDimmed: self lastNodeElement)
+]
+
+{ #category : 'tests' }
+LmLayoutStudioPresenterTest >> testHoveringANodeFloatsItsLabel [
+
+	studio selectLayoutClass: LmGridLayout.
+	self hoverFirstNode.
+	self assert: (studio previewBuilder container childWithId: #lmFloatingLabel ifNone: [ nil ]) isNotNil
 ]
 
 { #category : 'as yet unclassified' }

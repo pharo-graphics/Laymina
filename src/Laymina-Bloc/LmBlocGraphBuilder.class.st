@@ -33,6 +33,7 @@ LmBlocGraphBuilder exampleNestedLayoutsLarge
 - Edges are elements with a `BlPolylineGeometry` whose vertices are relative to the element, positioned at the bounds of the route.
 - **Arrowheads are children of their edge element**, so they move, hide and go away with it. Each is a triangle (`BlPolygonGeometry`) whose tip is the end of the route, the target side, pointing along `LmEdgeRoute>>endDirection`; its vertices are computed already turned, so no transformation is needed. It takes the paint of the border of its edge element, so a custom `edgeShape:` keeps a matching arrowhead. `arrowheads: false` leaves them out (undirected graphs); `arrowheadExtent:` sets their length and width (8 @ 6). Edge elements do not clip their children, since an arrowhead may stick out of the bounds of the route.
 - **Hovering a leaf highlights it.** While the mouse is over a leaf element, every other leaf element and every edge element is dimmed (`dimmedOpacity`), except those of its neighbors and of its edges, so that its links stand out in a dense graph. The highlight works on opacity alone, so custom shapes need nothing for it. Compound elements are never dimmed, since dimming one would dim its children. `highlightsOnHover: false` leaves it out.
+- **Hovering a leaf can float its label.** With `floatingLabels:` given an `LmFloatingLabels`, the label of the leaf under the mouse is shown in a bubble beside it, on top of the graph, where it covers no other leaf; useful when the node is too small to show it. None by default.
 
 ## Usage
 
@@ -76,7 +77,10 @@ Class {
 		'ghostEdges',
 		'fullGraph',
 		'collapsedModels',
-		'transitionAnimation'
+		'transitionAnimation',
+		'floatingLabels',
+		'floatingLabel',
+		'floatingNode'
 	],
 	#category : 'Laymina-Bloc',
 	#package : 'Laymina-Bloc'
@@ -1483,6 +1487,14 @@ LmBlocGraphBuilder >> addGhostsFor: aTransition [
 	ghostEdges do: [ :each | container addChildFirst: each ]
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> addHoverHandlersTo: aLeaf [
+	"Let the element of aLeaf react to the mouse over it as chosen: highlight it (see highlightsOnHover:), float its label (see floatingLabels:)."
+
+	highlightsOnHover ifTrue: [ self highlightOnHover: aLeaf ].
+	floatingLabels ifNotNil: [ self floatLabelOnHover: aLeaf ]
+]
+
 { #category : 'animating' }
 LmBlocGraphBuilder >> animateFrom: aResult duration: aDuration [
 	"Show my result at once as it was in aResult, then move my elements to my result over aDuration, slow at both ends (LmResultTransition from aResult to my result). Nodes and edges only in aResult get elements of their own for the time of the move, and fade out. A transition still running is stopped first (stopTransition)."
@@ -1635,7 +1647,7 @@ LmBlocGraphBuilder >> createElementsIn: aContainer parentElement: anElement [
 		(collapsedModels isNotNil and: [ each isLeaf not or: [ collapsedModels includes: each model ] ]) ifTrue: [
 			self collapseOnDoubleClick: each ].
 		each isLeaf
-			ifTrue: [ highlightsOnHover ifTrue: [ self highlightOnHover: each ] ]
+			ifTrue: [ self addHoverHandlersTo: each ]
 			ifFalse: [
 				element
 					layout: BlBasicLayout new;
@@ -1813,6 +1825,22 @@ LmBlocGraphBuilder >> finishTransition [
 	transitionAnimation ifNil: [ ^ self ].
 	self stopTransition.
 	self showTransition: (LmResultTransition from: result to: result) at: 1
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> floatLabelOnHover: aNode [
+	"Float the label of aNode while the mouse is over its element. As for the highlight, leaving another element does not remove it."
+
+	(nodeElements at: aNode)
+		addEventHandlerOn: BlMouseEnterEvent do: [ :event | self showFloatingLabelOf: aNode ];
+		addEventHandlerOn: BlMouseLeaveEvent do: [ :event | floatingNode == aNode ifTrue: [ self removeFloatingLabel ] ]
+]
+
+{ #category : 'accessing' }
+LmBlocGraphBuilder >> floatingLabels: anLmFloatingLabels [
+	"Float the label of a leaf beside it while the mouse is over its element, placed and shaped by anLmFloatingLabels; none when nil (the default). It applies to the elements built afterwards."
+
+	floatingLabels := anLmFloatingLabels
 ]
 
 { #category : 'accessing' }
@@ -2223,6 +2251,15 @@ LmBlocGraphBuilder >> relayout [
 		(previousResult ifNil: [ last ]) ifNotNil: [ :from | self animateFrom: from duration: transitionDuration ] ]
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> removeFloatingLabel [
+	"Take the floating label away, if one is on show."
+
+	floatingLabel ifNotNil: [ :element | element removeFromParent ].
+	floatingLabel := nil.
+	floatingNode := nil
+]
+
 { #category : 'animating' }
 LmBlocGraphBuilder >> removeGhosts [
 	"Take out the elements of the nodes and edges that faded out (addGhostsFor:)."
@@ -2281,6 +2318,27 @@ LmBlocGraphBuilder >> showAll [
 
 	nodeElements do: [ :each | self show: each if: true ].
 	graph edges do: [ :each | self edgeElementsOf: each do: [ :element | self show: element if: true ] ]
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> showFloatingLabelOf: aNode [
+	"Show the floating label of aNode above every element, beside aNode where it covers no other leaf (see LmFloatingLabels>>boundsFor:beside:avoiding:within:)."
+
+	| element bounds obstacles |
+	self removeFloatingLabel.
+	element := floatingLabels newElementFor: aNode model.
+	obstacles := nodeElements keys
+		             select: [ :each | each isLeaf and: [ each ~~ aNode ] ]
+		             thenCollect: [ :each | self movedBoundsOf: each ].
+	bounds := floatingLabels
+		          boundsFor: (self measure: element)
+		          beside: (self movedBoundsOf: aNode)
+		          avoiding: obstacles
+		          within: nil.
+	element position: bounds origin.
+	container addChild: element.
+	floatingLabel := element.
+	floatingNode := aNode
 ]
 
 { #category : 'animating' }

@@ -70,6 +70,18 @@ LmBlocGraphBuilderTest >> builderOnPath [
 	^ builder
 ]
 
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> builderOnPathWithFloatingLabels [
+
+	| builder |
+	builder := self builderWithBoxes.
+	builder floatingLabels: LmFloatingLabels new.
+	builder nodes: #( #a #b #c ).
+	builder graph addEdgeFromModel: #a toModel: #b.
+	builder build forceLayout.
+	^ builder
+]
+
 { #category : 'private' }
 LmBlocGraphBuilderTest >> builderWithBoxes [
 	"Leaves are plain 20 @ 10 elements."
@@ -104,6 +116,12 @@ LmBlocGraphBuilderTest >> edgeElementOf: aBuilder from: aSource to: aTarget [
 
 	^ aBuilder edgeElementFor:
 		  (aBuilder graph edges detect: [ :each | each source model = aSource and: [ each target model = aTarget ] ])
+]
+
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> floatingLabelOf: aBuilder [
+
+	^ aBuilder container childWithId: #lmFloatingLabel ifNone: [ nil ]
 ]
 
 { #category : 'helpers' }
@@ -518,6 +536,19 @@ LmBlocGraphBuilderTest >> testHoverHighlightCanBeTurnedOff [
 	self deny: (self isDimmed: (builder elementFor: #b))
 ]
 
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> testHoveringALeafFloatsItsLabel [
+
+	| builder label |
+	builder := self builderOnPathWithFloatingLabels.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	label := self floatingLabelOf: builder.
+	self assert: (label
+		 allChildrenBreadthFirstDetect: [ :each | (each isKindOf: BlTextElement) and: [ each text asString = #a printString ] ]
+		 ifFound: [ :each | true ]
+		 ifNone: [ false ])
+]
+
 { #category : 'tests - highlight' }
 LmBlocGraphBuilderTest >> testHoveringALeafHighlightsIt [
 
@@ -525,6 +556,19 @@ LmBlocGraphBuilderTest >> testHoveringALeafHighlightsIt [
 	builder := self builderOnPath.
 	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
 	self assert: (self isDimmed: (builder elementFor: #c))
+]
+
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> testHoveringAnotherLeafMovesTheFloatingLabel [
+
+	| builder |
+	builder := self builderOnPathWithFloatingLabels.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #b).
+	BlEvent fireEvent: BlMouseLeaveEvent new target: (builder elementFor: #a).
+	self
+		assert: (builder container children count: [ :each | each id isNotNil and: [ each id asSymbol = #lmFloatingLabel ] ])
+		equals: 1
 ]
 
 { #category : 'tests' }
@@ -569,6 +613,17 @@ LmBlocGraphBuilderTest >> testLeafExtentIsMeasuredFromItsElement [
 	self assert: (builder graph nodeFor: #a) extent equals: 20 @ 10
 ]
 
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> testLeavingALeafRemovesItsFloatingLabel [
+
+	| builder element |
+	builder := self builderOnPathWithFloatingLabels.
+	element := builder elementFor: #a.
+	BlEvent fireEvent: BlMouseEnterEvent new target: element.
+	BlEvent fireEvent: BlMouseLeaveEvent new target: element.
+	self assert: (self floatingLabelOf: builder) isNil
+]
+
 { #category : 'tests - highlight' }
 LmBlocGraphBuilderTest >> testLeavingALeafRemovesItsHighlight [
 
@@ -599,6 +654,15 @@ LmBlocGraphBuilderTest >> testNoEdgeLabelByDefault [
 	builder graph addEdgeFromModel: #a toModel: #b.
 	builder build.
 	self deny: builder graph edges first hasLabel
+]
+
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> testNoFloatingLabelByDefault [
+
+	| builder |
+	builder := self builderOnPath.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	self assert: (self floatingLabelOf: builder) isNil
 ]
 
 { #category : 'tests' }
@@ -718,6 +782,19 @@ LmBlocGraphBuilderTest >> testShowTransitionMovesKeptNodesAndFadesInNewOnes [
 	#( #a #b #c #d ) do: [ :each |
 		self assert: (builder elementFor: each) position equals: (builder result boundsOfModel: each) origin.
 		self assert: (builder elementFor: each) opacity equals: 1 ]
+]
+
+{ #category : 'tests - floating labels' }
+LmBlocGraphBuilderTest >> testTheFloatingLabelIsBesideItsNode [
+
+	| builder label node |
+	builder := self builderOnPathWithFloatingLabels.
+	BlEvent fireEvent: BlMouseEnterEvent new target: (builder elementFor: #a).
+	builder container forceLayout.
+	label := (self floatingLabelOf: builder) bounds.
+	node := builder movedBoundsOf: (builder graph nodeFor: #a).
+	self assert: label bottom <= node top.
+	self assert: label left + label right / 2 closeTo: node floatCenter x
 ]
 
 { #category : 'tests - collapsing' }
