@@ -1528,6 +1528,14 @@ LmBlocGraphBuilder >> arrowheads: aBoolean [
 	showsArrowheads := aBoolean
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> borderOf: aNode at: aRectangle toward: aPoint [
+	"Answer where the half-line from the center of aRectangle, where aNode is drawn, toward aPoint leaves the shape of aNode: its circle when it is drawn as one (a circle packing), aRectangle otherwise."
+
+	(result isCircle: aNode) ifFalse: [ ^ self borderOf: aRectangle toward: aPoint ].
+	^ LmStraightRouter new clipCircle: aRectangle from: aRectangle floatCenter toward: aPoint
+]
+
 { #category : 'dragging' }
 LmBlocGraphBuilder >> borderOf: aRectangle toward: aPoint [
 	"Answer where the segment from the center of aRectangle to aPoint leaves aRectangle, or its center when aPoint is inside."
@@ -1937,7 +1945,7 @@ LmBlocGraphBuilder >> movedBoundsOf: aNode [
 
 { #category : 'dragging' }
 LmBlocGraphBuilder >> movedRouteOf: anEdge [
-	"Answer the route of anEdge after moves: a straight line from the border of its source to the border of its target, in the coordinates of the container of its route; a loop is its route moved with its node."
+	"Answer the route of anEdge after moves: a straight line from the border of its source to the border of its target (their circles, in a circle packing), in the coordinates of the container of its route; a loop is its route moved with its node."
 
 	| route origin source target |
 	route := result routeOf: anEdge.
@@ -1955,8 +1963,8 @@ LmBlocGraphBuilder >> movedRouteOf: anEdge [
 	^ LmEdgeRoute
 		  edge: anEdge
 		  points: {
-			  ((self borderOf: source toward: target center) - origin).
-			  ((self borderOf: target toward: source center) - origin) }
+			  ((self borderOf: anEdge source at: source toward: target floatCenter) - origin).
+			  ((self borderOf: anEdge target at: target toward: source floatCenter) - origin) }
 		  container: route container
 ]
 

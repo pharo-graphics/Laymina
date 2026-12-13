@@ -411,6 +411,23 @@ LmBlocGraphBuilderTest >> testEdgeLabelGivesItsEdgeTheExtentOfItsElement [
 	self assert: edge labelExtent equals: (builder labelElementFor: edge) extent
 ]
 
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testEdgeOfADraggedCircleEndsOnTheCircles [
+
+	| builder source target route sourceBounds targetBounds |
+	builder := self circleBuilderOn: #( 1 2 ) weight: 100.
+	source := builder graph nodeFor: 1.
+	target := builder graph nodeFor: 2.
+	builder graph addEdgeFrom: source to: target.
+	builder build forceLayout.
+	builder move: source to: (builder movedBoundsOf: source) origin + (0 @ 40).
+	route := builder movedRouteOf: builder graph edges first.
+	sourceBounds := builder movedBoundsOf: source.
+	targetBounds := builder movedBoundsOf: target.
+	self assert: (route points first distanceTo: sourceBounds floatCenter) closeTo: sourceBounds width / 2.
+	self assert: (route points last distanceTo: targetBounds floatCenter) closeTo: targetBounds width / 2
+]
+
 { #category : 'tests' }
 LmBlocGraphBuilderTest >> testElementsArePlacedAsTheResultSays [
 
