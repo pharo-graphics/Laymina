@@ -36,7 +36,7 @@ LmCirclePackLayout examplePackages
 
 - Siblings never overlap and are at least `gap` apart; every child lies in the circle inscribed in its container, inside its padding.
 - A container that also has an extent of its own larger than its circle is no longer a square: it is drawn as an ellipse.
-- Labels of containers stay at the top left corner of their square, outside the circle.
+- No room is kept for the label of a container: `LmBlocGraphBuilder>>placeCircleLabelsOf:` puts it at the top of the circle, inside, where the circle is wide enough, so it may overlap the children just under it; labels that do not fit are hidden.
 "
 Class {
 	#name : 'LmCirclePackLayout',

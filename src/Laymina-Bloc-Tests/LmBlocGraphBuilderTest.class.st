@@ -86,6 +86,19 @@ LmBlocGraphBuilderTest >> builderWithBoxes [
 	^ builder
 ]
 
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> circleBuilderOn: anArray weight: aNumber [
+
+	| builder |
+	builder := LmBlocGraphBuilder new.
+	builder layout: (LmCirclePackLayout new
+		 weight: [ :model | aNumber ];
+		 yourself).
+	builder nodes: anArray.
+	builder build forceLayout.
+	^ builder
+]
+
 { #category : 'helpers' }
 LmBlocGraphBuilderTest >> edgeElementOf: aBuilder from: aSource to: aTarget [
 
@@ -213,6 +226,69 @@ LmBlocGraphBuilderTest >> testChildElementsLiveInTheirCompoundElement [
 	self assert: (builder elementFor: #a) parent identicalTo: parent.
 	self assert: (builder elementFor: #a) position equals: 10 @ 10.
 	self assert: parent extent equals: 40 @ 30
+]
+
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testCircleContainerLabelIsMovedOnlyOnce [
+
+	| builder element |
+	builder := LmBlocGraphBuilder new.
+	builder layout: LmCirclePackLayout new.
+	builder nodes: #( 'box' ) children: [ :each |
+		each = 'box'
+			ifTrue: [ #( 1 2 3 ) ]
+			ifFalse: [ #(  ) ] ].
+	builder build.
+	builder relayout.
+	element := builder elementFor: 'box'.
+	self assert: (element children count: [ :each | each id isNotNil and: [ each id asSymbol = #lmCircleLabels ] ]) equals: 1.
+	self assert: (element childWithId: #lmCircleLabels) children size equals: 1
+]
+
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testCircleContainerShowsItsLabelInsideAtTheTop [
+
+	| builder element label |
+	builder := LmBlocGraphBuilder new.
+	builder layout: LmCirclePackLayout new.
+	builder nodes: #( 'box' ) children: [ :each |
+		each = 'box'
+			ifTrue: [ #( 1 2 3 ) ]
+			ifFalse: [ #(  ) ] ].
+	builder build forceLayout.
+	element := builder elementFor: 'box'.
+	label := (element childWithId: #lmCircleLabels) children first.
+	self assert: label isVisible.
+	self assert: (label bounds center x - (element extent x / 2)) abs < 1.
+	self assert: label bounds top >= 3.
+	self assert: label bounds top < (element extent y / 4)
+]
+
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testCircleLeafCentersItsLabel [
+
+	| element label |
+	element := (self circleBuilderOn: #( 'a' ) weight: 400) elementFor: 'a'.
+	label := element children first.
+	self assert: label isVisible.
+	self assert: (label bounds center x - (element extent x / 2)) abs < 1.
+	self assert: (label bounds center y - (element extent y / 2)) abs < 1
+]
+
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testCircleLeafHidesALabelWiderThanItself [
+
+	| element |
+	element := (self circleBuilderOn: #( 'aVeryLongNameIndeed' ) weight: 100) elementFor: 'aVeryLongNameIndeed'.
+	self deny: element children first isVisible
+]
+
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testCircleLeafHidesItsLabelUnderALineOfText [
+
+	| element |
+	element := (self circleBuilderOn: #( 'a' ) weight: 25) elementFor: 'a'.
+	self deny: element children first isVisible
 ]
 
 { #category : 'tests' }
@@ -643,4 +719,12 @@ LmBlocGraphBuilderTest >> testToggleCollapsedCollapsesThenExpands [
 	self assertEmpty: builder collapsedModels.
 	self assert: (builder graph includesModel: #p1).
 	self assert: builder graph edges size equals: full edges size
+]
+
+{ #category : 'tests - circles' }
+LmBlocGraphBuilderTest >> testTopOfALabelInACircle [
+
+	self assert: (LmBlocGraphBuilder new topOfLabel: 50 inCircleOf: 200) closeTo: 100 - (100 squared - 27 squared) sqrt + 1.
+	self assert: (LmBlocGraphBuilder new topOfLabel: 2 inCircleOf: 200) equals: 3.
+	self assert: (LmBlocGraphBuilder new topOfLabel: 210 inCircleOf: 200) isNil
 ]

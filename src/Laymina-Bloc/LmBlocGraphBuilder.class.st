@@ -1874,10 +1874,28 @@ LmBlocGraphBuilder >> is: aNode at: aMovedNode [
 	^ aNode includesAncestor: aMovedNode
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> isLabelElement: anElement [
+	"Answer whether anElement, a child of a node element, is part of the node's own shape (its label) rather than an element I placed in it: a node, an edge or an edge label."
+
+	^ (nodeElements includes: anElement) not and: [
+		  (edgeElements includes: anElement) not and: [ (labelElements includes: anElement) not ] ]
+]
+
 { #category : 'accessing' }
 LmBlocGraphBuilder >> labelElementFor: anEdge [
 
 	^ labelElements at: anEdge
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> labelWidthOf: anElement [
+	"Answer the width anElement, a label, takes: measured on a copy of its text for a text element (it may not be laid out yet), its extent otherwise."
+
+	(anElement isKindOf: BlTextElement) ifFalse: [ ^ anElement extent x ].
+	^ (BlTextElement new text: anElement text copy)
+		  forceLayout;
+		  width
 ]
 
 { #category : 'accessing' }
@@ -1939,6 +1957,30 @@ LmBlocGraphBuilder >> movedRouteOf: anEdge [
 			  ((self borderOf: source toward: target center) - origin).
 			  ((self borderOf: target toward: source center) - origin) }
 		  container: route container
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> newCircleLabelHolderIn: anElement [
+	"Move the labels of anElement into a new holder as large as anElement, each centered at its top, and answer the holder."
+
+	| holder |
+	holder := BlElement new
+		          id: #lmCircleLabels;
+		          layout: BlFrameLayout new;
+		          constraintsDo: [ :c |
+			          c horizontal matchParent.
+			          c vertical matchParent ];
+		          preventMouseEvents;
+		          yourself.
+	anElement children asArray do: [ :each |
+		(self isLabelElement: each) ifTrue: [
+			each removeFromParent.
+			each constraintsDo: [ :c |
+				c frame horizontal alignCenter.
+				c frame vertical alignTop ].
+			holder addChild: each ] ].
+	anElement addChildFirst: holder.
+	^ holder
 ]
 
 { #category : 'picking' }
@@ -2019,7 +2061,7 @@ LmBlocGraphBuilder >> opacityOf: anObject among: aCollection [
 
 { #category : 'private' }
 LmBlocGraphBuilder >> place: aNode [
-	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own. A node the result draws as a ring sector (a sunburst) is shaped as that sector instead (placeArc:of:); a node it draws as a circle (a circle packing) is shaped as the circle inscribed in its bounds."
+	"Move the element of aNode where the result puts it. A compound element takes the extent the layout computed; a leaf element too when a layout sized it (a treemap), otherwise it keeps its own. A node the result draws as a ring sector (a sunburst) is shaped as that sector instead (placeArc:of:); a node it draws as a circle (a circle packing) is shaped as the circle inscribed in its bounds, its label inside (placeCircleLabelsOf:)."
 
 	| element bounds |
 	element := nodeElements at: aNode.
@@ -2027,7 +2069,9 @@ LmBlocGraphBuilder >> place: aNode [
 	bounds := result boundsOf: aNode.
 	element position: bounds origin.
 	(aNode isLeaf not or: [ bounds extent ~= aNode extent ]) ifTrue: [ element extent: bounds extent ].
-	(result isCircle: aNode) ifTrue: [ element geometry: BlCircleGeometry new ]
+	(result isCircle: aNode) ifTrue: [
+		element geometry: BlCircleGeometry new.
+		self placeCircleLabelsOf: aNode ]
 ]
 
 { #category : 'private' }
@@ -2097,6 +2141,47 @@ LmBlocGraphBuilder >> placeArrowhead: anArrowheadElement of: anEdgeElement along
 		geometry: (BlPolygonGeometry vertices: (vertices collect: [ :each | each - box origin ]));
 		position: box origin;
 		extent: box extent
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> placeCircleLabelsOf: aNode [
+	"Fit the labels of the element of aNode, drawn as a circle, inside its circle; a label that does not fit is hidden (placeLeafLabelsOf:in:, placeContainerLabelsOf:in:)."
+
+	| element |
+	element := nodeElements at: aNode.
+	element clipChildren: true.
+	aNode isLeaf
+		ifTrue: [ self placeLeafLabelsOf: element in: (result boundsOf: aNode) width ]
+		ifFalse: [ self placeContainerLabelsOf: element in: (result boundsOf: aNode) width ]
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> placeContainerLabelsOf: anElement in: aDiameter [
+	"The labels of anElement, a compound node drawn as a circle of aDiameter, are laid by its shape at its top-left corner, outside the circle: move them once into a holder as large as anElement, centered at its top, each as high as the circle is wide enough for it, hidden when it is wider than the circle."
+
+	| holder |
+	holder := anElement childWithId: #lmCircleLabels ifNone: [ self newCircleLabelHolderIn: anElement ].
+	holder children do: [ :each |
+		(self topOfLabel: (self labelWidthOf: each) inCircleOf: aDiameter)
+			ifNil: [ each visibility: BlVisibility hidden ]
+			ifNotNil: [ :top |
+				each visibility: BlVisibility visible.
+				each constraintsDo: [ :c | c margin: (BlInsets top: top) ] ] ]
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> placeLeafLabelsOf: anElement in: aDiameter [
+	"Center the labels of anElement, a leaf drawn as a circle of aDiameter, and show each only when it is narrower than the circle and the circle larger than a line of text."
+
+	anElement children do: [ :each |
+		(self isLabelElement: each) ifTrue: [
+			(anElement layout isKindOf: BlFrameLayout) ifTrue: [
+				each constraintsDo: [ :c |
+					c frame horizontal alignCenter.
+					c frame vertical alignCenter ] ].
+			each visibility: ((aDiameter >= self smallestLabeledCircle and: [ (self labelWidthOf: each) <= (aDiameter - 4) ])
+				 ifTrue: [ BlVisibility visible ]
+				 ifFalse: [ BlVisibility hidden ]) ] ]
 ]
 
 { #category : 'accessing' }
@@ -2298,6 +2383,13 @@ LmBlocGraphBuilder >> showsResult [
 	^ offsets isEmptyOrNil and: [ transitionAnimation isNil or: [ transitionAnimation isRunning not ] ]
 ]
 
+{ #category : 'private' }
+LmBlocGraphBuilder >> smallestLabeledCircle [
+	"Answer the diameter under which a leaf drawn as a circle hides its label: about a line of text."
+
+	^ 14
+]
+
 { #category : 'animating' }
 LmBlocGraphBuilder >> stopTransition [
 	"Stop the transition running, if any; its steps no longer move my elements."
@@ -2319,6 +2411,17 @@ LmBlocGraphBuilder >> toggleCollapsed: aModel [
 		ifTrue: [ collapsedModels remove: aModel ]
 		ifFalse: [ collapsedModels add: aModel ].
 	self showGraph: (fullGraph collapsing: collapsedModels)
+]
+
+{ #category : 'private' }
+LmBlocGraphBuilder >> topOfLabel: aWidth inCircleOf: aDiameter [
+	"Answer how far below the top of a circle of aDiameter a label of aWidth, centered, fits between the borders of the circle; nil when it is wider than the circle."
+
+	| radius half |
+	radius := aDiameter / 2.
+	half := aWidth / 2 + 2.
+	half >= radius ifTrue: [ ^ nil ].
+	^ radius - (radius squared - half squared) sqrt + 1 max: 3
 ]
 
 { #category : 'accessing' }
