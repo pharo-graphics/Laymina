@@ -18,6 +18,23 @@ LmCirclePackLayoutTest >> addGrowingNodes [
 	^ (1 to: 8) collect: [ :each | graph addNode: each extent: each * 6 @ (each * 6) ]
 ]
 
+{ #category : 'tests - routing' }
+LmCirclePackLayoutTest >> assertParallelEdgesEndOnTheCirclesWith: aRouter [
+
+	| a b result |
+	a := graph addNode: #a extent: 30 @ 30.
+	b := graph addNode: #b extent: 30 @ 30.
+	graph addEdgeFrom: a to: b.
+	graph addEdgeFrom: a to: b.
+	graph router: aRouter.
+	result := graph computeLayout.
+	graph edges do: [ :each |
+		| points |
+		points := (result routeOf: each) points.
+		self assert: (points first distanceTo: (result absoluteBoundsOf: a) floatCenter) closeTo: (result absoluteBoundsOf: a) width / 2.
+		self assert: (points last distanceTo: (result absoluteBoundsOf: b) floatCenter) closeTo: (result absoluteBoundsOf: b) width / 2 ]
+]
+
 { #category : 'tests' }
 LmCirclePackLayoutTest >> assertTouching: aNode and: anotherNode in: aResult [
 
@@ -103,6 +120,12 @@ LmCirclePackLayoutTest >> testLargestFirstPacksTheLargestNodesFirst [
 	self assertTouching: nodes last and: (nodes at: nodes size - 1) in: graph computeLayout
 ]
 
+{ #category : 'tests - routing' }
+LmCirclePackLayoutTest >> testLinkEdgesEndOnTheCircles [
+
+	self assertParallelEdgesEndOnTheCirclesWith: LmLinkRouter new
+]
+
 { #category : 'tests' }
 LmCirclePackLayoutTest >> testNodesOfOtherLayoutsAreNotCircles [
 
@@ -143,6 +166,20 @@ LmCirclePackLayoutTest >> testSiblingsAreGapApart [
 				boundsA := result boundsOf: a.
 				boundsB := result boundsOf: b.
 				self assert: (boundsA floatCenter distanceTo: boundsB floatCenter) >= (boundsA width + boundsB width / 2 + 6 - 0.001) ] ] ]
+]
+
+{ #category : 'tests - routing' }
+LmCirclePackLayoutTest >> testSpreadParallelEdgesEndOnTheCircles [
+
+	self assertParallelEdgesEndOnTheCirclesWith: (LmStraightRouter new
+		 parallelEnds: #spread;
+		 yourself)
+]
+
+{ #category : 'tests - routing' }
+LmCirclePackLayoutTest >> testTaxiEdgesEndOnTheCircles [
+
+	self assertParallelEdgesEndOnTheCirclesWith: LmTaxiRouter new
 ]
 
 { #category : 'tests' }

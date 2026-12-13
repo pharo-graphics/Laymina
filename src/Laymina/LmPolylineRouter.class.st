@@ -82,13 +82,15 @@ LmPolylineRouter >> pointsOf: anEdge offset: aVector in: aResult [
 				               ifTrue: [ shift ]
 				               ifFalse: [ 0 @ 0 ].
 			start := self
-				         clip: (aResult absoluteBoundsOf: anEdge clippingSource)
+				         clip: anEdge clippingSource
 				         from: (aResult absoluteBoundsOf: anEdge source) floatCenter + centerShift
-				         toward: moved first.
+				         toward: moved first
+				         in: aResult.
 			end := self
-				       clip: (aResult absoluteBoundsOf: anEdge clippingTarget)
+				       clip: anEdge clippingTarget
 				       from: (aResult absoluteBoundsOf: anEdge target) floatCenter + centerShift
-				       toward: moved last ].
+				       toward: moved last
+				       in: aResult ].
 	^ (OrderedCollection with: start)
 		  addAll: moved;
 		  add: end;

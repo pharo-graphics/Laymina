@@ -154,6 +154,17 @@ LmRouter >> clip: aRectangle from: anInnerPoint toward: aPoint [
 ]
 
 { #category : 'private' }
+LmRouter >> clip: aNode from: anInnerPoint toward: aPoint in: aResult [
+	"Answer where the half-line from anInnerPoint toward aPoint leaves the shape of aNode: its circle when it is drawn as one (a circle packing), its box otherwise."
+
+	| bounds |
+	bounds := aResult absoluteBoundsOf: aNode.
+	^ (aResult isCircle: aNode)
+		  ifTrue: [ self clipCircle: bounds from: anInnerPoint toward: aPoint ]
+		  ifFalse: [ self clip: bounds from: anInnerPoint toward: aPoint ]
+]
+
+{ #category : 'private' }
 LmRouter >> clip: aRectangle toward: aPoint [
 	"Answer where the segment from the center of aRectangle to aPoint leaves aRectangle; aPoint itself when it lies inside."
 
@@ -428,8 +439,16 @@ LmRouter >> pointsOf: anEdge offset: aVector in: aResult [
 			  (self targetPointOf: anEdge toward: source in: aResult) } ].
 	parallelEnds = #spread ifTrue: [
 		^ {
-			  (self clip: (aResult absoluteBoundsOf: anEdge clippingSource) from: source + aVector toward: target + aVector).
-			  (self clip: (aResult absoluteBoundsOf: anEdge clippingTarget) from: target + aVector toward: source + aVector) } ].
+			  (self
+				   clip: anEdge clippingSource
+				   from: source + aVector
+				   toward: target + aVector
+				   in: aResult).
+			  (self
+				   clip: anEdge clippingTarget
+				   from: target + aVector
+				   toward: source + aVector
+				   in: aResult) } ].
 	^ self pointsOf: anEdge through: middle in: aResult
 ]
 

@@ -106,13 +106,15 @@ LmTaxiRouter >> pointsOf: anEdge offset: aVector in: aResult [
 	target := (aResult absoluteBoundsOf: anEdge target) floatCenter + aVector.
 	hints := (self waypointsOf: anEdge outsideItsContainersIn: aResult) collect: [ :each | each + aVector ].
 	start := self
-		         clip: (aResult absoluteBoundsOf: anEdge clippingSource)
+		         clip: anEdge clippingSource
 		         from: source
-		         toward: source + ((self directionFrom: source to: (hints ifEmpty: [ target ] ifNotEmpty: [ hints first ])) * self far).
+		         toward: source + ((self directionFrom: source to: (hints ifEmpty: [ target ] ifNotEmpty: [ hints first ])) * self far)
+		         in: aResult.
 	end := self
-		       clip: (aResult absoluteBoundsOf: anEdge clippingTarget)
+		       clip: anEdge clippingTarget
 		       from: target
-		       toward: target - ((self directionFrom: (hints ifEmpty: [ source ] ifNotEmpty: [ hints last ]) to: target) * self far).
+		       toward: target - ((self directionFrom: (hints ifEmpty: [ source ] ifNotEmpty: [ hints last ]) to: target) * self far)
+		       in: aResult.
 	anchors := OrderedCollection new.
 	anchors
 		add: start;

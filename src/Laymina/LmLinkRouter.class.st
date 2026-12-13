@@ -210,8 +210,16 @@ LmLinkRouter >> pointsOf: anEdge offset: aVector in: aResult [
 	targetDirection := axis = #radial
 		                   ifTrue: [ self directionFrom: target to: target + (target - center) ]
 		                   ifFalse: [ sourceDirection ].
-	start := self clip: (aResult absoluteBoundsOf: anEdge clippingSource) from: source toward: source + (sourceDirection * self far).
-	end := self clip: (aResult absoluteBoundsOf: anEdge clippingTarget) from: target toward: target - (targetDirection * self far).
+	start := self
+		         clip: anEdge clippingSource
+		         from: source
+		         toward: source + (sourceDirection * self far)
+		         in: aResult.
+	end := self
+		       clip: anEdge clippingTarget
+		       from: target
+		       toward: target - (targetDirection * self far)
+		       in: aResult.
 	^ axis = #radial
 		  ifTrue: [
 			  self
